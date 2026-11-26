@@ -45,6 +45,7 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
   const [warning, setWarning] = useState('');
   const [fatal, setFatal] = useState('');
   const [audioParts, setAudioParts] = useState<AudioPart[]>([]);
+  const audioRef = useRef<string[]>([]); // the parts' files, readable right after stop()
   const [away, setAway] = useState(false);
   /** Seconds missed while the student was in another app (last time), for a notice. */
   const [missedSeconds, setMissedSeconds] = useState(0);
@@ -117,6 +118,7 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
   useSpeechRecognitionEvent('audioend', (e) => {
     const uri = e.uri;
     if (!uri) return;
+    if (!audioRef.current.includes(uri)) audioRef.current = [...audioRef.current, uri];
     const start = Math.round(sessionStart.current * 10) / 10;
     setAudioParts((prev) => (prev.some((p) => p.uri === uri) ? prev : [...prev, { uri, start }]));
   });
@@ -231,6 +233,7 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
     setFatal('');
     setWarning('');
     setAudioParts([]);
+    audioRef.current = [];
     setAway(false);
     setMissedSeconds(0);
     awayAt.current = 0;
@@ -293,6 +296,9 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
   );
 
   const audioUris = audioParts.map((p) => p.uri);
+  /** Audio files written so far (up to date even straight after stop()). */
+  const audioFiles = useCallback(() => audioRef.current, []);
+
   return {
     segments,
     interim,
@@ -302,6 +308,7 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
     fatal,
     audioUris,
     audioParts,
+    audioFiles,
     away,
     missedSeconds,
     start,
