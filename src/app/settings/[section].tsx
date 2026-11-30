@@ -105,6 +105,45 @@ function Study() {
   );
 }
 
+/**
+ * Android can delay or block reminders: exact alarms are off by default on newer phones,
+ * and Tecno, Infinix, Samsung and others stop background apps to save battery.
+ * These open the right settings page (falling back to Zuri's app settings).
+ */
+function OnTimeOnAndroid() {
+  const pkg = Constants.expoConfig?.android?.package ?? 'com.zurilearn.app';
+  const open = (action: string, extras?: { key: string; value: string }[]) =>
+    Linking.sendIntent(action, extras).catch(() => Linking.openSettings());
+  return (
+    <Panel>
+      <Text style={styles.toggleTitle}>Get reminders on time</Text>
+      <Text style={[styles.toggleDesc, { marginBottom: 10 }]}>
+        Some phones delay reminders or stop Zuri in the background to save battery. These three settings fix that.
+      </Text>
+      <ListRow
+        icon="alarm-outline"
+        title="Allow alarms and reminders"
+        subtitle="So class alerts arrive at the exact minute"
+        onPress={() => open('android.settings.REQUEST_SCHEDULE_EXACT_ALARM')}
+      />
+      <Divider />
+      <ListRow
+        icon="battery-charging-outline"
+        title="Let Zuri run in the background"
+        subtitle="Find Zuri and choose “Don’t optimise” or “No restrictions”"
+        onPress={() => open('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS')}
+      />
+      <Divider />
+      <ListRow
+        icon="volume-high-outline"
+        title="Sound and vibration for each type"
+        subtitle="Class alerts, study time, deadlines"
+        onPress={() => open('android.settings.APP_NOTIFICATION_SETTINGS', [{ key: 'android.provider.extra.APP_PACKAGE', value: pkg }])}
+      />
+    </Panel>
+  );
+}
+
 function Notifications() {
   const { state, updatePreferences } = useAcademic();
   const p = state.preferences;
@@ -142,7 +181,23 @@ function Notifications() {
         <Toggle title="Assignment & project deadlines" desc="The day before and 3 hours before" value={p.assignmentAlerts} onChange={(v) => updatePreferences({ assignmentAlerts: v })} />
         <Divider />
         <Toggle title="Tests & exams" desc="The day before and 2 hours before" value={p.examCountdown} onChange={(v) => updatePreferences({ examCountdown: v })} />
+        <Divider />
+        <Toggle
+          title="Reading time"
+          desc="A daily reminder of what your study plan has for today"
+          value={p.studyReminders !== false}
+          onChange={(v) => updatePreferences({ studyReminders: v })}
+        />
+        {p.studyReminders !== false && (
+          <Options
+            label="REMIND ME AT"
+            options={[7, 12, 16, 18, 19, 20, 21].map((h) => ({ key: h, label: h === 12 ? '12 PM' : h < 12 ? `${h} AM` : `${h - 12} PM` }))}
+            value={p.studyReminderHour ?? 19}
+            onChange={(v) => updatePreferences({ studyReminderHour: v })}
+          />
+        )}
       </Panel>
+      {Platform.OS === 'android' && perm === 'granted' && <OnTimeOnAndroid />}
       <ServerNotificationPrefs />
     </>
   );

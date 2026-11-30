@@ -8,6 +8,7 @@ import { usePlanner } from '@/context/planner-context';
 import { notificationsSupported, syncLectureReminders } from '@/services/notifications';
 import { useFlag } from '@/services/feature-flags';
 import { saveAcademicProfile } from '@/services/academic-api';
+import { buildStudyPlan } from '@/utils/planner';
 
 /**
  * Keeps lecture reminders in step with the timetable and preferences,
@@ -16,7 +17,9 @@ import { saveAcademicProfile } from '@/services/academic-api';
 export function ReminderSync() {
   const { role } = useSession();
   const { state, hydrated } = useAcademic();
-  const { lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown } = state.preferences;
+  const { lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, weeklyStudyHours } = state.preferences;
+  const studyReminders = state.preferences.studyReminders !== false;
+  const studyHour = state.preferences.studyReminderHour ?? 19;
   const { assessments, hydrated: plannerReady } = usePlanner();
   // Phase 2: Zuri's server sends class reminders (at the profile's lead time, honouring
   // quiet hours, cancellations and moves). Then the phone mustn't schedule its own too.
@@ -41,16 +44,19 @@ export function ReminderSync() {
       assessments: student ? assessments : [],
       assignmentAlerts,
       examAlerts: examCountdown,
+      study: student && studyReminders ? { hour: studyHour, blocks: buildStudyPlan(assessments, weeklyStudyHours, 7) } : null,
     }).catch((e) => console.warn('Reminder sync failed', e));
     }, 800);
     return () => clearTimeout(timer);
-  }, [hydrated, plannerReady, role, lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, state.timetable, state.courses, assessments, serverReminders]);
+  }, [hydrated, plannerReady, role, lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, studyReminders, studyHour, weeklyStudyHours, state.timetable, state.courses, assessments, serverReminders]);
 
   useEffect(() => {
     if (!notificationsSupported) return;
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data ?? {};
-      if (typeof data.lectureId === 'string') {
+      if (data.study === true) {
+        router.push('/study' as Href);
+      } else if (typeof data.lectureId === 'string') {
         router.push(`/lecture/${data.lectureId}` as Href);
       } else if (typeof data.slotId === 'string') {
         router.push({ pathname: '/upcoming-lecture', params: { slotId: data.slotId } } as unknown as Href);

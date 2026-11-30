@@ -2,6 +2,7 @@ import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { CourseItem, TimetableSlot } from '@/context/academic-context';
 import type { Assessment } from '@/types/planner';
+import type { StudyBlock } from '@/utils/planner';
 import { parseTimeOfDay } from '@/utils/time';
 import { registerThisDevice } from '@/services/notification-api';
 
@@ -13,7 +14,49 @@ import { registerThisDevice } from '@/services/notification-api';
 
 export const notificationsSupported = Platform.OS !== 'web';
 
-const CHANNEL_ID = 'lectures';
+/**
+ * Android channels. Each has its own sound/vibration and its own switch in the
+ * phone's settings. A channel's sound and importance can't change once created,
+ * so new behaviour needs a new channel id.
+ */
+const CHANNEL_CLASS = 'class-alerts';
+const CHANNEL_STUDY = 'study-time';
+const CHANNEL_DEADLINE = 'deadlines';
+const OLD_CHANNELS = ['lectures'];
+
+async function setUpChannels(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(CHANNEL_CLASS, {
+    name: 'Class alerts',
+    description: 'Before each class and when it starts. Loud, with a long vibration.',
+    importance: Notifications.AndroidImportance.MAX,
+    sound: 'default',
+    vibrationPattern: [0, 700, 300, 700, 300, 700],
+    enableVibrate: true,
+    enableLights: true,
+    lightColor: '#E9C349',
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+  });
+  await Notifications.setNotificationChannelAsync(CHANNEL_STUDY, {
+    name: 'Study time',
+    description: 'Your daily reading time from your study plan.',
+    importance: Notifications.AndroidImportance.HIGH,
+    sound: 'default',
+    vibrationPattern: [0, 300, 200, 300],
+    enableVibrate: true,
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+  });
+  await Notifications.setNotificationChannelAsync(CHANNEL_DEADLINE, {
+    name: 'Deadlines, tests and exams',
+    description: 'The day before and a few hours before.',
+    importance: Notifications.AndroidImportance.HIGH,
+    sound: 'default',
+    vibrationPattern: [0, 400, 250, 400],
+    enableVibrate: true,
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+  });
+  for (const id of OLD_CHANNELS) await Notifications.deleteNotificationChannelAsync(id).catch(() => {});
+}
 const SLOT_TO_WEEKDAY: Record<TimetableSlot['day'], number> = {
   // expo-notifications weekday: 1 = Sunday … 7 = Saturday
   Mon: 2,
@@ -78,53 +121,102 @@ export async function syncLectureReminders(opts: {
   assessments?: Assessment[];
   assignmentAlerts?: boolean;
   examAlerts?: boolean;
+  /** Daily reading-time reminder (null: off). */
+  study?: { hour: number; blocks: StudyBlock[] } | null;
 }): Promise<number> {
   if (!notificationsSupported) return 0;
   if ((await getNotificationPermission()) !== 'granted') return 0;
 
   await Notifications.cancelAllScheduledNotificationsAsync();
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Class and deadline reminders',
-      importance: Notifications.AndroidImportance.HIGH,
-    });
-  }
-  const deadlineCount = await scheduleDeadlines(opts);
+  await setUpChannels();
+  const deadlineCount = (await scheduleDeadlines(opts)) + (await scheduleStudyTime(opts.study ?? null));
   if (!opts.enabled || !opts.timetable.length) return deadlineCount;
 
   let count = 0;
   for (const slot of opts.timetable) {
     const course = opts.courses.find((c) => c.id === slot.courseId);
-    // Minutes into the week, minus the lead time (wraps to the previous day if needed).
-    const weekMinutes = 7 * 24 * 60;
-    let at = (SLOT_TO_WEEKDAY[slot.day] - 1) * 24 * 60 + parseTimeOfDay(slot.startTime) - opts.leadMinutes;
-    at = ((at % weekMinutes) + weekMinutes) % weekMinutes;
-    const weekday = Math.floor(at / (24 * 60)) + 1;
-    const hour = Math.floor((at % (24 * 60)) / 60);
-    const minute = at % 60;
-
-    try {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `lecture-${slot.id}`,
-        content: {
-          title: `${slot.courseCode} starts in ${opts.leadMinutes} min`,
-          body: `${course?.title ?? 'Your class'} · ${slot.venue}. Tap to get ready and record it.`,
-          data: { slotId: slot.id },
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
-          weekday,
-          hour,
-          minute,
-          channelId: CHANNEL_ID,
-        },
-      });
-      count++;
-    } catch (e) {
-      console.warn('Could not schedule reminder', slot.id, e);
+    const name = course?.title && course.title !== slot.courseCode ? `${slot.courseCode}: ${course.title}` : slot.courseCode;
+    const where = slot.venue ? ` · ${slot.venue}` : '';
+    // Two alerts per class: `leadMinutes` before, and when it starts.
+    const alerts = [
+      {
+        id: `lecture-${slot.id}`,
+        before: opts.leadMinutes,
+        title: `⏰ ${slot.courseCode} starts in ${opts.leadMinutes} min`,
+        body: `${name}${where}. Get there, and tap to get ready to record.`,
+      },
+      {
+        id: `lecture-now-${slot.id}`,
+        before: 0,
+        title: `🎙️ ${slot.courseCode} is starting now`,
+        body: `${name}${where}. Tap to start recording, so you get notes afterwards.`,
+      },
+    ];
+    for (const alert of alerts) {
+      const w = weeklyAt(slot, alert.before);
+      try {
+        await Notifications.scheduleNotificationAsync({
+          identifier: alert.id,
+          content: {
+            title: alert.title,
+            body: alert.body,
+            data: { slotId: slot.id },
+            sound: 'default',
+            priority: Notifications.AndroidNotificationPriority.MAX,
+          },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, ...w, channelId: CHANNEL_CLASS },
+        });
+        count++;
+      } catch (e) {
+        console.warn('Could not schedule reminder', alert.id, e);
+      }
     }
   }
   return count + deadlineCount;
+}
+
+/** expo-notifications weekly trigger time for `minutesBefore` a class starts (wrapping to the day before). */
+export function weeklyAt(slot: TimetableSlot, minutesBefore: number): { weekday: number; hour: number; minute: number } {
+  const weekMinutes = 7 * 24 * 60;
+  let at = (SLOT_TO_WEEKDAY[slot.day] - 1) * 24 * 60 + parseTimeOfDay(slot.startTime) - minutesBefore;
+  at = ((at % weekMinutes) + weekMinutes) % weekMinutes;
+  return { weekday: Math.floor(at / (24 * 60)) + 1, hour: Math.floor((at % (24 * 60)) / 60), minute: at % 60 };
+}
+
+/**
+ * Reading time: one reminder a day for the next 7 days at the student's chosen hour,
+ * saying what the study plan has for that day. Days with nothing planned get none.
+ */
+async function scheduleStudyTime(study: { hour: number; blocks: StudyBlock[] } | null): Promise<number> {
+  if (!study) return 0;
+  const now = Date.now();
+  const byDay = new Map<string, StudyBlock[]>();
+  for (const b of study.blocks) byDay.set(b.date, [...(byDay.get(b.date) ?? []), b]);
+  let count = 0;
+  for (const [date, blocks] of byDay) {
+    const [y, m, d] = date.split('-').map(Number);
+    const at = new Date(y, m - 1, d, study.hour, 0, 0);
+    if (at.getTime() <= now) continue;
+    const minutes = blocks.reduce((n, b) => n + b.minutes, 0);
+    const first = blocks[0];
+    const more = blocks.length > 1 ? ` + ${blocks.length - 1} more` : '';
+    try {
+      await Notifications.scheduleNotificationAsync({
+        identifier: `study-${date}`,
+        content: {
+          title: `📚 Reading time: ${minutes} min today`,
+          body: `${first.courseCode} ${first.kind}: ${first.title} (${first.minutes} min)${more}. Tap to start.`,
+          data: { study: true },
+          sound: 'default',
+        },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL_STUDY },
+      });
+      count++;
+    } catch (e) {
+      console.warn('Could not schedule study reminder', date, e);
+    }
+  }
+  return count;
 }
 
 async function scheduleDeadlines(opts: {
@@ -150,11 +242,11 @@ async function scheduleDeadlines(opts: {
         await Notifications.scheduleNotificationAsync({
           identifier: `due-${a.id}-${i}`,
           content: {
-            title: `${a.courseCode} ${a.kind} ${label} ${r.when}`,
+            title: `${timed ? '📝' : '📌'} ${a.courseCode} ${a.kind} ${label} ${r.when}`,
             body: `${a.title}${a.venue ? ` · ${a.venue}` : ''}. Tap to see your checklist.`,
             data: { assessmentId: a.id },
           },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(r.at), channelId: CHANNEL_ID },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(r.at), channelId: CHANNEL_DEADLINE },
         });
         count++;
       } catch (e) {
@@ -184,7 +276,7 @@ export async function notifyLectureReady(lecture: { id: string; courseCode: stri
           : 'Notes couldn’t be made yet. Tap to read the transcript and try again.',
         data: { lectureId: lecture.id },
       },
-      trigger: null,
+      trigger: Platform.OS === 'android' ? { channelId: CHANNEL_STUDY } : null,
     });
   } catch (e) {
     console.warn('Could not show the lecture-ready notification', e);

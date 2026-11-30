@@ -40,7 +40,7 @@ export default function NotificationPermissionScreen() {
     const p = await requestNotificationPermission();
     setPerm(p);
     if (p === 'granted') {
-      updatePreferences({ lectureReminders: true });
+      updatePreferences({ lectureReminders: true, studyReminders: true });
       finish();
     }
   };
@@ -72,17 +72,19 @@ export default function NotificationPermissionScreen() {
         ) : (
           <PermissionState
             icon="notifications-outline"
-            title="Never miss a class"
-            message={`Get a reminder ${lead} minutes before each lecture so you can arrive on time and start recording.`}
+            title="Stay on time"
+            message="Allow notifications and Zuri will tell you, with a sound and vibration, what you need to do and when."
             deniedMessage=""
             denied={false}
-            allowLabel="Turn on reminders"
+            allowLabel="Allow notifications"
             onAllow={allow}
             onSkip={skip}
             points={[
-              { icon: 'alarm-outline', text: `${lead} minutes before each class on your timetable` },
-              { icon: 'calendar-outline', text: `${state.timetable.length} weekly classes covered` },
-              { icon: 'options-outline', text: 'Change or switch off anytime in Preferences' },
+              { icon: 'alarm-outline', text: `Class alerts: ${lead} minutes before each class and when it starts (${state.timetable.length} a week)` },
+              { icon: 'book-outline', text: 'Reading time: what your study plan has for today, at 7 PM' },
+              { icon: 'calendar-outline', text: 'Deadlines, tests and exams: the day before and a few hours before' },
+              { icon: 'document-text-outline', text: 'When your lecture notes are ready' },
+              { icon: 'options-outline', text: 'Change the time or switch any of these off in Preferences' },
             ]}
           />
         )}
