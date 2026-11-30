@@ -1,4 +1,4 @@
-import { framedQuestion, researchSources } from '@/utils/unified-chat';
+import { framedQuestion, freshIfRepeated, isAboutSchedule, looksLikeRefusal, researchSources } from '@/utils/unified-chat';
 import type { Paper, ResearchProject } from '@/types/research';
 
 const paper = {
@@ -46,11 +46,44 @@ describe('framedQuestion', () => {
     expect(framedQuestion('What is recursion?', { mode: 'everything', hasSources: true })).toBe('What is recursion?');
   });
 
-  it('keeps My notes answers to the notes', () => {
-    expect(framedQuestion('What is recursion?', { mode: 'notes', hasSources: true })).toMatch(/only from my notes/);
+  it('passes My notes questions through (the passages sent decide the answer)', () => {
+    expect(framedQuestion('What is recursion?', { mode: 'notes', hasSources: true })).toBe('What is recursion?');
   });
 
   it('asks for citations in a research project', () => {
     expect(framedQuestion('Does it work?', { mode: 'notes', project: project({}), hasSources: true })).toMatch(/author-year/);
+  });
+});
+
+describe('looksLikeRefusal', () => {
+  it.each([
+    'I am sorry, but the provided document context does not contain information about the first president of Nigeria.',
+    'I cannot answer your question about the first president of Nigeria using the provided document.',
+    'This is not mentioned in the provided notes.',
+    "The given sources don't cover photosynthesis.",
+  ])('spots: %s', (a) => expect(looksLikeRefusal(a)).toBe(true));
+
+  it.each([
+    'Dynamic programming stores answers to overlapping subproblems [Document 1].',
+    'The first president of Nigeria was Nnamdi Azikiwe.',
+  ])('passes real answers: %s', (a) => expect(looksLikeRefusal(a)).toBe(false));
+});
+
+describe('isAboutSchedule', () => {
+  it('spots schedule questions', () => {
+    expect(isAboutSchedule('Do I have a test this week?')).toBe(true);
+    expect(isAboutSchedule('What classes do I have tomorrow?')).toBe(true);
+  });
+  it('leaves study questions alone', () => {
+    expect(isAboutSchedule('Explain recursion with an example')).toBe(false);
+  });
+});
+
+describe('freshIfRepeated', () => {
+  it('asks for a fresh answer to a repeated question', () => {
+    expect(freshIfRepeated('What is DP?', ['what is dp'])).toMatch(/explain it differently/);
+  });
+  it('leaves new questions alone', () => {
+    expect(freshIfRepeated('What is DP?', ['What is BFS?'])).toBe('What is DP?');
   });
 });

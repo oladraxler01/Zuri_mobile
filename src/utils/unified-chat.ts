@@ -48,13 +48,39 @@ export function framedQuestion(question: string, opts: { mode: ChatMode; project
       '(for example "(Smith, 2020)"), say where the sources disagree, and say plainly if they don’t answer the question.'
     );
   }
-  if (opts.mode === 'notes') {
-    return (
-      `${question}\n\n` +
-      (opts.hasSources
-        ? 'Answer only from my notes and lectures provided. If they don’t cover it, say so in one sentence instead of using outside knowledge.'
-        : 'None of my notes or lectures match this. Tell me that in one sentence and suggest switching Ask Zuri to “Everything” for a general answer.')
-    );
-  }
+  // Notes first: the server answers from the passages it's given. When none match,
+  // no passages are sent and it answers from general knowledge (see ask.tsx).
   return question;
+}
+
+/**
+ * Zuri's server answers only from the passages it's given, and refuses anything
+ * they don't cover ("the provided document does not contain…"). We spot that
+ * refusal and ask again without passages, for a general answer (BUG-001).
+ */
+export function looksLikeRefusal(answer: string): boolean {
+  const a = answer.toLowerCase().slice(0, 400);
+  return (
+    /(provided|given|these|the) (document|documents|context|notes|material|sources)[^.]{0,60}(do(es)? not|don['’]t|doesn['’]t|cannot|can['’]t|isn['’]t|is not|aren['’]t)/.test(a) ||
+    /(cannot|can['’]t|unable to) (answer|find|help)[^.]{0,120}(document|context|notes|material|provided)/.test(a) ||
+    /(not (mentioned|covered|included|found)|no information)[^.]{0,40}(in|within) the (provided|given)/.test(a)
+  );
+}
+
+/** Words that make a question about the student's own schedule. */
+const SCHEDULE_WORDS = /\b(class|classes|lecture|lectures|timetable|schedule|today|tomorrow|tonight|week|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday|test|tests|exam|exams|quiz|due|deadline|deadlines|assignment|assignments|project|venue|free|busy|next)\b/i;
+
+export function isAboutSchedule(question: string): boolean {
+  return SCHEDULE_WORDS.test(question);
+}
+
+/**
+ * Asked the same thing again in one chat (the last answer didn't help): the
+ * server would return its stored answer word for word, so ask for a fresh one (BUG-010).
+ */
+export function freshIfRepeated(question: string, earlierQuestions: string[]): string {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  const q = norm(question);
+  const times = earlierQuestions.filter((e) => norm(e) === q).length;
+  return times ? `${question}\n\n(I asked this before${times > 1 ? ` ${times} times` : ''}; explain it differently this time.)` : question;
 }
