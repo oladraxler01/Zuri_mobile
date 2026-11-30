@@ -27,6 +27,7 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { PermissionState } from '@/components/states/state-view';
 import { formatClock, formatDuration, upcomingClasses } from '@/utils/time';
 import { liveTranscriptionAvailable, useLiveTranscript } from '@/hooks/use-live-transcript';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 /** Voice-optimised settings from AUDIO_PROCESSING_SPEC.md: 16 kHz mono AAC, 64 kbps. */
 const LECTURE_RECORDING: RecordingOptions = {
@@ -116,6 +117,20 @@ export default function LectureRecordingScreen() {
     }, 250);
     return () => clearInterval(t);
   }, [live, phase, lt]);
+
+  // Keep the screen on while recording: a locked phone stops the live transcript.
+  const keepAwake = phase === 'recording' || phase === 'paused';
+  useEffect(() => {
+    if (!keepAwake) return;
+    activateKeepAwakeAsync('lecture-recording').catch(() => {});
+    return () => {
+      try {
+        deactivateKeepAwake('lecture-recording');
+      } catch {
+        // not active
+      }
+    };
+  }, [keepAwake]);
 
   // A problem the recognizer can't recover from (e.g. permission refused).
   useEffect(() => {
@@ -304,6 +319,7 @@ export default function LectureRecordingScreen() {
               durationSeconds: finalSeconds,
               recordingUri: lt.audioUris[0],
               extraAudioUris: lt.audioUris.slice(1),
+              partStarts: lt.audioParts.map((p) => p.start),
               liveTranscript: segments,
             }
           : { courseId: course?.id, courseCode, courseTitle, durationSeconds: finalSeconds, recordingUri: recordingUri! }
@@ -500,6 +516,11 @@ export default function LectureRecordingScreen() {
                   )}
                 </ScrollView>
                 {!!lt.warning && <Text style={styles.liveWarning}>{lt.warning}</Text>}
+                <Text style={styles.liveWarning}>
+                  {lt.missedSeconds > 0
+                    ? `Zuri paused for ${formatDuration(lt.missedSeconds)} while you were in another app, and carried on when you came back. Stay on this screen so every word is captured.`
+                    : 'Stay on this screen while recording. The screen stays on, and the transcript pauses if you switch apps.'}
+                </Text>
               </View>
             )}
 

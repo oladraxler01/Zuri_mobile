@@ -73,6 +73,8 @@ export interface Lecture {
   liveTranscript?: TranscriptSegment[];
   /** Extra audio files when live transcription restarted mid-lecture. */
   extraAudioUris?: string[];
+  /** Lecture-clock second where each audio file starts: [audioUri, ...extraAudioUris]. */
+  audioPartStarts?: number[];
   status: LectureStatus;
   /** 0–1 progress of the current stage, when known */
   progress?: number;
