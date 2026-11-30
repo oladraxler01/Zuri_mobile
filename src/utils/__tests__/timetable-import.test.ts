@@ -125,3 +125,28 @@ describe('keepStudentsClasses', () => {
     expect(keepStudentsClasses(parseTimetableText(mine, []), '100L', []).slots).toHaveLength(2);
   });
 });
+
+describe('inlineDayHeadings', () => {
+  const { inlineDayHeadings, parseTimetableText } = require('../timetable-import');
+  const pasted = [
+    'FIRST SEMESTER TIMETABLE 100L',
+    'MONDAY',
+    '8:00-10:00  CSC 101  LT 1',
+    '10:00-12:00 MTH 101  LT 2',
+    'Tuesday:',
+    '9:00-11:00 GST 101 Hall B',
+    'WEDNESDAY 25/11',
+    '2:00-4:00 PHY 101 Lab 3',
+    'Friday 8-10 CSC 102 LT 3',
+  ].join('\n');
+
+  it('keeps each class on the day of its heading', () => {
+    const slots = parseTimetableText(inlineDayHeadings(pasted), []).slots;
+    const byCode = Object.fromEntries(slots.map((s: any) => [s.courseCode, s.day]));
+    expect(byCode).toEqual({ 'CSC 101': 'Mon', 'MTH 101': 'Mon', 'GST 101': 'Tue', 'PHY 101': 'Wed', 'CSC 102': 'Fri' });
+  });
+
+  it('leaves lines that already have a day alone', () => {
+    expect(inlineDayHeadings('MONDAY\nFriday 8-10 CSC 102 LT 3')).toBe('MONDAY\nFriday 8-10 CSC 102 LT 3');
+  });
+});

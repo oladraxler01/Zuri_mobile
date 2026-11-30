@@ -161,6 +161,8 @@ interface AcademicContextType {
   removeCourse: (id: string) => void;
   addTimetableSlot: (slot: Omit<TimetableSlot, 'id'>) => void;
   removeTimetableSlot: (id: string) => void;
+  /** Change a class's course, day, time or venue. */
+  updateTimetableSlot: (id: string, patch: Partial<Omit<TimetableSlot, 'id'>>) => void;
   setTimetableSlots: (slots: TimetableSlot[]) => void;
   /**
    * Take in a timetable import the server just saved (POST /timetable/import/confirm).
@@ -752,6 +754,16 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  // The server has no "edit class" call, so an edit replaces the class: the old one is
+  // removed (on the server too) and the changed one is saved like a new class.
+  const updateTimetableSlot = (id: string, patch: Partial<Omit<TimetableSlot, 'id'>>) => {
+    const old = stateRef.current.timetable.find((t) => t.id === id);
+    if (!old) return;
+    const { id: _id, serverId: _serverId, pendingSync: _pending, ...rest } = old;
+    removeTimetableSlot(id);
+    addTimetableSlot({ ...rest, ...patch });
+  };
+
   /** Replace the whole timetable (e.g. an import). New slots are saved on the server too. */
   const setTimetableSlots = (slots: TimetableSlot[]) => {
     setState((prev) => {
@@ -845,6 +857,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         addTimetableSlot,
         removeTimetableSlot,
         setTimetableSlots,
+        updateTimetableSlot,
         applyTimetableImport,
         updatePreferences,
         sync,

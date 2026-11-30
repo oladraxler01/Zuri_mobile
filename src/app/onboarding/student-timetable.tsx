@@ -2,16 +2,11 @@ import { useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   Pressable,
-  ScrollView,
   StatusBar,
-  Modal,
-  Alert,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { KeyboardSheet } from '@/components/ui/keyboard-sheet';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,17 +14,18 @@ import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useAcademic, TimetableSlot } from '@/context/academic-context';
 import { TimetableImport } from '@/components/academic/timetable-import';
 import { makeStyles, useTheme } from '@/theme';
+import { ClassEditorSheet } from '@/components/academic/class-editor-sheet';
 
 const DAYS: TimetableSlot['day'][] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-const POPULAR_TIMES = [
-  { start: '08:00 AM', end: '10:00 AM' },
-  { start: '09:00 AM', end: '11:00 AM' },
-  { start: '10:00 AM', end: '12:00 PM' },
-  { start: '12:00 PM', end: '02:00 PM' },
-  { start: '02:00 PM', end: '04:00 PM' },
-  { start: '04:00 PM', end: '06:00 PM' },
-];
+const DAY_NAMES: Record<TimetableSlot['day'], string> = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+};
 
 export default function StudentTimetableScreen() {
   const styles = useStyles();
@@ -37,18 +33,15 @@ export default function StudentTimetableScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ upload?: string }>();
   const [fontsLoaded] = useZuriFonts();
-  const { state, addTimetableSlot, removeTimetableSlot } = useAcademic();
+  const { state, removeTimetableSlot } = useAcademic();
   const [importMsg, setImportMsg] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<'manual' | 'upload'>(params.upload ? 'upload' : 'manual');
   const [selectedDay, setSelectedDay] = useState<TimetableSlot['day']>('Mon');
 
-  // Add Slot Modal state
-  const [modalVisible, setModalVisible] = useState(false);
-  const [selectedCourseId, setSelectedCourseId] = useState(state.courses[0]?.id || '');
-  const [startTime, setStartTime] = useState('09:00 AM');
-  const [endTime, setEndTime] = useState('11:00 AM');
-  const [venue, setVenue] = useState('Lecture Theatre A');
+  // Add / edit class form
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState<TimetableSlot | undefined>(undefined);
 
   if (!fontsLoaded) {
     return <View style={styles.container} />;
@@ -62,24 +55,6 @@ export default function StudentTimetableScreen() {
     }
   };
 
-  const handleAddSlot = () => {
-    const course = state.courses.find((c) => c.id === selectedCourseId) || state.courses[0];
-    if (!course) {
-      Alert.alert('No Course', 'Please add a course first in Step 1.');
-      return;
-    }
-
-    addTimetableSlot({
-      courseId: course.id,
-      courseCode: course.code,
-      day: selectedDay,
-      startTime,
-      endTime,
-      venue: venue.trim() || 'Auditorium 1',
-    });
-
-    setModalVisible(false);
-  };
 
   const handleProceed = () => {
     router.push('/onboarding/timetable-review' as Href);
@@ -228,14 +203,17 @@ export default function StudentTimetableScreen() {
             {/* Day Header & Add Class Button */}
             <View style={styles.dayHeaderRow}>
               <Text style={styles.daySectionTitle}>
-                {selectedDay === 'Mon' ? 'Monday' : selectedDay === 'Tue' ? 'Tuesday' : selectedDay === 'Wed' ? 'Wednesday' : selectedDay === 'Thu' ? 'Thursday' : selectedDay === 'Fri' ? 'Friday' : 'Saturday'} Classes ({daySlots.length})
+                {DAY_NAMES[selectedDay]} Classes ({daySlots.length})
               </Text>
               <Pressable
                 style={({ pressed }) => [
                   styles.addClassBtn,
                   pressed && styles.addClassBtnPressed,
                 ]}
-                onPress={() => setModalVisible(true)}
+                onPress={() => {
+                  setEditing(undefined);
+                  setEditorOpen(true);
+                }}
               >
                 <Ionicons name="add" size={18} color={colors['on-primary']} />
                 <Text style={styles.addClassBtnText}>Add Class</Text>
@@ -256,7 +234,16 @@ export default function StudentTimetableScreen() {
                 {daySlots.map((slot) => {
                   const course = state.courses.find((c) => c.id === slot.courseId);
                   return (
-                    <View key={slot.id} style={styles.slotCard}>
+                    <Pressable
+                      key={slot.id}
+                      style={({ pressed }) => [styles.slotCard, pressed && { opacity: 0.85 }]}
+                      onPress={() => {
+                        setEditing(slot);
+                        setEditorOpen(true);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit ${slot.courseCode} at ${slot.startTime}`}
+                    >
                       <View style={styles.slotTimeColumn}>
                         <Text style={styles.slotTimeStart}>{slot.startTime}</Text>
                         <View style={styles.timeLineBar} />
@@ -287,7 +274,7 @@ export default function StudentTimetableScreen() {
                       >
                         <Ionicons name="close-circle-outline" size={20} color={colors['text-subtle']} />
                       </Pressable>
-                    </View>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -297,7 +284,7 @@ export default function StudentTimetableScreen() {
             <View style={styles.noticeCard}>
               <Ionicons name="notifications-outline" size={18} color={colors.text} />
               <Text style={styles.noticeText}>
-                Sudden lecture hall or time changes? You can modify any class slot directly from your dashboard schedule tab at any time.
+                Lecture hall or time changed? Tap any class to edit or delete it, here or on the course's Schedule tab.
               </Text>
             </View>
           </View>
@@ -320,154 +307,15 @@ export default function StudentTimetableScreen() {
         </Pressable>
       </View>
 
-      {/* Add Slot Modal */}
-      <Modal statusBarTranslucent navigationBarTranslucent
-        visible={modalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <KeyboardSheet backdropStyle={styles.modalBackdrop} sheetStyle={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add Class</Text>
-              <Pressable onPress={() => setModalVisible(false)} hitSlop={8}>
-                <Ionicons name="close" size={24} color={colors.text} />
-              </Pressable>
-            </View>
-
-            <View style={styles.modalForm}>
-              {/* Select Course */}
-              <View style={styles.fieldBlock}>
-                <Text style={styles.fieldLabel}>Select Course *</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.courseSelectRow}
-                >
-                  {state.courses.map((c) => {
-                    const isSelected = selectedCourseId === c.id;
-                    return (
-                      <Pressable
-                        key={c.id}
-                        style={[
-                          styles.courseChip,
-                          isSelected && styles.courseChipSelected,
-                        ]}
-                        onPress={() => setSelectedCourseId(c.id)}
-                      >
-                        <Text
-                          style={[
-                            styles.courseChipText,
-                            isSelected && styles.courseChipTextSelected,
-                          ]}
-                        >
-                          {c.code}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-
-              {/* Day */}
-              <View style={styles.fieldBlock}>
-                <Text style={styles.fieldLabel}>Day *</Text>
-                <View style={styles.dayRow}>
-                  {DAYS.map((d) => {
-                    const isSelected = selectedDay === d;
-                    return (
-                      <Pressable
-                        key={d}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
-                        style={[styles.courseChip, isSelected && styles.courseChipSelected]}
-                        onPress={() => setSelectedDay(d)}
-                      >
-                        <Text style={[styles.courseChipText, isSelected && styles.courseChipTextSelected]}>{d}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* Time Slots Selection */}
-              <View style={styles.fieldBlock}>
-                <Text style={styles.fieldLabel}>Lecture Time</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.popularTimesRow}
-                >
-                  {POPULAR_TIMES.map((t, idx) => {
-                    const isSelected = startTime === t.start && endTime === t.end;
-                    return (
-                      <Pressable
-                        key={idx}
-                        style={[
-                          styles.timeChip,
-                          isSelected && styles.timeChipSelected,
-                        ]}
-                        onPress={() => {
-                          setStartTime(t.start);
-                          setEndTime(t.end);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.timeChipText,
-                            isSelected && styles.timeChipTextSelected,
-                          ]}
-                        >
-                          {t.start} - {t.end}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-
-              {/* Custom Times Row */}
-              <View style={styles.twoColRow}>
-                <View style={[styles.fieldBlock, { flex: 1 }]}>
-                  <Text style={styles.fieldLabel}>Start Time</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={startTime}
-                    onChangeText={setStartTime}
-                    placeholder="09:00 AM"
-                    placeholderTextColor={colors['text-subtle']}
-                  />
-                </View>
-                <View style={[styles.fieldBlock, { flex: 1 }]}>
-                  <Text style={styles.fieldLabel}>End Time</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={endTime}
-                    onChangeText={setEndTime}
-                    placeholder="11:00 AM"
-                    placeholderTextColor={colors['text-subtle']}
-                  />
-                </View>
-              </View>
-
-              {/* Venue / Hall */}
-              <View style={styles.fieldBlock}>
-                <Text style={styles.fieldLabel}>Venue / Hall *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={venue}
-                  onChangeText={setVenue}
-                  placeholder="e.g. Lecture Theatre B, Lab 2"
-                  placeholderTextColor={colors['text-subtle']}
-                />
-              </View>
-
-              <Pressable style={styles.saveSlotBtn} onPress={handleAddSlot}>
-                <Text style={styles.saveSlotBtnText}>Add to {selectedDay} Schedule</Text>
-              </Pressable>
-            </View>
-        </KeyboardSheet>
-      </Modal>
+      <ClassEditorSheet
+        visible={editorOpen}
+        onClose={() => {
+          setEditorOpen(false);
+          setEditing(undefined);
+        }}
+        slot={editing}
+        defaultDay={selectedDay}
+      />
     </SafeAreaView>
   );
 }
