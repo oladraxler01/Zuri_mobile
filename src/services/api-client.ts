@@ -10,8 +10,8 @@ import Constants from 'expo-constants';
 /** Sent with every request so the server can turn away app versions it no longer supports. */
 const APP_HEADERS: Record<string, string> = {
   'X-Client-Type': 'mobile',
-  'X-App-Version': Constants?.expoConfig?.version ?? 'unknown',
-  'X-App-Platform': Platform.OS,
+  // The gateway already allows this header (CORS), so the web app keeps working.
+  'X-Client-Version': `${Constants?.expoConfig?.version ?? 'unknown'} (${Platform.OS})`,
 };
 
 /**
