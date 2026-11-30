@@ -43,6 +43,8 @@ export interface CourseItem {
   color?: string;
   /** The course's id on the server, once it's saved there. */
   serverId?: string;
+  /** The student renamed it or set the lecturer on this phone: keep their words over the server's. */
+  editedLocally?: boolean;
   /** Added on this phone and not on the server yet. */
   pendingSync?: boolean;
   /**
@@ -162,6 +164,8 @@ interface AcademicContextType {
   removeCourse: (id: string) => void;
   addTimetableSlot: (slot: Omit<TimetableSlot, 'id'>) => void;
   removeTimetableSlot: (id: string) => void;
+  /** Set a course's full name and lecturer. */
+  editCourse: (id: string, patch: { title?: string; lecturer?: string }) => void;
   /** Change a class's course, day, time or venue. */
   updateTimetableSlot: (id: string, patch: Partial<Omit<TimetableSlot, 'id'>>) => void;
   setTimetableSlots: (slots: TimetableSlot[]) => void;
@@ -561,7 +565,13 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         const merged: CourseItem[] = serverCourses.map(({ clientId, ...s }, i) => {
           const local = (clientId && localById.get(clientId)) || localByCode.get(normCode(s.code));
           return local
-            ? { ...local, ...s, lecturer: s.lecturer ?? local.lecturer, pendingSync: false }
+            ? {
+                ...local,
+                ...s,
+                ...(local.editedLocally ? { title: local.title } : {}),
+                lecturer: local.editedLocally ? local.lecturer : s.lecturer ?? local.lecturer,
+                pendingSync: false,
+              }
             : { ...s, id: s.serverId, color: COURSE_COLORS[i % COURSE_COLORS.length] };
         });
         const mergedCodes = new Set(merged.map((c) => normCode(c.code)));
@@ -757,6 +767,22 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const editCourse = (id: string, patch: { title?: string; lecturer?: string }) => {
+    setState((prev) => ({
+      ...prev,
+      courses: prev.courses.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              ...(patch.title?.trim() ? { title: patch.title.trim() } : {}),
+              ...(patch.lecturer !== undefined ? { lecturer: patch.lecturer.trim() || undefined } : {}),
+              editedLocally: true,
+            }
+          : c
+      ),
+    }));
+  };
+
   // The server has no "edit class" call, so an edit replaces the class: the old one is
   // removed (on the server too) and the changed one is saved like a new class.
   const updateTimetableSlot = (id: string, patch: Partial<Omit<TimetableSlot, 'id'>>) => {
@@ -861,6 +887,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         removeTimetableSlot,
         setTimetableSlots,
         updateTimetableSlot,
+        editCourse,
         applyTimetableImport,
         updatePreferences,
         sync,

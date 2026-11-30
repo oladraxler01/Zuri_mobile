@@ -9,6 +9,7 @@ import { processLecture, processTranscript, ApiError } from '@/services/lecture-
 import { STORAGE_KEYS } from '@/utils/storage';
 import { useNetwork } from '@/context/network-context';
 import { useAcademic } from '@/context/academic-context';
+import { relinkToCourses } from '@/utils/course-links';
 import { onReset } from '@/utils/reset';
 
 const STORAGE_KEY = STORAGE_KEYS.lectures;
@@ -125,6 +126,13 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
       console.warn('Could not save lectures', e)
     );
   }, [lectures, loaded]);
+
+  // Lectures whose course id no longer exists find their course again by code (BUG-017).
+  useEffect(() => {
+    if (!loaded) return;
+    const next = relinkToCourses(lecturesRef.current, academic.courses);
+    if (next) setLectures(next);
+  }, [loaded, academic.courses]);
 
   const updateLecture = useCallback((id: string, patch: Partial<Lecture>) => {
     setLectures((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));

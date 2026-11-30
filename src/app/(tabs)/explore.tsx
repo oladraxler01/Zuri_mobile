@@ -29,7 +29,15 @@ import { ZuriColors, ZuriFonts } from '@/constants/zuri-theme';
 
 export default function CoursesScreen() {
   const insets = useSafeAreaInsets();
-  const { state, addCourse, removeCourse, addTimetableSlot } = useAcademicContext();
+  const { state, addCourse, removeCourse, addTimetableSlot, editCourse } = useAcademicContext();
+  const [editing, setEditing] = useState<CourseItem | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editLecturer, setEditLecturer] = useState('');
+  const openEdit = (c: CourseItem) => {
+    setEditing(c);
+    setEditTitle(c.title === c.code ? '' : c.title);
+    setEditLecturer(c.lecturer ?? '');
+  };
   const { lectures } = useLectures();
   const lectureCounts = lectures.reduce<Record<string, number>>((acc, l) => {
     if (l.courseId) acc[l.courseId] = (acc[l.courseId] ?? 0) + 1;
@@ -144,11 +152,32 @@ export default function CoursesScreen() {
                 </View>
               </View>
 
-              <Text style={styles.courseTitle}>{course.title}</Text>
+              {course.title && course.title !== course.code ? (
+                <Text style={styles.courseTitle}>{course.title}</Text>
+              ) : (
+                <Pressable onPress={() => openEdit(course)} hitSlop={6} accessibilityRole="button">
+                  <Text style={styles.addInfoLink}>+ Add the course name</Text>
+                </Pressable>
+              )}
 
               <View style={styles.lecturerRow}>
                 <Ionicons name="person-outline" size={14} color="#77786c" />
-                <Text style={styles.lecturerText}>{course.lecturer || 'Lecturer not set'}</Text>
+                {course.lecturer ? (
+                  <Text style={styles.lecturerText}>{course.lecturer}</Text>
+                ) : (
+                  <Pressable onPress={() => openEdit(course)} hitSlop={6} accessibilityRole="button">
+                    <Text style={styles.addInfoLinkSmall}>Add lecturer</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => openEdit(course)}
+                  hitSlop={10}
+                  style={{ marginLeft: 'auto' }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${course.code}`}
+                >
+                  <Ionicons name="create-outline" size={16} color="#77786c" />
+                </Pressable>
               </View>
 
               <View style={styles.slotsRow}>
@@ -185,6 +214,43 @@ export default function CoursesScreen() {
           );
         })}
       </KeyboardAwareScrollView>
+
+      {/* Edit course: full name and lecturer */}
+      <Modal statusBarTranslucent navigationBarTranslucent visible={!!editing} animationType="fade" transparent onRequestClose={() => setEditing(null)}>
+        <KeyboardSheet backdropStyle={styles.modalOverlay} sheetStyle={styles.modalCard}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalHeading}>Edit {editing?.code}</Text>
+            <Pressable onPress={() => setEditing(null)} accessibilityLabel="Close">
+              <Ionicons name="close" size={22} color="#1b1c19" />
+            </Pressable>
+          </View>
+          <Text style={styles.inputLabel}>Course name</Text>
+          <TextInput
+            style={styles.textInput}
+            value={editTitle}
+            onChangeText={setEditTitle}
+            placeholder="e.g. Introduction to Software Engineering"
+            placeholderTextColor="#999"
+          />
+          <Text style={styles.inputLabel}>Lecturer</Text>
+          <TextInput
+            style={styles.textInput}
+            value={editLecturer}
+            onChangeText={setEditLecturer}
+            placeholder="e.g. Dr. Okafor"
+            placeholderTextColor="#999"
+          />
+          <Pressable
+            style={styles.saveModalButton}
+            onPress={() => {
+              if (editing) editCourse(editing.id, { title: editTitle, lecturer: editLecturer });
+              setEditing(null);
+            }}
+          >
+            <Text style={styles.saveModalButtonText}>Save</Text>
+          </Pressable>
+        </KeyboardSheet>
+      </Modal>
 
       {/* Add Course Modal */}
       <Modal statusBarTranslucent navigationBarTranslucent visible={isAddModalOpen} animationType="slide" transparent>
@@ -450,6 +516,8 @@ const styles = StyleSheet.create({
     gap: 6,
     marginBottom: 4,
   },
+  addInfoLink: { fontSize: 15, fontWeight: '700', color: '#735c00', marginBottom: 6 },
+  addInfoLinkSmall: { fontSize: 13, fontWeight: '600', color: '#735c00' },
   lecturerText: {
     fontFamily: ZuriFonts.bodyRegular,
     fontSize: 13,
