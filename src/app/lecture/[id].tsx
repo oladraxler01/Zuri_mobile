@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useMemo, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -52,16 +52,63 @@ export default function LectureScreen() {
   const { state: academic } = useAcademic();
   const progress = useProgress();
 
-  const player = useAudioPlayer(lecture?.audioUri ? { uri: lecture.audioUri } : null);
+  // Live-transcribed lectures can be several audio files (one per listening session).
+  // They play one after another; part starts map lecture time to the right file.
+  const parts = useMemo(
+    () => [lecture?.audioUri, ...(lecture?.extraAudioUris ?? [])].filter((u): u is string => !!u),
+    [lecture?.audioUri, lecture?.extraAudioUris]
+  );
+  const partStarts = lecture?.audioPartStarts?.length === parts.length ? lecture.audioPartStarts : null;
+  const [partIdx, setPartIdx] = useState(0);
+  const pendingSeek = useRef<{ t: number; play: boolean } | null>(null);
+  const player = useAudioPlayer(parts[0] ? { uri: parts[0] } : null);
   const status = useAudioPlayerStatus(player);
-  const canSeek = !!lecture?.audioUri && status.isLoaded;
+  const canSeek = parts.length > 0 && status.isLoaded;
+
+  const loadPart = (idx: number, seekTo = 0, play = false) => {
+    if (idx === partIdx) {
+      player.seekTo(seekTo);
+      if (play) player.play();
+      return;
+    }
+    pendingSeek.current = { t: seekTo, play };
+    setPartIdx(idx);
+    try {
+      player.replace({ uri: parts[idx] });
+    } catch (e) {
+      console.warn('[lecture] could not load audio part', e);
+    }
+  };
+
+  // After switching file: seek and play once it's loaded.
+  useEffect(() => {
+    if (!status.isLoaded || !pendingSeek.current) return;
+    const { t, play } = pendingSeek.current;
+    pendingSeek.current = null;
+    if (t > 0) player.seekTo(t);
+    if (play) player.play();
+  }, [status.isLoaded, partIdx]);
+
+  // One part finished: carry on with the next.
+  useEffect(() => {
+    if (status.didJustFinish && partIdx < parts.length - 1) loadPart(partIdx + 1, 0, true);
+  }, [status.didJustFinish]);
+
+  /** Lecture-clock seconds → which file and where in it. */
+  const locate = (seconds: number) => {
+    if (!partStarts) return { idx: partIdx, at: seconds };
+    let idx = 0;
+    for (let i = 0; i < partStarts.length; i++) if (partStarts[i] <= seconds) idx = i;
+    return { idx, at: Math.max(0, seconds - partStarts[idx]) };
+  };
 
   // Opened from a cited source: jump to that moment once the audio is ready.
   const jumped = useRef(false);
   useEffect(() => {
     if (!canSeek || jumped.current || !params.t) return;
     jumped.current = true;
-    player.seekTo(Number(params.t) || 0);
+    const { idx, at } = locate(Number(params.t) || 0);
+    loadPart(idx, at);
   }, [canSeek, params.t]);
 
   const goBack = () => {
@@ -71,8 +118,8 @@ export default function LectureScreen() {
 
   const seek = (seconds: number) => {
     if (!canSeek) return;
-    player.seekTo(seconds);
-    player.play();
+    const { idx, at } = locate(seconds);
+    loadPart(idx, at, true);
     setTab('transcript');
   };
 
@@ -252,7 +299,14 @@ export default function LectureScreen() {
             )}
           </View>
 
-          {canSeek && <AudioPlayerBar player={player} status={status} fallbackDuration={lecture.durationSeconds} />}
+          {canSeek && (
+            <AudioPlayerBar
+              player={player}
+              status={status}
+              fallbackDuration={parts.length > 1 ? 0 : lecture.durationSeconds}
+              part={parts.length > 1 ? { index: partIdx, count: parts.length, go: (i) => loadPart(i, 0, true) } : undefined}
+            />
+          )}
         </>
       )}
 

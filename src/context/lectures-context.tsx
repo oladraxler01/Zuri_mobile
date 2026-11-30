@@ -24,6 +24,8 @@ interface NewLecture {
   liveTranscript?: import('@/types/lecture').TranscriptSegment[];
   /** extra audio files from live transcription restarts */
   extraAudioUris?: string[];
+  /** lecture-clock second where each audio file starts ([recordingUri, ...extraAudioUris]) */
+  partStarts?: number[];
 }
 
 interface LecturesContextType {
@@ -262,6 +264,7 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
         audioUri,
         liveTranscript: input.liveTranscript,
         extraAudioUris,
+        audioPartStarts: input.partStarts,
         status: input.liveTranscript ? 'processing' : 'uploading',
         progress: 0,
       };

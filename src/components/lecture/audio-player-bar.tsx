@@ -13,10 +13,13 @@ export function AudioPlayerBar({
   player,
   status,
   fallbackDuration,
+  part,
 }: {
   player: AudioPlayer;
   status: AudioStatus;
   fallbackDuration: number;
+  /** Several recording files: which one is playing, and how to switch. */
+  part?: { index: number; count: number; go: (index: number) => void };
 }) {
   const [trackWidth, setTrackWidth] = useState(0);
   const [rateIdx, setRateIdx] = useState(0);
@@ -52,6 +55,31 @@ export function AudioPlayerBar({
 
   return (
     <View style={styles.bar}>
+      {part && (
+        <View style={styles.partRow}>
+          <Pressable
+            onPress={() => part.go(part.index - 1)}
+            disabled={part.index === 0}
+            hitSlop={10}
+            accessibilityLabel="Previous part"
+            style={{ opacity: part.index === 0 ? 0.3 : 1 }}
+          >
+            <Ionicons name="chevron-back" size={16} color={UI.ink} />
+          </Pressable>
+          <Text style={styles.partText}>
+            Part {part.index + 1} of {part.count}
+          </Text>
+          <Pressable
+            onPress={() => part.go(part.index + 1)}
+            disabled={part.index >= part.count - 1}
+            hitSlop={10}
+            accessibilityLabel="Next part"
+            style={{ opacity: part.index >= part.count - 1 ? 0.3 : 1 }}
+          >
+            <Ionicons name="chevron-forward" size={16} color={UI.ink} />
+          </Pressable>
+        </View>
+      )}
       <Pressable
         onPress={onTrackPress}
         onLayout={(e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width)}
@@ -110,6 +138,8 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: 10,
   },
+  partRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingBottom: 2 },
+  partText: { fontFamily: ZuriFonts.bodyMedium, fontSize: 12, color: UI.muted },
   trackHit: {
     height: 22,
     justifyContent: 'center',

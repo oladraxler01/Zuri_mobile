@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import type { TranscriptSegment } from '@/types/lecture';
 
@@ -12,8 +12,19 @@ import type { TranscriptSegment } from '@/types/lecture';
  *   so the transcript keeps going.
  * - Nigerian English (en-NG) first; if the phone doesn't have it, US English.
  * - Where the phone supports it (Android 13+, iPhone) the audio is saved too;
- *   each restart writes a new audio file, all of which are kept.
+ *   each restart writes a new audio file, all of which are kept, with the
+ *   lecture time each one starts at (audioParts), so playback can follow the clock.
+ * - Android stops speech recognition when the app leaves the screen. Instead of
+ *   retrying in the background (which can freeze the app), we pause while the
+ *   student is away and carry on when they come back; `away` tells the screen.
+ * - Failed restarts back off (0.3 s doubling to 5 s) instead of looping.
  */
+
+export interface AudioPart {
+  uri: string;
+  /** Seconds on the lecture clock where this file starts. */
+  start: number;
+}
 
 export function liveTranscriptionAvailable(): boolean {
   if (Platform.OS === 'web') return false;
@@ -33,7 +44,10 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
   const [level, setLevel] = useState(0);
   const [warning, setWarning] = useState('');
   const [fatal, setFatal] = useState('');
-  const [audioUris, setAudioUris] = useState<string[]>([]);
+  const [audioParts, setAudioParts] = useState<AudioPart[]>([]);
+  const [away, setAway] = useState(false);
+  /** Seconds missed while the student was in another app (last time), for a notice. */
+  const [missedSeconds, setMissedSeconds] = useState(0);
 
   const wanted = useRef(false); // the student is recording (not paused or stopped)
   const lang = useRef('en-NG');
@@ -44,6 +58,9 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
   const restartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopResolve = useRef<(() => void) | null>(null);
   const active = useRef(false); // a recognition session is running (between 'start' and 'end')
+  const failures = useRef(0); // restarts in a row that didn't get going
+  const sessionStart = useRef(0); // lecture-clock second the current session started
+  const awayAt = useRef(0); // when the app left the screen mid-recording (ms)
 
   const clock = () => (Date.now() - startedAt.current - pausedMs.current) / 1000;
 
@@ -74,8 +91,10 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
   }, [opts.contextualStrings]);
 
   const scheduleRestart = useCallback(
-    (delay = 150) => {
-      if (!wanted.current) return;
+    (base = 150) => {
+      if (!wanted.current || awayAt.current) return;
+      const delay = Math.min(5000, base * 2 ** Math.min(failures.current, 5));
+      failures.current += 1;
       if (restartTimer.current) clearTimeout(restartTimer.current);
       restartTimer.current = setTimeout(() => {
         if (!wanted.current) return;
@@ -91,14 +110,19 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
 
   useSpeechRecognitionEvent('start', () => {
     active.current = true;
+    sessionStart.current = startedAt.current ? Math.max(0, clock()) : 0;
     setListening(true);
   });
   useSpeechRecognitionEvent('volumechange', (e) => setLevel(Math.max(0, Math.min(1, (e.value + 2) / 12))));
   useSpeechRecognitionEvent('audioend', (e) => {
-    if (e.uri) setAudioUris((prev) => (prev.includes(e.uri!) ? prev : [...prev, e.uri!]));
+    const uri = e.uri;
+    if (!uri) return;
+    const start = Math.round(sessionStart.current * 10) / 10;
+    setAudioParts((prev) => (prev.some((p) => p.uri === uri) ? prev : [...prev, { uri, start }]));
   });
   useSpeechRecognitionEvent('result', (e) => {
     const text = e.results[0]?.transcript?.trim() ?? '';
+    failures.current = 0;
     if (segStart.current === null) segStart.current = Math.max(0, clock() - 2);
     if (!e.isFinal) {
       setInterim(text);
@@ -125,7 +149,8 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
     }
     if (e.error === 'network') setWarning('No connection: the live transcript will continue when you’re back online.');
     if (e.error === 'aborted') return;
-    if (RESTARTABLE.has(e.error) || wanted.current) scheduleRestart(e.error === 'network' ? 3000 : 300);
+    // 'end' follows most errors and restarts from there; restart here only if no session is running.
+    if (!active.current && (RESTARTABLE.has(e.error) || wanted.current)) scheduleRestart(e.error === 'network' ? 3000 : 300);
   });
   useSpeechRecognitionEvent('end', () => {
     active.current = false;
@@ -156,6 +181,44 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
     []
   );
 
+  // Leaving the app: pause the transcript (Android can't listen in the background) and
+  // carry on when the student comes back. The lecture clock skips the time away.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') {
+        if (!wanted.current || awayAt.current) return;
+        awayAt.current = Date.now();
+        setAway(true);
+        if (restartTimer.current) clearTimeout(restartTimer.current);
+        try {
+          ExpoSpeechRecognitionModule.stop();
+        } catch {
+          // not running
+        }
+        return;
+      }
+      if (!awayAt.current) return;
+      const gone = Date.now() - awayAt.current;
+      awayAt.current = 0;
+      pausedMs.current += gone;
+      setMissedSeconds(Math.round(gone / 1000));
+      setAway(false);
+      if (wanted.current) {
+        failures.current = 0;
+        // Give the old session a moment to finish closing before starting a new one.
+        restartTimer.current = setTimeout(() => {
+          if (!wanted.current || active.current) return;
+          try {
+            begin();
+          } catch {
+            scheduleRestart(500);
+          }
+        }, 400);
+      }
+    });
+    return () => sub.remove();
+  }, [begin, scheduleRestart]);
+
   /** Ask for microphone + speech permission, then start. Returns false if refused. */
   const start = useCallback(async () => {
     const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
@@ -167,7 +230,11 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
     setInterim('');
     setFatal('');
     setWarning('');
-    setAudioUris([]);
+    setAudioParts([]);
+    setAway(false);
+    setMissedSeconds(0);
+    awayAt.current = 0;
+    failures.current = 0;
     startedAt.current = Date.now();
     pausedMs.current = 0;
     segStart.current = null;
@@ -178,7 +245,9 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
 
   const pause = useCallback(() => {
     wanted.current = false;
+    if (restartTimer.current) clearTimeout(restartTimer.current);
     pausedAt.current = Date.now();
+    if (!active.current) return;
     try {
       ExpoSpeechRecognitionModule.stop();
     } catch {
@@ -187,6 +256,7 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
   }, []);
 
   const resume = useCallback(() => {
+    failures.current = 0;
     if (pausedAt.current) pausedMs.current += Date.now() - pausedAt.current;
     pausedAt.current = 0;
     wanted.current = true;
@@ -195,10 +265,16 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
 
   /** Stop and wait (max 4 s) for the last words to arrive. */
   const stop = useCallback(async () => {
-    const wasRunning = wanted.current || listening;
     wanted.current = false;
     if (restartTimer.current) clearTimeout(restartTimer.current);
-    if (!wasRunning) return;
+    if (awayAt.current) {
+      // Stopped from the notification shade or after coming back: the time away isn't lecture time.
+      pausedMs.current += Date.now() - awayAt.current;
+      awayAt.current = 0;
+      setAway(false);
+    }
+    // Only stop a session that's running; stopping an idle recognizer can crash some phones.
+    if (!active.current) return;
     await new Promise<void>((resolve) => {
       stopResolve.current = resolve;
       try {
@@ -208,10 +284,30 @@ export function useLiveTranscript(opts: { contextualStrings?: string[] } = {}) {
       }
       setTimeout(resolve, 4000);
     });
-  }, [listening]);
+  }, []);
 
   /** Seconds on the lecture clock (excluding pauses). */
-  const elapsed = useCallback(() => (startedAt.current ? clock() : 0), []);
+  const elapsed = useCallback(
+    () => (startedAt.current ? clock() - (awayAt.current ? (Date.now() - awayAt.current) / 1000 : 0) : 0),
+    []
+  );
 
-  return { segments, interim, listening, level, warning, fatal, audioUris, start, pause, resume, stop, elapsed };
+  const audioUris = audioParts.map((p) => p.uri);
+  return {
+    segments,
+    interim,
+    listening,
+    level,
+    warning,
+    fatal,
+    audioUris,
+    audioParts,
+    away,
+    missedSeconds,
+    start,
+    pause,
+    resume,
+    stop,
+    elapsed,
+  };
 }
