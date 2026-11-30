@@ -93,7 +93,8 @@ export function upcomingClasses(timetable: TimetableSlot[], now = new Date()): C
 /** "Happening now" · "in 12 min" · "in 2h 5m" · "Tomorrow, 9:00 AM" · "Wed, 10:00 AM" */
 export function describeStart(occ: ClassOccurrence, now = new Date()): string {
   if (occ.inProgress) return 'Happening now';
-  const mins = Math.round((occ.start.getTime() - now.getTime()) / 60000);
+  // Round up: 26.5 minutes away reads "in 27 min" (BUG-021).
+  const mins = Math.ceil((occ.start.getTime() - now.getTime()) / 60000);
   if (mins < 60) return `in ${Math.max(1, mins)} min`;
   const sameDay = occ.start.toDateString() === now.toDateString();
   if (sameDay) return `in ${Math.floor(mins / 60)}h ${mins % 60}m`;
