@@ -61,11 +61,14 @@ describe('looksLikeRefusal', () => {
     'I cannot answer your question about the first president of Nigeria using the provided document.',
     'This is not mentioned in the provided notes.',
     "The given sources don't cover photosynthesis.",
+    'I am sorry, but I cannot answer your question about photosynthesis. My purpose is to help you with your academic schedule and courses based on the provided documents. I do not have access to information outside of the documents you\'ve shared. [Document 1]',
   ])('spots: %s', (a) => expect(looksLikeRefusal(a)).toBe(true));
 
   it.each([
     'Dynamic programming stores answers to overlapping subproblems [Document 1].',
     'The first president of Nigeria was Nnamdi Azikiwe.',
+    'Photosynthesis is how plants turn light, water and carbon dioxide into glucose and oxygen. Your notes don\'t mention it, but here is the idea.',
+    'You have 3 classes today: CSC 401 at 10 AM, CSC 481 at 2 PM [Document 1].',
   ])('passes real answers: %s', (a) => expect(looksLikeRefusal(a)).toBe(false));
 });
 
