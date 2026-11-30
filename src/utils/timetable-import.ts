@@ -57,7 +57,9 @@ export function parseTimetableText(text: string, courses: Pick<CourseItem, 'code
     const codeM = line.match(/\b([A-Za-z]{2,4})\s*-?\s*(\d{3})\b/);
     const dayM = line.match(/\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b/i);
     if (!codeM || !dayM) {
-      if (codeM || dayM) skipped.push({ line, reason: codeM ? 'No day found' : 'No course code found' });
+      // A day heading on its own ("MONDAY", "Tuesday:", "WEDNESDAY 25/11") isn't a missed class.
+      const heading = !codeM && dayM && line.replace(dayM[0], '').replace(/[^a-z]/gi, '').length === 0;
+      if ((codeM || dayM) && !heading) skipped.push({ line, reason: codeM ? 'No day found' : 'No course code found' });
       continue;
     }
     const code = `${codeM[1].toUpperCase()} ${codeM[2]}`;

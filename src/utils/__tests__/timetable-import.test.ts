@@ -164,3 +164,12 @@ describe('cleanVenue', () => {
     ['', ''],
   ])('%s → %s', (input, out) => expect(cleanVenue(input)).toBe(out));
 });
+
+describe('day headings are not reported as skipped', () => {
+  const { parseTimetableText, inlineDayHeadings } = require('../timetable-import');
+  it('skips headings silently', () => {
+    const r = parseTimetableText(inlineDayHeadings('MONDAY\n8-10 CSC 101 LT1\nTuesday:\nWEDNESDAY 25/11'), []);
+    expect(r.skipped).toHaveLength(0);
+    expect(r.slots).toHaveLength(1);
+  });
+});

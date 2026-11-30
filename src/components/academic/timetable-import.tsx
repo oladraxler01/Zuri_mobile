@@ -78,6 +78,19 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
   const [showProblems, setShowProblems] = useState(false);
   const [editing, setEditing] = useState<{ row: ReviewRow; isNew: boolean } | null>(null);
 
+  // A department timetable lists every level: show the student's own classes first (BUG-003).
+  const [otherLevels, setOtherLevels] = useState<ReviewRow[]>([]);
+  const showFound = (found: ReviewRow[]) => {
+    const mine = found.filter((r) => isStudentsRow(r, state.level));
+    if (mine.length && mine.length < found.length) {
+      setRows(mine);
+      setOtherLevels(found.filter((r) => !isStudentsRow(r, state.level)));
+    } else {
+      setRows(found);
+      setOtherLevels([]);
+    }
+  };
+
   const sorted = useMemo(() => sortRows(rows), [rows]);
   const othersCount = rows.filter((r) => !isStudentsRow(r, state.level)).length;
   const mineCount = rows.length - othersCount;
@@ -86,6 +99,7 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
     setPhase('pick');
     setError(null);
     setRows([]);
+    setOtherLevels([]);
     setWarnings([]);
     setFileName(null);
     setShowProblems(false);
@@ -104,7 +118,7 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
       setPhase('pick');
       return;
     }
-    setRows(found);
+    showFound(found);
     setPhase('review');
   };
 
@@ -141,7 +155,7 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
         setError('No classes found. Put one class per line with a course code, day, start and end time, and venue. Sign in to have Zuri read any layout.');
         return;
       }
-      setRows(found);
+      showFound(found);
       setPhase('review');
       return;
     }
@@ -312,7 +326,29 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
           </Text>
         </View>
 
-        {othersCount > 0 && mineCount > 0 ? (
+        {otherLevels.length > 0 ? (
+          <View style={[styles.callout, styles.calloutInfo]}>
+            <Ionicons name="funnel-outline" size={20} color={colors.text} />
+            <View style={styles.flex}>
+              <Text variant="footnote" color="text">
+                Showing your {state.level} classes. Zuri also found {otherLevels.length} {otherLevels.length === 1 ? 'class' : 'classes'} for other
+                levels.
+              </Text>
+              <Pressable
+                onPress={() => {
+                  setRows((prev) => [...prev, ...otherLevels]);
+                  setOtherLevels([]);
+                }}
+                accessibilityRole="button"
+                hitSlop={8}
+              >
+                <Text variant="footnote" color="accent-text" style={{ fontWeight: '700', marginTop: 4 }}>
+                  Show all classes
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : othersCount > 0 && mineCount > 0 ? (
           <Button
             variant="tonal"
             size="sm"
@@ -776,6 +812,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors['surface-sunken'],
   },
   calloutWarning: { backgroundColor: t.colors['warning-container'] },
+  calloutInfo: { backgroundColor: t.colors.tint },
   calloutDanger: { backgroundColor: t.colors['danger-container'] },
 
   list: {
