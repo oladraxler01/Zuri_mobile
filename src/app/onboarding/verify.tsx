@@ -7,7 +7,7 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { verifyEmail, resendVerification, login, getPendingSignIn, setPendingSignIn } from '@/services/auth-api';
-import { useSession, ROLE_HOME } from '@/context/session-context';
+import { useAfterSignIn } from '@/hooks/use-after-sign-in';
 import { makeStyles, useTheme } from '@/theme';
 
 export default function VerifyEmailScreen() {
@@ -16,7 +16,7 @@ export default function VerifyEmailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string; userId?: string }>();
   const [fontsLoaded] = useZuriFonts();
-  const { role } = useSession();
+  const afterSignIn = useAfterSignIn();
   const [busy, setBusy] = useState(false);
 
   const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
@@ -142,7 +142,7 @@ export default function VerifyEmailScreen() {
       const result = await login(pending.email, pending.password);
       if (result.status !== 'signed-in') throw new Error('not-signed-in');
       setPendingSignIn(null);
-      router.replace((role && !result.freshStart ? ROLE_HOME[role] : '/onboarding/institution') as Href);
+      await afterSignIn(result.user, { freshStart: result.freshStart });
     } catch {
       Alert.alert('Email verified', 'Your email is confirmed. Please sign in to continue.');
       router.replace('/onboarding/sign-in' as Href);

@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Platform, StatusBar, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { login, resendVerification, setPendingSignIn } from '@/services/auth-api';
 import { useSocialSignIn } from '@/hooks/use-social-sign-in';
-import { useSession, ROLE_HOME } from '@/context/session-context';
+import { useAfterSignIn } from '@/hooks/use-after-sign-in';
 import { isValidEmail } from '@/utils/validation';
 import { makeStyles, useTheme } from '@/theme';
 
@@ -18,13 +18,15 @@ export default function SignInScreen() {
   const router = useRouter();
   const [fontsLoaded] = useZuriFonts();
 
-  const [email, setEmail] = useState('');
+  // Sign up sends people here with their email when the account already exists.
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(typeof params.email === 'string' ? params.email : '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const social = useSocialSignIn(setFormError);
-  const { role } = useSession();
+  const afterSignIn = useAfterSignIn();
 
   if (!fontsLoaded) {
     return <View style={styles.container} />;
@@ -55,8 +57,8 @@ export default function SignInScreen() {
         router.push({ pathname: '/onboarding/verify', params: { email: cleanEmail, userId: result.userId } } as any);
         return;
       }
-      // Profile is kept on the phone: returning users go home, new phones finish setup.
-      router.replace((role && !result.freshStart ? ROLE_HOME[role] : '/onboarding/institution') as Href);
+      // The server's role first, then the role this phone remembers for the account.
+      await afterSignIn(result.user, { freshStart: result.freshStart });
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'We couldn’t sign you in. Please try again.');
     } finally {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, Platform, StatusBar, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, Pressable, StatusBar, Alert, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -8,7 +8,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { startFreshForNewAccount } from '@/utils/account-owner';
 import { useAcademic } from '@/context/academic-context';
-import { register, login, resendVerification, setPendingSignIn, MIN_PASSWORD_LENGTH } from '@/services/auth-api';
+import {
+  register,
+  setPendingSignIn,
+  isExistingAccountError,
+  EXISTING_ACCOUNT_MESSAGE,
+  MIN_PASSWORD_LENGTH,
+} from '@/services/auth-api';
 import { isValidEmail } from '@/utils/validation';
 import { useSocialSignIn } from '@/hooks/use-social-sign-in';
 import { makeStyles, useTheme } from '@/theme';
@@ -64,34 +70,26 @@ export default function SignUpScreen() {
       setPendingSignIn({ email: cleanEmail, password, userId: user.id });
       router.push({ pathname: '/onboarding/verify', params: { email: cleanEmail, userId: user.id } } as any);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      if (/already exists/i.test(msg)) {
-        // Signed up before but may never have entered the code: if the password
-        // matches, email a fresh code (unverified) or continue (verified).
-        try {
-          const result = await login(cleanEmail, password);
-          if (result.status === 'needs-verification') {
-            setPendingSignIn({ email: cleanEmail, password, userId: result.userId });
-            await resendVerification(cleanEmail).catch(() => {});
-            router.push({ pathname: '/onboarding/verify', params: { email: cleanEmail, userId: result.userId } } as any);
-          } else {
-            setAcademicInfo({ studentName: fullName.trim(), email: cleanEmail });
-            router.replace('/onboarding/institution' as Href);
-          }
-          return;
-        } catch {
-          // wrong password for an existing account: fall through to the message
-        }
+      if (isExistingAccountError(e)) {
+        // BUG-02: never sign in to the existing account from Sign up; say it exists.
+        // Sign in handles an account that was never verified (it resends the code).
+        setFormError(EXISTING_ACCOUNT_MESSAGE);
+        Alert.alert('You already have an account', EXISTING_ACCOUNT_MESSAGE, [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Sign in', onPress: () => goToSignIn(cleanEmail) },
+        ]);
+        return;
       }
-      setFormError(msg || 'We couldn’t create your account. Please try again.');
+      setFormError(e instanceof Error && e.message ? e.message : 'We couldn’t create your account. Please try again.');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleGoToSignIn = () => {
-    router.replace('/onboarding/sign-in' as Href);
+  const goToSignIn = (prefill?: string) => {
+    router.replace(prefill ? { pathname: '/onboarding/sign-in', params: { email: prefill } } : '/onboarding/sign-in');
   };
+  const handleGoToSignIn = () => goToSignIn();
 
 
   return (
