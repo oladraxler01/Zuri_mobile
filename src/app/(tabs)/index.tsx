@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -42,6 +42,13 @@ export default function AcademicHomeScreen() {
   const urgent = openWork.find((a) => daysUntil(a.dueAt) <= 3 && (a.kind === 'assignment' || a.kind === 'project' || new Date(a.dueAt) > new Date()));
   // Exam preparation: next test/exam within 14 days (if it isn't already the urgent card).
   const exam = openWork.find((a) => (a.kind === 'exam' || a.kind === 'test') && new Date(a.dueAt) > new Date() && daysUntil(a.dueAt) <= 14 && a.id !== urgent?.id);
+
+  // Re-draw every 30 s so "in 12 min" stays right (BUG-021).
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
 
   // Modals for interactive actions
 
@@ -281,9 +288,15 @@ export default function AcademicHomeScreen() {
             <Ionicons name="notifications" size={16} color={colors.warning} />
           </View>
 
-          <Text style={styles.alertTitle}>Ready to capture {nextClass.courseCode}?</Text>
+          <Text style={styles.alertTitle}>
+            {nextClass.courseCode}
+            {nextCourse?.title && nextCourse.title !== nextClass.courseCode ? `: ${nextCourse.title}` : ''}
+          </Text>
           <Text style={styles.alertSubtitle}>
-            {nextOcc.inProgress ? 'Your class is on now' : 'Your next class'} at {nextClass.venue}. Record it to get a transcript, notes and questions afterwards.
+            {[`${nextOcc.inProgress ? 'On now' : nextClass.day}, ${nextClass.startTime} – ${nextClass.endTime}`, nextClass.venue]
+              .filter(Boolean)
+              .join(' · ')}
+            {'\n'}Record it to get a transcript, notes and questions afterwards.
           </Text>
 
           <Pressable
@@ -296,6 +309,18 @@ export default function AcademicHomeScreen() {
             <Ionicons name="mic" size={18} color={colors['on-primary']} />
             <Text style={styles.alertRecordBtnText}>Start Recording Lecture</Text>
           </Pressable>
+          <View style={styles.alertLinks}>
+            <Pressable
+              onPress={() => router.push({ pathname: '/course/[id]', params: { id: nextClass.courseId, tab: 'materials' } } as any)}
+              hitSlop={8}
+              accessibilityRole="button"
+            >
+              <Text style={styles.alertLinkText}>Materials</Text>
+            </Pressable>
+            <Pressable onPress={() => openUpcoming(nextClass.id)} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.alertLinkText}>Prepare for class</Text>
+            </Pressable>
+          </View>
         </View>
         )}
 
@@ -312,59 +337,6 @@ export default function AcademicHomeScreen() {
         <View style={styles.timelineContainer}>
           {/* Vertical Timeline Guide Line */}
           <View style={styles.timelineGuideLine} />
-
-          {/* NEXT UP Section */}
-          {nextOcc && (
-          <View style={styles.timelineSection}>
-            <View style={styles.milestoneDotGold} />
-
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.tagGold}>NEXT UP</Text>
-              <Text style={styles.timeTagText}>
-                {nextClass.startTime} — {nextClass.endTime}
-              </Text>
-            </View>
-
-            <View style={styles.nextCard}>
-              <View style={styles.cardGoldGlow} />
-
-              <Text style={styles.nextCourseTitle}>
-                {nextClass.courseCode}: {nextCourse?.title ?? 'Upcoming class'}
-              </Text>
-
-              <View style={styles.venueRow}>
-                <Ionicons name="location-outline" size={16} color={colors['text-muted']} />
-                <Text style={styles.venueText}>{nextClass.venue}</Text>
-              </View>
-
-              <View style={styles.actionButtonsRow}>
-                <Pressable
-                  style={styles.primaryActionBtn}
-                  onPress={() => router.push({ pathname: '/course/[id]', params: { id: nextClass.courseId, tab: 'materials' } } as any)}
-                >
-                  <Text style={styles.primaryActionBtnText}>Materials</Text>
-                </Pressable>
-
-                <Pressable
-                  style={styles.secondaryActionBtn}
-                  onPress={() => openUpcoming(nextClass.id)}
-                >
-                  <Text style={styles.secondaryActionBtnText}>Prepare</Text>
-                </Pressable>
-
-                <Pressable
-                  style={styles.micQuickBtn}
-                  onPress={() => handleStartRecording(nextClass.courseId)}
-                  hitSlop={6}
-                  accessibilityLabel="Record Lecture"
-                >
-                  <Ionicons name="mic-outline" size={18} color={colors.text} />
-                </Pressable>
-              </View>
-            </View>
-          </View>
-
-          )}
 
           {/* RECOMMENDED FOR YOU — the most important suggestion from the feed */}
           {feed.top && (
@@ -619,6 +591,8 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'center',
   },
   // Proactive Alert Banner
+  alertLinks: { flexDirection: 'row', justifyContent: 'center', gap: 28, marginTop: 12 },
+  alertLinkText: { ...t.type.subhead, color: t.colors.text, fontWeight: '600', textDecorationLine: 'underline' },
   proactiveAlertCard: {
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.lg,

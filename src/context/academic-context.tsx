@@ -32,6 +32,7 @@ import {
   type WeakTopicDTO,
 } from '@/services/academic-api';
 import type { TimetableImportResult } from '@/services/timetable-import-api';
+import { cleanVenue } from '@/utils/timetable-import';
 
 export interface CourseItem {
   id: string;
@@ -325,6 +326,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
             .map((c) => (c.serverId || c.pendingSync !== undefined ? c : { ...c, pendingSync: true })),
           timetable: (saved.timetable ?? initialState.timetable)
             .filter((t) => t.serverId || !isDemoSlot(t))
+            .map((t) => ({ ...t, venue: cleanVenue(t.venue) }))
             .map((t) => (t.serverId || t.pendingSync !== undefined ? t : { ...t, pendingSync: true })),
           preferences: { ...initialState.preferences, ...saved.preferences },
         });
@@ -580,7 +582,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
               day: e.day_of_week === 0 || e.day_of_week === 7 ? 'Sun' : DAYS[e.day_of_week - 1],
               startTime: to12h(e.start_time),
               endTime: to12h(e.end_time),
-              venue: e.venue || '',
+              venue: cleanVenue(e.venue),
             }));
           // Server classes replace the ones it already has; classes only on this phone stay.
           timetable = [...fromServer, ...timetable.filter((t) => !t.serverId)];
@@ -730,6 +732,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
   const addTimetableSlot = (slot: Omit<TimetableSlot, 'id'>) => {
     const newSlot: TimetableSlot = {
       ...slot,
+      venue: cleanVenue(slot.venue),
       id: uid(),
       pendingSync: true,
     };
@@ -771,7 +774,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       return {
         ...prev,
         hiddenServerIds: hide(prev, prev.timetable.filter((t) => t.serverId && !kept.has(t.serverId))),
-        timetable: slots.map((s) => (s.serverId ? s : { ...s, pendingSync: true })),
+        timetable: slots.map((s) => ({ ...s, venue: cleanVenue(s.venue) })).map((s) => (s.serverId ? s : { ...s, pendingSync: true })),
       };
     });
   };
@@ -819,7 +822,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
           day: s.day_of_week === 0 || s.day_of_week === 7 ? 'Sun' : DAYS[Math.max(0, Math.min(5, s.day_of_week - 1))],
           startTime: to12h(s.start_time),
           endTime: to12h(s.end_time),
-          venue: s.venue || '',
+          venue: cleanVenue(s.venue),
         };
       });
       return { ...prev, hiddenServerIds, courses, timetable: [...timetable, ...imported] };

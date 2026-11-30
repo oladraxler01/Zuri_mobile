@@ -150,3 +150,17 @@ describe('inlineDayHeadings', () => {
     expect(inlineDayHeadings('MONDAY\nFriday 8-10 CSC 102 LT 3')).toBe('MONDAY\nFriday 8-10 CSC 102 LT 3');
   });
 });
+
+describe('cleanVenue', () => {
+  const { cleanVenue } = require('../timetable-import');
+  it.each([
+    [':_ (HW LAB)', 'HW LAB'],
+    [':- (HW LAB)', 'HW LAB'],
+    ['(HW LAB)', 'HW LAB'],
+    [':00 LT 1', 'LT 1'],
+    ['- Faculty Lab 2', 'Faculty Lab 2'],
+    ['Faculty Lab 2', 'Faculty Lab 2'],
+    ['Hall (Block B)', 'Hall (Block B)'],
+    ['', ''],
+  ])('%s → %s', (input, out) => expect(cleanVenue(input)).toBe(out));
+});

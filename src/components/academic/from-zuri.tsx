@@ -48,7 +48,8 @@ export function TodayFromZuri() {
   const { colors, size } = useTheme();
   const { todayTimeline, actOnTimelineCard, dismissTimelineCard, state } = useAcademic();
   const cards = (todayTimeline?.cards ?? [])
-    .filter((c) => !c.is_dismissed && !c.is_acted_upon)
+    // The next class is already the top card on Home (with the phone's own times), so skip the server's copy.
+    .filter((c) => !c.is_dismissed && !c.is_acted_upon && c.card_type !== 'class_countdown')
     .sort((a, b) => b.priority - a.priority)
     .slice(0, 4);
   if (!cards.length) return null;

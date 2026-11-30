@@ -167,3 +167,20 @@ export function inlineDayHeadings(text: string): string {
     })
     .join('\n');
 }
+
+/**
+ * Tidy a venue read from a timetable. Reading "13:00:00" could leave bits of the
+ * time in front of the venue (":_ (HW LAB)", ":- (HW LAB)"), which then showed
+ * on Home as "Your next class at :_ (HW LAB)" (BUG-019, BUG-020).
+ */
+export function cleanVenue(raw: string | undefined | null): string {
+  let v = String(raw ?? '').replace(/\s+/g, ' ').trim();
+  // Leading time leftovers and punctuation: ":00", ":_", ":-", "- ", ", ".
+  for (let i = 0; i < 3; i++) v = v.replace(/^(?:(?::\d{2})+|[:._,;\-–—]+|\d{1,2}(?::\d{2}){1,2}\s*(?:am|pm)?)\s*/i, '');
+  // "(HW LAB)" → "HW LAB" when the whole venue is in brackets.
+  const wrapped = v.match(/^\((.*)\)$/);
+  if (wrapped && !wrapped[1].includes(')')) v = wrapped[1].trim();
+  // A bracket left open or closed on its own.
+  if ((v.match(/\(/g)?.length ?? 0) !== (v.match(/\)/g)?.length ?? 0)) v = v.replace(/[()]/g, '').trim();
+  return v;
+}
