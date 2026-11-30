@@ -50,7 +50,9 @@ export function ReminderSync() {
     if (!notificationsSupported) return;
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data ?? {};
-      if (typeof data.slotId === 'string') {
+      if (typeof data.lectureId === 'string') {
+        router.push(`/lecture/${data.lectureId}` as Href);
+      } else if (typeof data.slotId === 'string') {
         router.push({ pathname: '/upcoming-lecture', params: { slotId: data.slotId } } as unknown as Href);
       } else if (typeof data.assessmentId === 'string') {
         router.push(`/assessment/${data.assessmentId}` as Href);

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { ZuriBottomTabBar } from '@/components/zuri-bottom-tab-bar';
 import { RoleGate } from '@/components/role-gate';
+import { UI } from '@/constants/zuri-ui';
 import { AssistantFab } from '@/components/assistant/assistant-fab';
 import { RecordFab } from '@/components/record-fab';
 
@@ -15,6 +16,8 @@ export default function TabsLayout() {
       tabBar={(props) => <ZuriBottomTabBar {...props} onHeight={setBarHeight} />}
       screenOptions={{
         headerShown: false,
+        // No black flash while a tab draws for the first time (BUG-011).
+        sceneStyle: { backgroundColor: UI.bg },
       }}
     >
       <Tabs.Screen

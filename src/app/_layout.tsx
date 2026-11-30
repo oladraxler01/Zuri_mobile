@@ -2,6 +2,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Stack, SplashScreen } from 'expo-router';
+import * as SystemUI from 'expo-system-ui';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { AcademicProvider, useAcademic } from '@/context/academic-context';
 import { SessionProvider, useSession } from '@/context/session-context';
@@ -77,11 +78,17 @@ function AppShell() {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
 
+  // The window behind every screen shows during screen changes. Left unset, it's black
+  // on phones in dark mode, so screens flashed black when opening (BUG-011).
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(UI.bg).catch(() => {});
+  }, []);
+
   if (!ready) return null;
 
   return (
     <View style={styles.root}>
-      <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.bg } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="(tabs)" />

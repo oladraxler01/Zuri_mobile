@@ -10,6 +10,7 @@ import { STORAGE_KEYS } from '@/utils/storage';
 import { useNetwork } from '@/context/network-context';
 import { useAcademic } from '@/context/academic-context';
 import { relinkToCourses } from '@/utils/course-links';
+import { notifyLectureReady } from '@/services/notifications';
 import { onReset } from '@/utils/reset';
 
 const STORAGE_KEY = STORAGE_KEYS.lectures;
@@ -162,6 +163,7 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
             (stage, progress) => updateLecture(lecture.id, { status: stage, progress })
           );
           updateLecture(lecture.id, { status: 'ready', progress: 1, analysis, seenAt: lecture.seenAt });
+          notifyLectureReady(lecture, !analysis.notesPending);
         } catch (e) {
           // Keep the transcript readable whatever happened on the server.
           const why = e instanceof Error ? e.message : 'Something went wrong.';
@@ -183,6 +185,7 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
                 notesPending: `Your transcript is saved. Notes aren’t ready yet: ${why}`,
               },
             });
+            notifyLectureReady(lecture, false);
           }
         } finally {
           running.current.delete(lecture.id);
@@ -214,6 +217,7 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
           },
           (stage, progress) => updateLecture(lecture.id, { status: stage, progress })
         );
+        notifyLectureReady(lecture, true);
         if (keepAudioRef.current) {
           updateLecture(lecture.id, { status: 'ready', progress: 1, analysis });
         } else {
