@@ -104,6 +104,10 @@ export interface StudentPreferences {
   reminderLeadMinutes: number; // 15, 30, 45
   examCountdown: boolean;
   assignmentAlerts: boolean;
+  /** A daily "reading time" reminder from the study plan. */
+  studyReminders?: boolean;
+  /** Hour of the day (0-23) for the reading-time reminder. */
+  studyReminderHour?: number;
 }
 
 export interface StudentAcademicState {
@@ -248,6 +252,8 @@ const initialState: StudentAcademicState = {
     reminderLeadMinutes: 15,
     examCountdown: true,
     assignmentAlerts: true,
+    studyReminders: true,
+    studyReminderHour: 19,
   },
 };
 
