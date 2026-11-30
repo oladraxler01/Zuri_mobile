@@ -5,6 +5,14 @@ import { API_BASE } from '@/services/api-config';
 import { onReset, resetKeepsSignIn } from '@/utils/reset';
 import { noteQuotaExhausted, noteQuotaHeaders, QUOTA_EXHAUSTED_MESSAGE } from '@/services/ai-quota';
 import { fetch as expoFetch } from 'expo/fetch';
+import Constants from 'expo-constants';
+
+/** Sent with every request so the server can turn away app versions it no longer supports. */
+const APP_HEADERS: Record<string, string> = {
+  'X-Client-Type': 'mobile',
+  'X-App-Version': Constants?.expoConfig?.version ?? 'unknown',
+  'X-App-Platform': Platform.OS,
+};
 
 /**
  * One place for every call to the Zuri API gateway.
@@ -244,7 +252,7 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
 async function rawFetch(path: string, opts: RequestOptions, token?: string | null): Promise<RawResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 20_000);
-  const headers: Record<string, string> = { Accept: 'application/json', 'X-Client-Type': 'mobile', ...opts.headers };
+  const headers: Record<string, string> = { Accept: 'application/json', ...APP_HEADERS, ...opts.headers };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
@@ -302,7 +310,7 @@ export async function apiStream(
         headers: {
           Accept: 'text/event-stream',
           'Content-Type': 'application/json',
-          'X-Client-Type': 'mobile',
+          ...APP_HEADERS,
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(body),
