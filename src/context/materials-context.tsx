@@ -17,6 +17,8 @@ import {
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { useNetwork } from '@/context/network-context';
 import { onReset } from '@/utils/reset';
+import { useAcademic } from '@/context/academic-context';
+import { relinkToCourses } from '@/utils/course-links';
 
 export interface NewMaterial {
   uri: string;
@@ -140,6 +142,14 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loaded) saveJSON(STORAGE_KEYS.materials, materials);
   }, [materials, loaded]);
+
+  // Documents whose course id no longer exists find their course again by code (BUG-016).
+  const { state: academic } = useAcademic();
+  useEffect(() => {
+    if (!loaded) return;
+    const next = relinkToCourses(ref.current, academic.courses);
+    if (next) setMaterials(next);
+  }, [loaded, academic.courses]);
 
   const updateMaterial = useCallback((id: string, patch: Partial<Material>) => {
     setMaterials((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
