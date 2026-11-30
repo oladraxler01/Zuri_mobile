@@ -22,6 +22,7 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/states/state-view';
 import { getNotificationPermission, requestNotificationPermission, type NotificationPermission } from '@/services/notifications';
 import { resetAllData } from '@/utils/reset';
+import { monitoringEnabled, sendTestError } from '@/services/monitoring';
 import { isBackendConfigured } from '@/services/lecture-api';
 import { UniversityAccountPanel } from '@/components/account/university-panel';
 import { getClassmateSettings, saveClassmateSettings, type ClassmateSettings } from '@/services/classmates-api';
@@ -518,6 +519,7 @@ const FAQ = [
 
 function Help() {
   const [open, setOpen] = useState<number | null>(0);
+  const [testSent, setTestSent] = useState(false);
   const version = Constants.expoConfig?.version ?? '1.0.0';
   const report = () =>
     Share.share({
@@ -543,6 +545,23 @@ function Help() {
         <ListRow icon="play-circle-outline" title="Watch the intro again" onPress={() => router.push('/onboarding' as Href)} />
         <Divider />
         <ListRow icon="information-circle-outline" title={`Zuri ${version}`} subtitle={`${Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : 'Web'} · Expo SDK 58`} />
+        {process.env.EXPO_PUBLIC_DIAGNOSTICS === '1' && (
+          <>
+            <Divider />
+            <ListRow
+              icon="bug-outline"
+              title={monitoringEnabled ? 'Crash reporting is on' : 'Crash reporting is off'}
+              subtitle={
+                monitoringEnabled
+                  ? testSent
+                    ? 'Test error sent. It shows in Sentry → Issues within a minute.'
+                    : 'Tap to send a test error to Sentry'
+                  : 'This build has no Sentry key (EXPO_PUBLIC_SENTRY_DSN)'
+              }
+              onPress={monitoringEnabled ? () => setTestSent(sendTestError()) : undefined}
+            />
+          </>
+        )}
       </Panel>
     </>
   );
