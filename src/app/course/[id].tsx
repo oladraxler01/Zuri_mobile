@@ -21,6 +21,7 @@ import { courseMastery, overallMastery } from '@/utils/mastery';
 import { CourseTopics, ActivityList, activityFor } from '@/components/course/course-topics';
 import { WeakTopicsFromZuri } from '@/components/academic/from-zuri';
 import { MasteryMap } from '@/components/academic/mastery-map';
+import { ClassEditorSheet } from '@/components/academic/class-editor-sheet';
 import { describeStart, formatDuration, upcomingClasses } from '@/utils/time';
 
 const TABS = [
@@ -69,6 +70,8 @@ export default function CourseDetailScreen() {
   const [tab, setTab] = useState<TabKey>(
     TABS.some((t) => t.key === params.tab) ? (params.tab as TabKey) : 'overview'
   );
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editingSlot, setEditingSlot] = useState<TimetableSlot | undefined>(undefined);
   const tabRowRef = useRef<ScrollViewInstance>(null);
   const tabX = useRef<Partial<Record<TabKey, number>>>({});
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -301,6 +304,19 @@ export default function CourseDetailScreen() {
           </>
         )}
 
+        {tab === 'schedule' && (
+          <Pressable
+            style={styles.inlineAction}
+            onPress={() => {
+              setEditingSlot(undefined);
+              setEditorOpen(true);
+            }}
+            accessibilityRole="button"
+          >
+            <Ionicons name="add-circle-outline" size={18} color={UI.ink} />
+            <Text style={styles.inlineActionText}>Add a class for {course.code}</Text>
+          </Pressable>
+        )}
         {tab === 'schedule' &&
           (slots.length ? (
             <View style={{ gap: 10 }}>
@@ -322,6 +338,18 @@ export default function CourseDetailScreen() {
                       <Text style={styles.cardMeta}>{s.venue}</Text>
                     </View>
                   </View>
+                  <Pressable
+                    onPress={() => {
+                      setEditingSlot(s);
+                      setEditorOpen(true);
+                    }}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit the ${s.day} ${s.startTime} class`}
+                    style={styles.editSlot}
+                  >
+                    <Ionicons name="create-outline" size={18} color={UI.ink} />
+                  </Pressable>
                   <Ionicons name="chevron-forward" size={18} color={UI.muted} />
                 </Pressable>
               ))}
@@ -415,6 +443,16 @@ export default function CourseDetailScreen() {
           </>
         )}
       </ScrollView>
+      <ClassEditorSheet
+        visible={editorOpen}
+        onClose={() => {
+          setEditorOpen(false);
+          setEditingSlot(undefined);
+        }}
+        slot={editingSlot}
+        defaultCourseId={course.id}
+        defaultDay={editingSlot?.day ?? 'Mon'}
+      />
     </SafeAreaView>
   );
 }
@@ -429,6 +467,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  editSlot: { padding: 6, marginRight: 4 },
   askCard: {
     marginTop: 14,
     marginBottom: 10,

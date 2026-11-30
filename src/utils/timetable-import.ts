@@ -137,3 +137,33 @@ export function keepStudentsClasses(parsed: ParsedTimetable, level: string, cour
     skipped: parsed.skipped,
   };
 }
+
+const DAY_WORD = /\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(day|nesday|rsday|urday|sday)?\b/i;
+const CODE_WORD = /\b[A-Za-z]{2,4}\s*-?\s*\d{3}\b/;
+
+/**
+ * Timetables are often pasted as a day heading followed by that day's classes:
+ *   MONDAY
+ *   8-10  CSC 101  LT 1
+ *   10-12 MTH 101  LT 2
+ *   TUESDAY …
+ * Write the day onto each class line that has none, so every class keeps its own
+ * day (before, everything after the first heading could land on Monday).
+ */
+export function inlineDayHeadings(text: string): string {
+  let current: string | null = null;
+  return text
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((line) => {
+      const day = line.match(DAY_WORD);
+      const code = CODE_WORD.test(line);
+      if (day && !code) {
+        current = day[0];
+        return line;
+      }
+      if (code && !day && current) return `${current} ${line}`;
+      return line;
+    })
+    .join('\n');
+}

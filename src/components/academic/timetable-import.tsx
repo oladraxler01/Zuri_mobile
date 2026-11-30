@@ -18,7 +18,7 @@ import {
   type CourseMatchKind,
   type TimetableImportPreview,
 } from '@/services/timetable-import-api';
-import { normaliseCode, parseTimetableText } from '@/utils/timetable-import';
+import { inlineDayHeadings, normaliseCode, parseTimetableText } from '@/utils/timetable-import';
 import {
   REVIEW_DAYS,
   clock12,
@@ -110,7 +110,8 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
 
   const readText = async (text: string) => {
     setError(null);
-    const trimmed = text.trim();
+    // Day headings ("MONDAY" then that day's classes) → the day on every class line.
+    const trimmed = inlineDayHeadings(text.trim());
     if (!trimmed) {
       setError('Paste your timetable first.');
       return;
