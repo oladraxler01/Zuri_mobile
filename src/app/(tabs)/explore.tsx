@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAcademicContext, CourseItem, type TimetableSlot } from '@/context/academic-context';
 import { KeyboardSheet } from '@/components/ui/keyboard-sheet';
+import { FAB_CLEARANCE } from '@/components/record-fab';
 
 const DAYS: TimetableSlot['day'][] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TIMES = [
@@ -90,7 +91,7 @@ export default function CoursesScreen() {
       </View>
 
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: FAB_CLEARANCE }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Semester Summary Banner */}
@@ -147,7 +148,7 @@ export default function CoursesScreen() {
 
               <View style={styles.lecturerRow}>
                 <Ionicons name="person-outline" size={14} color="#77786c" />
-                <Text style={styles.lecturerText}>{course.lecturer || 'Faculty Staff'}</Text>
+                <Text style={styles.lecturerText}>{course.lecturer || 'Lecturer not set'}</Text>
               </View>
 
               <View style={styles.slotsRow}>
@@ -168,19 +169,6 @@ export default function CoursesScreen() {
                   <Text style={styles.inspectButtonText}>
                     Lectures{lectureCounts[course.id] ? ` · ${lectureCounts[course.id]}` : ''}
                   </Text>
-                </Pressable>
-
-                <Pressable
-                  style={styles.recordButton}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/lecture-recording',
-                      params: { courseId: course.id, courseCode: course.code, courseTitle: course.title },
-                    } as any)
-                  }
-                >
-                  <Ionicons name="mic" size={14} color="#272e0a" />
-                  <Text style={styles.recordButtonText}>Record</Text>
                 </Pressable>
 
                 <Pressable

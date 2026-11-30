@@ -22,6 +22,7 @@ import { describeDue, daysUntil } from '@/utils/planner';
 import { kindMeta } from '@/components/planner/assessment-card';
 import { TodayFromZuri } from '@/components/academic/from-zuri';
 import { MissingInfoPrompts } from '@/components/academic/missing-info';
+import { FAB_CLEARANCE } from '@/components/record-fab';
 import { makeStyles, useTheme } from '@/theme';
 
 export default function AcademicHomeScreen() {
@@ -612,7 +613,7 @@ const useStyles = makeStyles((t) => ({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 40,
+    paddingBottom: FAB_CLEARANCE,
     maxWidth: 600,
     width: '100%',
     alignSelf: 'center',

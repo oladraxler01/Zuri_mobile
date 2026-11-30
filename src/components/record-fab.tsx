@@ -9,6 +9,9 @@ import { Text, makeStyles, useTheme, haptics } from '@/theme';
  * being recorded. No course to pick first; the class on now (from the timetable)
  * is used if there is one, otherwise it's sorted into a course afterwards.
  */
+/** Space to leave under a tab's content so the floating buttons never cover it. */
+export const FAB_CLEARANCE = 130;
+
 export function RecordFab({ bottom }: { bottom: number }) {
   const styles = useStyles();
   const { colors } = useTheme();
