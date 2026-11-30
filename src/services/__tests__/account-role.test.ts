@@ -7,6 +7,7 @@ import {
   roleFromServer,
 } from '../account-role';
 import { isExistingAccountError } from '../auth-api';
+import { ApiError } from '../api-client';
 import { listMemberships } from '../membership-api';
 
 jest.mock('expo-file-system', () => ({ Directory: jest.fn(), Paths: {} }));
@@ -23,14 +24,14 @@ describe('roleFromServer', () => {
     expect(isSchoolAdminRole('HOD')).toBe(false);
   });
 
-  it('ignores a pending or ended admin membership', () => {
+  it('ignores a pending or suspended admin membership', () => {
     expect(roleFromServer('student', [m('institution_admin', 'pending')])).toBeNull();
-    expect(roleFromServer('student', [m('institution_admin', 'revoked')])).toBeNull();
+    expect(roleFromServer('student', [m('institution_admin', 'suspended')])).toBeNull();
   });
 
   it('treats a pending lecturer request as a lecturer', () => {
     expect(roleFromServer('student', [m('lecturer', 'pending')])).toBe('lecturer');
-    expect(roleFromServer('student', [m('lecturer', 'rejected')])).toBeNull();
+    expect(roleFromServer('student', [m('lecturer', 'suspended')])).toBeNull();
   });
 
   it('says student only with an active student membership', () => {
@@ -96,9 +97,9 @@ describe('destinationAfterSignIn', () => {
 });
 
 describe('isExistingAccountError', () => {
-  it('spots the server’s duplicate-email messages', () => {
-    expect(isExistingAccountError('email already registered')).toBe(true);
-    expect(isExistingAccountError('An account with this email already exists.')).toBe(true);
-    expect(isExistingAccountError('password too short')).toBe(false);
+  it('is the server’s 409 on sign-up, not its wording', () => {
+    expect(isExistingAccountError(new ApiError('server', 'email already registered', { status: 409 }))).toBe(true);
+    expect(isExistingAccountError(new ApiError('server', 'already exists', { status: 400 }))).toBe(false);
+    expect(isExistingAccountError(new Error('email already registered'))).toBe(false);
   });
 });

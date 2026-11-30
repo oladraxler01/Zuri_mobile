@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, Platform, StatusBar, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, Pressable, StatusBar, Alert, ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -70,8 +70,7 @@ export default function SignUpScreen() {
       setPendingSignIn({ email: cleanEmail, password, userId: user.id });
       router.push({ pathname: '/onboarding/verify', params: { email: cleanEmail, userId: user.id } } as any);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      if (isExistingAccountError(msg)) {
+      if (isExistingAccountError(e)) {
         // BUG-02: never sign in to the existing account from Sign up; say it exists.
         // Sign in handles an account that was never verified (it resends the code).
         setFormError(EXISTING_ACCOUNT_MESSAGE);
@@ -81,14 +80,14 @@ export default function SignUpScreen() {
         ]);
         return;
       }
-      setFormError(msg || 'We couldn’t create your account. Please try again.');
+      setFormError(e instanceof Error && e.message ? e.message : 'We couldn’t create your account. Please try again.');
     } finally {
       setBusy(false);
     }
   };
 
   const goToSignIn = (prefill?: string) => {
-    router.replace((prefill ? { pathname: '/onboarding/sign-in', params: { email: prefill } } : '/onboarding/sign-in') as any);
+    router.replace(prefill ? { pathname: '/onboarding/sign-in', params: { email: prefill } } : '/onboarding/sign-in');
   };
   const handleGoToSignIn = () => goToSignIn();
 

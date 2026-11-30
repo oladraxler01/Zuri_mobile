@@ -70,6 +70,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = () => {
+    // Also covers a role chosen before roles were remembered per account.
     if (role) rememberRole(currentUser()?.id ?? user?.id, role).catch(() => {});
     setRoleState(null);
     removeKey(STORAGE_KEYS.session);

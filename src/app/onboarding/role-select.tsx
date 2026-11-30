@@ -5,6 +5,8 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -12,7 +14,7 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useSession, ROLE_HOME } from '@/context/session-context';
-import { isSchoolAdminRole, roleFromServer } from '@/services/account-role';
+import { isLecturerRole, isSchoolAdminRole, roleFromServer } from '@/services/account-role';
 import { listMemberships, requestLecturerRole, serverInstitutionFor } from '@/services/membership-api';
 import { makeStyles, useTheme } from '@/theme';
 
@@ -55,7 +57,9 @@ export default function RoleSelectScreen() {
   const { setRole, user } = useSession();
 
   const [selectedRole, setSelectedRole] = useState<RoleType>('student');
-  // School Board is only for accounts the server lists as a school admin.
+  const [busy, setBusy] = useState(false);
+  // School Board is only for accounts the server lists as a school admin:
+  // the account's own role, or an active admin membership.
   const [schoolAdmin, setSchoolAdmin] = useState(isSchoolAdminRole(user?.role));
 
   useEffect(() => {
@@ -63,6 +67,7 @@ export default function RoleSelectScreen() {
     let alive = true;
     listMemberships()
       .then((ms) => alive && setSchoolAdmin(roleFromServer(user.role, ms) === 'institution'))
+      // Memberships unreadable (offline): School Board stays hidden, the safe side.
       .catch(() => {});
     return () => {
       alive = false;
@@ -83,7 +88,8 @@ export default function RoleSelectScreen() {
     }
   };
 
-  const handleGetStarted = () => {
+  const handleGetStarted = async () => {
+    if (busy) return;
     if (selectedRole === 'student') {
       setRole('student');
       router.push({
@@ -95,20 +101,47 @@ export default function RoleSelectScreen() {
       return;
     }
 
-    // Lecturer and School Board each open their own app.
     if (selectedRole === 'lecturer') {
-      // Ask the school to confirm them (pending until a school admin does).
-      // Meanwhile the lecturer app works as a preview on this phone.
-      const institutionId = serverInstitutionFor(params.universityName ?? '') ?? params.universityId ?? params.universityName;
-      if (institutionId) requestLecturerRole(institutionId).catch(() => {});
-      setRole('lecturer');
-      router.push('/onboarding/lecturer-setup' as Href);
+      await requestLecturerAccess();
       return;
     }
-    // School Board: already signed in, and the server says this is a school admin.
-    if (!schoolAdmin) return;
+    // School Board is only listed for accounts the server calls a school admin.
     setRole('institution');
     router.replace(ROLE_HOME.institution);
+  };
+
+  const openLecturerPreview = () => {
+    setRole('lecturer');
+    router.push('/onboarding/lecturer-setup' as Href);
+  };
+
+  // Ask the school to confirm them as a lecturer (pending until a school admin
+  // does). Only schools on Zuri's server can; elsewhere the app is a preview only.
+  const requestLecturerAccess = async () => {
+    const institutionId = serverInstitutionFor(params.universityName ?? '');
+    if (!institutionId) return openLecturerPreview();
+    setBusy(true);
+    try {
+      const membership = await requestLecturerRole(institutionId);
+      if (isLecturerRole(membership.role)) return openLecturerPreview();
+      // One membership per school: this account is already on the list as something else.
+      Alert.alert(
+        `Your school has you as a ${membership.role.replace(/_/g, ' ')}`,
+        `Ask ${params.universityName} to change you to a lecturer. Until then the lecturer app is a preview.`,
+        [{ text: 'Continue to preview', onPress: openLecturerPreview }]
+      );
+    } catch (e) {
+      Alert.alert(
+        'Couldn’t send your request',
+        `${e instanceof Error ? e.message : 'Please try again.'} Your school can only confirm you once the request is sent.`,
+        [
+          { text: 'Continue to preview', style: 'cancel', onPress: openLecturerPreview },
+          { text: 'Try again', onPress: requestLecturerAccess },
+        ]
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -196,10 +229,16 @@ export default function RoleSelectScreen() {
               pressed && styles.getStartedButtonPressed,
             ]}
             onPress={handleGetStarted}
+            disabled={busy}
             accessibilityRole="button"
             accessibilityLabel="Get Started"
+            accessibilityState={{ busy, disabled: busy }}
           >
-            <Text style={styles.getStartedButtonText}>Get Started</Text>
+            {busy ? (
+              <ActivityIndicator color={colors['on-primary']} />
+            ) : (
+              <Text style={styles.getStartedButtonText}>Get Started</Text>
+            )}
           </Pressable>
         </View>
       </ScrollView>

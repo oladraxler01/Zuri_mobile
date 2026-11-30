@@ -30,4 +30,6 @@ export const STORAGE_KEYS = {
   planner: 'lexi.planner.v1',
   lecturer: 'lexi.lecturer.v1',
   institution: 'lexi.institution.v1',
+  /** The app (student, lecturer, School Board) each account last used on this phone. */
+  roleByAccount: 'lexi.roleByAccount.v1',
 } as const;

@@ -1,4 +1,4 @@
-import { apiRequest, saveSession } from '@/services/api-client';
+import { ApiError, apiRequest, saveSession } from '@/services/api-client';
 
 /**
  * The student's university on their Zuri account (user service, { data } wrapped).
@@ -8,8 +8,8 @@ import { apiRequest, saveSession } from '@/services/api-client';
  *                                         409 "user already has a membership for this institution"
  *   POST /users/me/switch-institution     { institution_id } → new tokens scoped to that university
  *
- * The app only ever asks for role "student" (the server doesn't check roles yet;
- * reported in BACKEND_REQUESTS #0).
+ * Students join as "student" (active at once). Lecturers ask as "lecturer",
+ * which the server keeps pending until a school admin confirms it.
  */
 
 export interface Membership {
@@ -56,9 +56,10 @@ export async function joinInstitution(institutionId: string, matricNumber?: stri
 
 /**
  * Ask to be a lecturer at a university. The server keeps the request pending
- * until a school admin confirms it; a 409 means a request already exists.
+ * until a school admin confirms it. An account has one membership per school,
+ * so if one exists already (409) that one is returned: check its role.
  */
-export async function requestLecturerRole(institutionId: string): Promise<Membership | null> {
+export async function requestLecturerRole(institutionId: string): Promise<Membership> {
   try {
     const res = await apiRequest<{ data: Membership }>('/users/me/memberships', {
       method: 'POST',
@@ -66,8 +67,10 @@ export async function requestLecturerRole(institutionId: string): Promise<Member
     });
     return res.data;
   } catch (e) {
-    if (e instanceof Error && /already has a membership|409/i.test(e.message)) return null;
-    throw e;
+    if (!(e instanceof ApiError && e.status === 409)) throw e;
+    const existing = (await listMemberships()).find((m) => m.institution_id === institutionId);
+    if (!existing) throw e;
+    return existing;
   }
 }
 

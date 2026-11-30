@@ -1,8 +1,7 @@
 import type { Href } from 'expo-router';
 import type { AuthUser } from '@/services/api-client';
 import { listMemberships, type Membership } from '@/services/membership-api';
-import { loadJSON, saveJSON, removeKey } from '@/utils/storage';
-import { onReset } from '@/utils/reset';
+import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import type { UserRole } from '@/context/session-context';
 
 /**
@@ -25,7 +24,6 @@ export const SCHOOL_ADMIN_ROLES = new Set([
   'admin',
 ]);
 const LECTURER_ROLES = new Set(['lecturer', 'instructor']);
-const ENDED = new Set(['suspended', 'revoked', 'rejected', 'removed']);
 
 const norm = (s?: string | null) => (s ?? '').trim().toLowerCase();
 
@@ -33,16 +31,21 @@ export function isSchoolAdminRole(role?: string | null): boolean {
   return SCHOOL_ADMIN_ROLES.has(norm(role));
 }
 
+export function isLecturerRole(role?: string | null): boolean {
+  return LECTURER_ROLES.has(norm(role));
+}
+
 /** The app the server's records point to, or null when they don't say. */
 export function roleFromServer(
   userRole: string | null | undefined,
   memberships: Pick<Membership, 'role' | 'status'>[]
 ): UserRole | null {
-  const live = memberships.filter((m) => !ENDED.has(norm(m.status)));
-  const active = (m: Pick<Membership, 'status'>) => norm(m.status) === 'active';
-  if (isSchoolAdminRole(userRole) || live.some((m) => active(m) && isSchoolAdminRole(m.role))) return 'institution';
-  if (LECTURER_ROLES.has(norm(userRole)) || live.some((m) => LECTURER_ROLES.has(norm(m.role)))) return 'lecturer';
-  if (live.some((m) => active(m) && norm(m.role) === 'student')) return 'student';
+  // Membership status is active, pending (waiting for a school admin) or suspended.
+  const active = memberships.filter((m) => norm(m.status) === 'active');
+  const pending = memberships.filter((m) => norm(m.status) === 'pending');
+  if (isSchoolAdminRole(userRole) || active.some((m) => isSchoolAdminRole(m.role))) return 'institution';
+  if (isLecturerRole(userRole) || [...active, ...pending].some((m) => isLecturerRole(m.role))) return 'lecturer';
+  if (active.some((m) => norm(m.role) === 'student')) return 'student';
   return null;
 }
 
@@ -55,7 +58,8 @@ export function chooseRole(server: UserRole | null, remembered: UserRole | null)
 
 // ─── Remembered role per account (this phone only) ────────────────
 
-const KEY = 'lexi.roleByAccount.v1';
+// Under the "lexi." prefix, so "Delete all my data" clears it with everything else.
+const KEY = STORAGE_KEYS.roleByAccount;
 type Remembered = Record<string, UserRole>;
 
 export async function rememberRole(userId: string | undefined, role: UserRole): Promise<void> {
@@ -69,11 +73,6 @@ export async function rememberedRole(userId: string): Promise<UserRole | null> {
   const all = await loadJSON<Remembered>(KEY);
   return all?.[userId] ?? null;
 }
-
-// "Delete all my data" forgets these too.
-onReset(() => {
-  removeKey(KEY);
-});
 
 // ─── After sign-in ────────────────────────────────────────────────
 

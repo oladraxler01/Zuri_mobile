@@ -24,9 +24,9 @@ export const MIN_PASSWORD_LENGTH = 8;
 
 export const EXISTING_ACCOUNT_MESSAGE = 'An account with this email already exists. Sign in instead, or reset your password if you’ve forgotten it.';
 
-/** Sign-up's "that email is taken" answer (409 "email already registered"), after friendly(). */
-export function isExistingAccountError(message: string): boolean {
-  return /already exists|already registered|already in use/i.test(message);
+/** Sign-up's "that email is taken" answer: 409 "email already registered". */
+export function isExistingAccountError(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 409;
 }
 
 /** Turn the server's validation text into something a student can act on. */

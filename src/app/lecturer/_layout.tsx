@@ -18,7 +18,7 @@ export default function LecturerTabsLayout() {
       <Tabs
         tabBar={(props) => (
           <>
-            <PreviewBanner edge="top" message="Preview with sample classes. Your school still has to confirm you as a lecturer." />
+            <PreviewBanner edge="top" message="Preview with sample classes. Your school confirms lecturer accounts." />
             <ZuriBottomTabBar {...props} icons={ICONS} />
           </>
         )}
