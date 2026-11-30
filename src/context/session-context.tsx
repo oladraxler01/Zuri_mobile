@@ -6,6 +6,7 @@ import { loadAuth, onAuthChange, currentUser, type AuthUser } from '@/services/a
 import { logout } from '@/services/auth-api';
 import { registerThisDevice, unregisterThisDevice } from '@/services/notification-api';
 import { startDeviceSync, stopDeviceSync } from '@/services/device-sync';
+import { rememberRole } from '@/services/account-role';
 
 /**
  * The three products. Each role gets its own navigation tree:
@@ -64,9 +65,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const setRole = (next: UserRole) => {
     setRoleState(next);
     saveJSON(STORAGE_KEYS.session, { role: next });
+    // Remembered per account, so signing back in doesn't ask for the role again.
+    rememberRole(currentUser()?.id, next).catch(() => {});
   };
 
   const signOut = () => {
+    if (role) rememberRole(currentUser()?.id ?? user?.id, role).catch(() => {});
     setRoleState(null);
     removeKey(STORAGE_KEYS.session);
     // Stop server pushes to this phone first (needs the token), then sign out.

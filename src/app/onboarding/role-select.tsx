@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useSession, ROLE_HOME } from '@/context/session-context';
+import { isSchoolAdminRole, roleFromServer } from '@/services/account-role';
+import { listMemberships, requestLecturerRole, serverInstitutionFor } from '@/services/membership-api';
 import { makeStyles, useTheme } from '@/theme';
 
 type RoleType = 'student' | 'lecturer' | 'school-board';
@@ -50,9 +52,24 @@ export default function RoleSelectScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ universityName?: string; universityId?: string }>();
   const [fontsLoaded] = useZuriFonts();
-  const { setRole } = useSession();
+  const { setRole, user } = useSession();
 
   const [selectedRole, setSelectedRole] = useState<RoleType>('student');
+  // School Board is only for accounts the server lists as a school admin.
+  const [schoolAdmin, setSchoolAdmin] = useState(isSchoolAdminRole(user?.role));
+
+  useEffect(() => {
+    if (!user || isSchoolAdminRole(user.role)) return;
+    let alive = true;
+    listMemberships()
+      .then((ms) => alive && setSchoolAdmin(roleFromServer(user.role, ms) === 'institution'))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [user]);
+
+  const roles = ROLES.filter((r) => r.id !== 'school-board' || schoolAdmin);
 
   if (!fontsLoaded) {
     return <View style={styles.container} />;
@@ -80,15 +97,18 @@ export default function RoleSelectScreen() {
 
     // Lecturer and School Board each open their own app.
     if (selectedRole === 'lecturer') {
+      // Ask the school to confirm them (pending until a school admin does).
+      // Meanwhile the lecturer app works as a preview on this phone.
+      const institutionId = serverInstitutionFor(params.universityName ?? '') ?? params.universityId ?? params.universityName;
+      if (institutionId) requestLecturerRole(institutionId).catch(() => {});
       setRole('lecturer');
       router.push('/onboarding/lecturer-setup' as Href);
       return;
     }
-    // School Board uses the normal sign-in. Until the server issues admin
-    // roles (spec alignment report Q10), the role chosen here routes the
-    // account after sign-in (ROLE_HOME).
+    // School Board: already signed in, and the server says this is a school admin.
+    if (!schoolAdmin) return;
     setRole('institution');
-    router.push('/onboarding/sign-in' as Href);
+    router.replace(ROLE_HOME.institution);
   };
 
   return (
@@ -122,7 +142,7 @@ export default function RoleSelectScreen() {
 
         {/* Role Selection Cards */}
         <View style={styles.rolesGroup}>
-          {ROLES.map((role) => {
+          {roles.map((role) => {
             const isSelected = selectedRole === role.id;
             return (
               <Pressable

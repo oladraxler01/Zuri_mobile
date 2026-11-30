@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { router } from 'expo-router';
-import type { Href } from 'expo-router';
-import { useSession, ROLE_HOME } from '@/context/session-context';
+import { useAfterSignIn } from '@/hooks/use-after-sign-in';
 import {
   isAppleSignInAvailable,
   isGoogleSignInAvailable,
@@ -15,7 +13,7 @@ import {
  * returning students go straight home, like an email sign-in.
  */
 export function useSocialSignIn(onError: (message: string) => void) {
-  const { role } = useSession();
+  const afterSignIn = useAfterSignIn();
   const [google] = useState(isGoogleSignInAvailable);
   const [apple, setApple] = useState(false);
   const [busy, setBusy] = useState<SocialProvider | null>(null);
@@ -35,8 +33,7 @@ export function useSocialSignIn(onError: (message: string) => void) {
     try {
       const result = await socialSignIn(provider);
       if (result.status === 'cancelled') return;
-      const goHome = !result.isNewUser && !result.freshStart && role;
-      router.replace((goHome ? ROLE_HOME[role] : '/onboarding/institution') as Href);
+      await afterSignIn(result.user, { freshStart: result.freshStart, isNewUser: result.isNewUser });
     } catch (e) {
       onError(e instanceof Error ? e.message : 'That sign-in didn’t work. Please try again.');
     } finally {

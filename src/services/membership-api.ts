@@ -54,6 +54,23 @@ export async function joinInstitution(institutionId: string, matricNumber?: stri
   return res.data;
 }
 
+/**
+ * Ask to be a lecturer at a university. The server keeps the request pending
+ * until a school admin confirms it; a 409 means a request already exists.
+ */
+export async function requestLecturerRole(institutionId: string): Promise<Membership | null> {
+  try {
+    const res = await apiRequest<{ data: Membership }>('/users/me/memberships', {
+      method: 'POST',
+      body: { institution_id: institutionId, role: 'lecturer', is_default: false },
+    });
+    return res.data;
+  } catch (e) {
+    if (e instanceof Error && /already has a membership|409/i.test(e.message)) return null;
+    throw e;
+  }
+}
+
 /** Make a university the active one. The server returns new tokens scoped to it, which are saved. */
 export async function switchInstitution(institutionId: string): Promise<void> {
   const res = await apiRequest<{ data: any }>('/users/me/switch-institution', {

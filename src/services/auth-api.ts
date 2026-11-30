@@ -22,6 +22,13 @@ import {
 
 export const MIN_PASSWORD_LENGTH = 8;
 
+export const EXISTING_ACCOUNT_MESSAGE = 'An account with this email already exists. Sign in instead, or reset your password if you’ve forgotten it.';
+
+/** Sign-up's "that email is taken" answer (409 "email already registered"), after friendly(). */
+export function isExistingAccountError(message: string): boolean {
+  return /already exists|already registered|already in use/i.test(message);
+}
+
 /** Turn the server's validation text into something a student can act on. */
 function friendly(e: unknown, fallback: string): ApiError {
   if (!(e instanceof ApiError)) return new ApiError('server', fallback);
@@ -34,7 +41,7 @@ function friendly(e: unknown, fallback: string): ApiError {
   if (/'Password' failed on the 'required'/.test(msg)) return fix('Enter your password.');
   if (/already verified/i.test(msg)) return fix('Your email is already verified. Sign in to continue.');
   if (/already (exists|registered|in use)|duplicate/i.test(msg) || (e.status === 409 && /email|user|account/i.test(msg)))
-    return fix('An account with this email already exists. Sign in instead.');
+    return fix(EXISTING_ACCOUNT_MESSAGE);
   if (/invalid credentials/i.test(msg)) return fix('That email and password don’t match. Please try again.');
   if (/deactivated/i.test(msg)) return fix('This account has been deactivated. Contact support@zurilearn.com.');
   if (e.status === 429 || /please wait before requesting/i.test(msg))
