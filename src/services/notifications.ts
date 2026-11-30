@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { CourseItem, TimetableSlot } from '@/context/academic-context';
 import type { Assessment } from '@/types/planner';
@@ -163,4 +163,30 @@ async function scheduleDeadlines(opts: {
     }
   }
   return count;
+}
+
+/**
+ * "Your CSC 201 notes are ready", shown straight away, only when Zuri isn't on screen
+ * (on screen, the lecture page and Home already show it). Tapping opens the lecture (BUG-013).
+ */
+export async function notifyLectureReady(lecture: { id: string; courseCode: string }, notesMade: boolean): Promise<void> {
+  if (!notificationsSupported) return;
+  try {
+    if (AppState.currentState === 'active') return;
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier: `lecture-ready-${lecture.id}`,
+      content: {
+        title: notesMade ? `Your ${lecture.courseCode} notes are ready` : `Your ${lecture.courseCode} transcript is saved`,
+        body: notesMade
+          ? 'Summary, key points and practice questions are waiting. Tap to review.'
+          : 'Notes couldn’t be made yet. Tap to read the transcript and try again.',
+        data: { lectureId: lecture.id },
+      },
+      trigger: null,
+    });
+  } catch (e) {
+    console.warn('Could not show the lecture-ready notification', e);
+  }
 }
