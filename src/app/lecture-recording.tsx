@@ -85,6 +85,10 @@ export default function LectureRecordingScreen() {
   const [saveError, setSaveError] = useState('');
   const [savedId, setSavedId] = useState<string | null>(null);
   const allowLeave = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => () => {
+    mounted.current = false;
+  }, []);
   const pendingLeave = useRef<any>(null);
 
   // ── Course selection ──
@@ -278,9 +282,22 @@ export default function LectureRecordingScreen() {
 
   const leave = () => {
     allowLeave.current = true;
-    if (pendingLeave.current) navigation.dispatch(pendingLeave.current);
-    else if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)' as Href);
+    const pending = pendingLeave.current;
+    pendingLeave.current = null;
+    try {
+      if (pending) navigation.dispatch(pending);
+      else if (router.canDismiss()) router.dismiss();
+      else if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)' as Href);
+    } catch (e) {
+      console.warn('[recording] leave failed, going Home', e);
+      router.replace('/(tabs)' as Href);
+    }
+    // Safety net: if this screen is somehow still showing a moment later, go Home
+    // rather than leave the student on a blank screen.
+    setTimeout(() => {
+      if (mounted.current) router.replace('/(tabs)' as Href);
+    }, 1500);
   };
 
   /**
@@ -293,6 +310,9 @@ export default function LectureRecordingScreen() {
     const wasRunning = phase === 'recording' || phase === 'paused';
     setPhase('discarding');
     allowLeave.current = true;
+    // Let 'discarding' draw first: it switches off the leave guard, so leaving below
+    // isn't intercepted half-way (that could leave a blank screen).
+    await new Promise((res) => setTimeout(res, 80));
     const files: (string | null | undefined)[] = [];
     try {
       if (live) {
@@ -632,7 +652,8 @@ export default function LectureRecordingScreen() {
         onCancel={() => setConfirmDiscard(false)}
         onConfirm={() => {
           setConfirmDiscard(false);
-          leave();
+          // The full discard: stop the mic, delete the audio, switch off the leave guard, then leave.
+          discard();
         }}
       />
     </SafeAreaView>

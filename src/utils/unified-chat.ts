@@ -59,12 +59,19 @@ export function framedQuestion(question: string, opts: { mode: ChatMode; project
  * refusal and ask again without passages, for a general answer (BUG-001).
  */
 export function looksLikeRefusal(answer: string): boolean {
-  const a = answer.toLowerCase().slice(0, 400);
-  return (
-    /(provided|given|these|the) (document|documents|context|notes|material|sources)[^.]{0,60}(do(es)? not|don['’]t|doesn['’]t|cannot|can['’]t|isn['’]t|is not|aren['’]t)/.test(a) ||
-    /(cannot|can['’]t|unable to) (answer|find|help)[^.]{0,120}(document|context|notes|material|provided)/.test(a) ||
-    /(not (mentioned|covered|included|found)|no information)[^.]{0,40}(in|within) the (provided|given)/.test(a)
+  const a = answer.toLowerCase().replace(/[’]/g, "'").replace(/\*\*/g, '').trim();
+  const sentences = a.split(/(?<=[.!?])\s+/);
+  // A refusal says so in its first sentence; a real answer starts with the answer.
+  const first = sentences[0] ?? '';
+  const declines =
+    /\b(i am sorry|i'm sorry|sorry, but|cannot|can't|unable to|not able to|i do not have|i don't have|no information|not (mentioned|covered|included|found)|(does not|doesn't|do not|don't) (contain|cover|mention|include|have)|outside (of )?(the|my|your))/.test(
+      first
+    );
+  // …and puts it down to the passages it was given (first two sentences).
+  const blamesSources = /\b(document|documents|context|notes|material|materials|sources|provided|shared|schedule|my purpose)\b/.test(
+    sentences.slice(0, 2).join(' ')
   );
+  return declines && blamesSources;
 }
 
 /** Words that make a question about the student's own schedule. */

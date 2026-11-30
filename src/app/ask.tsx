@@ -231,7 +231,9 @@ export default function AskScreen() {
       // The server refused because the passages don't cover it: ask again without them.
       if (!project && chunks.length && looksLikeRefusal(answer)) {
         setLiveText('');
-        answer = await askZuriStream(question, [], history, onText, convId);
+        // Without the earlier turns too: an earlier answer built on the passages can
+        // make the AI refuse again.
+        answer = await askZuriStream(question, [], [], onText, undefined);
         general = true;
       }
       reply = general
