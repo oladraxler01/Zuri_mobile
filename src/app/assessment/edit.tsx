@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, StatusBar, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, StatusBar } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -12,11 +12,14 @@ import { usePlanner, defaultSteps } from '@/context/planner-context';
 import { Chip } from '@/components/ui/chip';
 import { DateTimeField } from '@/components/ui/date-time-field';
 import { ASSESSMENT_KINDS, type AssessmentKind } from '@/types/planner';
+import { resolveTypedCourse } from '@/utils/course-match';
+
+const NEW = '__new__';
 
 /** Add a new assignment/test/exam/project, or edit one (?id=). */
 export default function EditAssessmentScreen() {
   const params = useLocalSearchParams<{ id?: string; courseId?: string; kind?: string }>();
-  const { state } = useAcademic();
+  const { state, addCourse } = useAcademic();
   const { getAssessment, addAssessment, updateAssessment } = usePlanner();
   const existing = params.id ? getAssessment(params.id) : undefined;
 
@@ -30,7 +33,15 @@ export default function EditAssessmentScreen() {
   const [kind, setKind] = useState<AssessmentKind>(
     existing?.kind ?? (ASSESSMENT_KINDS.some((k) => k.key === params.kind) ? (params.kind as AssessmentKind) : 'assignment')
   );
-  const [courseId, setCourseId] = useState(existing?.courseId ?? params.courseId ?? state.courses[0]?.id ?? '');
+  // The course to start on: the deadline's own, the one we came from, else the first.
+  const preferredId = existing?.courseId ?? params.courseId;
+  const hasCourse = (id?: string) => !!id && state.courses.some((c) => c.id === id);
+  // null until the user taps a course, so courses that finish loading after the screen opens still get picked.
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const courseId = chosenId ?? (hasCourse(preferredId) ? preferredId! : existing ? NEW : (state.courses[0]?.id ?? NEW));
+  // Typed course (BUG-029): "+ New course", or a deadline whose course was removed.
+  const [newCode, setNewCode] = useState(existing && !hasCourse(existing.courseId) ? existing.courseCode : '');
+  const [newTitle, setNewTitle] = useState('');
   const [title, setTitle] = useState(existing?.title ?? '');
   const [due, setDue] = useState<Date>(existing ? new Date(existing.dueAt) : defaultDue());
   const [venue, setVenue] = useState(existing?.venue ?? '');
@@ -39,11 +50,27 @@ export default function EditAssessmentScreen() {
   const [error, setError] = useState('');
 
   const isTimed = kind === 'exam' || kind === 'test';
-  const course = state.courses.find((c) => c.id === courseId);
+
+  const pickCourse = (id: string) => {
+    setChosenId(id);
+    setError('');
+  };
 
   const save = () => {
-    if (!course) return setError('Choose a course.');
+    const typed = courseId === NEW ? resolveTypedCourse(state.courses, newCode) : null;
+    if (courseId === NEW ? !typed : !state.courses.some((c) => c.id === courseId)) return setError('Choose a course or type one.');
     if (!title.trim()) return setError('Give it a title.');
+    // Only now add a typed course, so a failed save doesn't leave one behind.
+    let course: { id: string; code: string } | undefined;
+    if (typed) {
+      course = {
+        id: typed.existingId ?? addCourse({ code: typed.code, title: newTitle.trim() || typed.code, units: 3 }),
+        code: typed.existingId ? state.courses.find((c) => c.id === typed.existingId)!.code : typed.code,
+      };
+    } else {
+      course = state.courses.find((c) => c.id === courseId);
+    }
+    if (!course) return setError('Choose a course or type one.');
     const data = {
       kind,
       courseId: course.id,
@@ -90,11 +117,38 @@ export default function EditAssessmentScreen() {
           </View>
 
           <Text style={styles.label}>COURSE</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <View style={styles.wrap}>
             {state.courses.map((c) => (
-              <Chip key={c.id} label={c.code} on={courseId === c.id} onPress={() => setCourseId(c.id)} />
+              <Chip key={c.id} label={c.code} on={courseId === c.id} onPress={() => pickCourse(c.id)} />
             ))}
-          </ScrollView>
+            <Chip label="+ New course" on={courseId === NEW} onPress={() => pickCourse(NEW)} />
+          </View>
+          {courseId === NEW && (
+            <View style={styles.newCourse}>
+              <TextInput
+                style={styles.input}
+                value={newCode}
+                onChangeText={(t) => {
+                  setChosenId(NEW);
+                  setNewCode(t);
+                  setError('');
+                }}
+                placeholder="Course code or name, e.g. CSC 101"
+                placeholderTextColor={UI.muted}
+                autoCapitalize="characters"
+                accessibilityLabel="Course code or name"
+              />
+              <TextInput
+                style={styles.input}
+                value={newTitle}
+                onChangeText={setNewTitle}
+                placeholder="Course title (optional)"
+                placeholderTextColor={UI.muted}
+                accessibilityLabel="Course title"
+              />
+              <Text style={styles.small}>It will be added to your courses too.</Text>
+            </View>
+          )}
 
           <Text style={styles.label}>TITLE</Text>
           <TextInput
@@ -175,6 +229,8 @@ const styles = StyleSheet.create({
   scroll: { padding: 20, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
   label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginTop: 20, marginBottom: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  newCourse: { gap: 8, marginTop: 10 },
+  small: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted },
   input: {
     height: 50,
     borderRadius: 12,
