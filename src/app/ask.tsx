@@ -14,7 +14,7 @@ import { Chip, Segmented } from '@/components/ui/chip';
 import { usePlanner } from '@/context/planner-context';
 import { useResearch } from '@/context/research-context';
 import { answerLocally, buildAssistantContext, summaryAnswer, type AssistantData } from '@/utils/assistant';
-import { framedQuestion, researchSources, type ChatMode } from '@/utils/unified-chat';
+import { framedQuestion, freshIfRepeated, isAboutSchedule, looksLikeRefusal, researchSources, type ChatMode } from '@/utils/unified-chat';
 import { SourceCard } from '@/components/source-card';
 import { queryTerms, searchSources, type SourceHit } from '@/utils/source-search';
 import { askZuriStream, searchMaterial } from '@/services/ai-api';
@@ -34,7 +34,8 @@ const SCHEDULE_SUGGESTIONS = ['What classes do I have today?', 'What’s due thi
  * Ask Zuri: the one chat in the app (see src/utils/unified-chat.ts). Every "Ask"
  * button and the round Zuri button open it.
  *
- * Mode "My notes": answered only from the student's lectures and documents.
+ * Mode "My notes": answered from the student's lectures and documents first, then general
+ * knowledge when they don't cover it (labelled).
  * Mode "Everything": also their classes, tests, deadlines and recordings (answered on the
  * phone when it can), their research projects, and general knowledge.
  * Narrow it to one course (?courseId), one document (?materialId) or one research
@@ -168,7 +169,9 @@ export default function AskScreen() {
     // Everything: the first passage is their schedule, so 4 are left for sources (the AI takes 5).
     const top = hits.slice(0, everything ? 4 : 5);
     const chunks = top.map((h) => `${h.title}${h.courseCode ? ` (${h.courseCode})` : ''}, ${h.location}:\n${h.text}`);
-    if (everything) chunks.unshift(buildAssistantContext(scheduleData));
+    // Their schedule only for questions about it: with any passage attached, the server
+    // refuses questions the passages don't cover.
+    if (everything && isAboutSchedule(q)) chunks.unshift(buildAssistantContext(scheduleData));
     return { hits: top, chunks };
   };
 
@@ -190,13 +193,8 @@ export default function AskScreen() {
       const local = answerLocally(q, scheduleData);
       if (local) reply = { role: 'zuri', text: local };
     }
-    // My notes, and nothing in them matches: say so without spending an AI answer.
-    if (!reply && mode === 'notes' && !project && !hits.length) {
-      reply = {
-        role: 'zuri',
-        text: `None of ${material ? 'this document' : courseId ? 'your notes for this course' : 'your lectures or notes'} cover that yet. Switch to **Everything** for a general answer, or record or upload more notes.`,
-      };
-    }
+    // Nothing in their notes matches: answer from general knowledge, and say so (BUG-001).
+    const notesLabel = `Your ${material ? 'document doesn’t' : courseId ? 'notes for this course don’t' : 'notes don’t'} cover this, so here’s a general answer:\n\n`;
 
     // A catalogue course has a study partner on the server that knows its syllabus,
     // your weak topics and past chats, and can reply with flashcards, a quiz or a concept card.
@@ -222,17 +220,23 @@ export default function AskScreen() {
     }
 
     if (!reply) try {
-      const answer = await askZuriStream(
-        framedQuestion(q, { mode, project, hasSources: hits.length > 0 }),
-        chunks,
-        history,
-        (soFar) => {
-          setLiveText(soFar);
-          scrollRef.current?.scrollToEnd({ animated: false });
-        },
-        convId
-      );
-      reply = { role: 'zuri', text: answer, sources: hits.length ? hits : undefined };
+      const earlier = msgs.filter((m) => m.role === 'user').map((m) => m.text);
+      const question = freshIfRepeated(framedQuestion(q, { mode, project, hasSources: hits.length > 0 }), earlier);
+      const onText = (soFar: string) => {
+        setLiveText(soFar);
+        scrollRef.current?.scrollToEnd({ animated: false });
+      };
+      let answer = await askZuriStream(question, chunks, history, onText, convId);
+      let general = !project && mode === 'notes' && !chunks.length;
+      // The server refused because the passages don't cover it: ask again without them.
+      if (!project && chunks.length && looksLikeRefusal(answer)) {
+        setLiveText('');
+        answer = await askZuriStream(question, [], history, onText, convId);
+        general = true;
+      }
+      reply = general
+        ? { role: 'zuri', text: `${hits.length || mode === 'notes' ? notesLabel : ''}${answer}` }
+        : { role: 'zuri', text: answer, sources: hits.length ? hits : undefined };
     } catch (e) {
       const why = e instanceof Error ? e.message : 'Zuri’s AI isn’t available right now.';
       reply = hits.length
@@ -401,7 +405,7 @@ export default function AskScreen() {
         </View>
         <Text style={styles.footnote}>
           {mode === 'notes' && !project
-            ? 'My notes: answers come only from your lectures and documents. Check important facts.'
+            ? 'My notes: answers come from your lectures and documents first. When they don’t cover it, Zuri says so and gives a general answer.'
             : 'Zuri can make mistakes. Check important facts against your sources.'}
         </Text>
         <AIQuotaNote />
