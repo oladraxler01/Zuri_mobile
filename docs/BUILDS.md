@@ -75,3 +75,12 @@ Installed APKs only ever listen to the project, channel and runtime version they
 ## Diagnostics page
 
 `/dev/design-system` shows the component gallery and the crash-reporting check. It's available in dev and in builds with `EXPO_PUBLIC_DIAGNOSTICS=1` (development and preview profiles), and redirects home in production.
+
+## Expo's free CI minutes
+
+EAS Workflows on the free plan get 60 CI minutes a month. When they run out, every
+"Test and stage for testers" run fails with "Free plan CI/CD ... limit reached" and
+**no update reaches testers** (30 Nov 2026: four merges never shipped). Check the
+commit's status on GitHub or the Workflows page on expo.dev after merging. When the
+minutes are gone, publish by hand from a laptop (`npm run update:preview`, which
+uses no CI minutes) or rerun the workflow after the monthly reset.
