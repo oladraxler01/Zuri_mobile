@@ -1,10 +1,12 @@
 import React, { useMemo } from 'react';
 import { Text, View, StyleSheet, type TextStyle } from 'react-native';
 import { useTheme } from '@/theme';
+import { latexToText } from '@/utils/latex-to-text';
 
 /**
  * Just enough Markdown for Zuri's answers: headings (#), bullets (- * •),
- * numbered lists, **bold**, *italic* and `code`. Everything else is plain text.
+ * numbered lists, **bold**, *italic* and `code`. LaTeX maths is turned into
+ * plain text with Unicode (CO₂, x², →). Everything else is plain text.
  * `style` is the base text style (colour, size); headings use the `headline` type style.
  */
 export function MarkdownText({ text, style }: { text: string; style?: TextStyle }) {
@@ -33,7 +35,8 @@ export function MarkdownText({ text, style }: { text: string; style?: TextStyle 
         return p;
       });
 
-  const lines = text.replace(/\r/g, '').split('\n');
+  // LaTeX maths (e.g. $$6\text{CO}_2 \rightarrow …$$) becomes readable text first.
+  const lines = latexToText(text).replace(/\r/g, '').split('\n');
   return (
     <View style={{ gap: space[1] }}>
       {lines.map((raw, i) => {
