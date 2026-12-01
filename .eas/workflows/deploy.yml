@@ -16,21 +16,12 @@ on:
       - main
 
 jobs:
-  test:
-    name: Typecheck, lint and test
-    steps:
-      - uses: eas/checkout
-      - uses: eas/install_node_modules
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Lint
-        run: npm run lint
-      - name: Unit tests
-        run: npm run test:ci
-
+  # Typecheck, lint and tests already run on GitHub for every pull request and every
+  # merge to main (.github/workflows/ci.yml, free), so they aren't repeated here.
+  # Repeating them used up Expo's 60 free CI minutes a month, and then no updates
+  # reached testers (30 Nov 2026). This job only publishes the update.
   stage:
     name: Update testers (preview channel)
-    needs: [test]
     type: update
     environment: preview
     # The same values the preview APKs were built with (eas.json build.preview.env).
