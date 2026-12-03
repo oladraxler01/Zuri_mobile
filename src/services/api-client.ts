@@ -84,6 +84,10 @@ export interface AuthUser {
   /** false for Google / Apple accounts that never set a password */
   has_password?: boolean;
   created_at?: string;
+  /** When onboarding first finished (null: not yet). Absent from servers before this field existed. */
+  onboarded_at?: string | null;
+  /** The app onboarding chose: student | lecturer | institution (null: not yet). */
+  onboarding_role?: string | null;
 }
 
 interface StoredAuth {
@@ -167,6 +171,15 @@ export async function saveSession(data: any): Promise<AuthUser> {
   await writeStored(auth);
   listeners.forEach((fn) => fn(auth!.user));
   return auth.user;
+}
+
+/** Replace the saved user (e.g. after GET /users/me or an onboarding update); the tokens stay. */
+export async function updateStoredUser(user: AuthUser): Promise<void> {
+  if (!auth || auth.user?.id !== user.id) return;
+  auth = { ...auth, user: { ...auth.user, ...user } };
+  loadPromise = Promise.resolve(auth);
+  await writeStored(auth);
+  listeners.forEach((fn) => fn(auth!.user));
 }
 
 export async function clearSession(): Promise<void> {
