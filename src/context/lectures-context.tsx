@@ -6,7 +6,8 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import type { Lecture } from '@/types/lecture';
 import { processLecture, processTranscript, ApiError } from '@/services/lecture-api';
-import { STORAGE_KEYS } from '@/utils/storage';
+import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
+import { deleteClassSession } from '@/services/class-sessions-api';
 import { useNetwork } from '@/context/network-context';
 import { useAcademic } from '@/context/academic-context';
 import { relinkToCourses } from '@/utils/course-links';
@@ -39,6 +40,10 @@ interface LecturesContextType {
   retryProcessing: (id: string) => void;
   updateLecture: (id: string, patch: Partial<Lecture>) => void;
   deleteLecture: (id: string) => void;
+  /** Add or refresh online classes made on the server (keeps what the student did with them locally). */
+  importLectures: (incoming: Lecture[]) => void;
+  /** Online classes the student deleted (not brought back by the next refresh). */
+  deletedClassSessionIds: () => string[];
 }
 
 const LecturesContext = createContext<LecturesContextType | undefined>(undefined);
@@ -98,6 +103,14 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
   /** ids currently uploading/processing, so a lecture never runs twice at once */
   const running = useRef(new Set<string>());
 
+  // Online classes the student deleted (so a refresh doesn't bring them back).
+  const deletedSessions = useRef<string[]>([]);
+  useEffect(() => {
+    loadJSON<string[]>(STORAGE_KEYS.lectures + '.deletedSessions').then((ids) => {
+      if (Array.isArray(ids)) deletedSessions.current = ids;
+    });
+  }, []);
+
   // Load saved lectures once.
   useEffect(() => {
     (async () => {
@@ -108,7 +121,8 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
           // Anything mid-upload when the app closed resumes automatically.
           setLectures(
             saved.map((l) =>
-              l.status === 'uploading' || l.status === 'processing' ? { ...l, status: 'waiting', progress: 0 } : l
+              // Online classes are processed on the server; OnlineClassSync refreshes them.
+              !l.classSessionId && (l.status === 'uploading' || l.status === 'processing') ? { ...l, status: 'waiting', progress: 0 } : l
             )
           );
         }
@@ -141,6 +155,7 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
 
   const run = useCallback(
     async (lecture: Lecture) => {
+      if (lecture.classSessionId) return; // made on the server (online class); nothing to upload
       if (lecture.liveTranscript) {
         if (running.current.has(lecture.id)) return;
         if (!onlineRef.current) {
@@ -295,8 +310,34 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
     [run]
   );
 
+  const deletedClassSessionIds = useCallback(() => deletedSessions.current, []);
+
+  const importLectures = useCallback((incoming: Lecture[]) => {
+    if (!incoming.length) return;
+    setLectures((prev) => {
+      const byId = new Map(prev.map((l) => [l.id, l]));
+      let changed = false;
+      for (const l of incoming) {
+        if (deletedSessions.current.includes(l.classSessionId ?? '')) continue;
+        const old = byId.get(l.id);
+        // Keep what the student did locally (seen, quiz score, course they filed it under).
+        const merged: Lecture = old ? { ...l, seenAt: old.seenAt, quizBest: old.quizBest, courseId: l.courseId ?? old.courseId } : l;
+        if (!old || JSON.stringify(old) !== JSON.stringify(merged)) {
+          byId.set(l.id, merged);
+          changed = true;
+        }
+      }
+      return changed ? [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : prev;
+    });
+  }, []);
+
   const deleteLecture = useCallback((id: string) => {
     const lecture = lecturesRef.current.find((l) => l.id === id);
+    if (lecture?.classSessionId) {
+      deletedSessions.current = [...deletedSessions.current, lecture.classSessionId];
+      saveJSON(STORAGE_KEYS.lectures + '.deletedSessions', deletedSessions.current);
+      deleteClassSession(lecture.classSessionId).catch((e) => console.warn('Could not delete the online class on the server', e));
+    }
     deleteAudio(lecture?.audioUri);
     lecture?.extraAudioUris?.forEach(deleteAudio);
     setLectures((prev) => prev.filter((l) => l.id !== id));
@@ -306,7 +347,17 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <LecturesContext.Provider
-      value={{ lectures, loaded, getLecture, saveRecording, retryProcessing, updateLecture, deleteLecture }}
+      value={{
+        lectures,
+        loaded,
+        getLecture,
+        saveRecording,
+        retryProcessing,
+        updateLecture,
+        deleteLecture,
+        importLectures,
+        deletedClassSessionIds,
+      }}
     >
       {children}
     </LecturesContext.Provider>

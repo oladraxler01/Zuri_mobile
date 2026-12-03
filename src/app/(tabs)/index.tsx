@@ -18,12 +18,13 @@ import { lectureTitle } from '@/components/lecture/lecture-card';
 import { usePlanner } from '@/context/planner-context';
 import { useFeed } from '@/context/feed-context';
 import { useMaterials } from '@/context/materials-context';
-import { describeDue, daysUntil } from '@/utils/planner';
+import { describeDue, daysUntil, localDateKey } from '@/utils/planner';
 import { kindMeta } from '@/components/planner/assessment-card';
 import { TodayFromZuri } from '@/components/academic/from-zuri';
 import { MissingInfoPrompts } from '@/components/academic/missing-info';
 import { FAB_CLEARANCE } from '@/components/record-fab';
 import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
+import { buildDailyRecap } from '@/utils/daily-recap';
 import { makeStyles, useTheme } from '@/theme';
 
 export default function AcademicHomeScreen() {
@@ -58,6 +59,7 @@ export default function AcademicHomeScreen() {
   }
 
   const upcoming = upcomingClasses(state.timetable);
+  const todayRecap = buildDailyRecap(lectures, localDateKey(new Date()));
   const nextOcc = upcoming[0];
   const nextClass = nextOcc?.slot;
   const nextCourse = state.courses.find((c) => c.id === nextClass?.courseId);
@@ -344,6 +346,27 @@ export default function AcademicHomeScreen() {
           <Text style={styles.greetingSubtitle}>{daySummary}</Text>
         </View>
 
+        {/* Today in class: the day's notes and to-dos, once a class has notes */}
+        {todayRecap.classes.length > 0 && (
+          <Pressable
+            style={({ pressed }) => [styles.recapCard, pressed && styles.btnPressed]}
+            onPress={() => router.push('/daily-recap' as Href)}
+            accessibilityRole="button"
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.recapEyebrow}>TODAY IN CLASS</Text>
+              <Text style={styles.recapTitle}>
+                {todayRecap.classes.length} {todayRecap.classes.length === 1 ? 'class' : 'classes'} · {todayRecap.todos.length}{' '}
+                {todayRecap.todos.length === 1 ? 'to-do' : 'to-dos'}
+              </Text>
+              <Text style={styles.recapSub} numberOfLines={1}>
+                {todayRecap.classes.map((c) => c.courseCode).join(', ')}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.text} />
+          </Pressable>
+        )}
+
         {/* Timeline Structure */}
         <View style={styles.timelineContainer}>
           {/* Vertical Timeline Guide Line */}
@@ -602,6 +625,18 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'center',
   },
   // Proactive Alert Banner
+  recapCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: t.colors.tint,
+    borderRadius: t.radius.lg,
+    padding: 16,
+    marginBottom: 20,
+  },
+  recapEyebrow: { ...t.type.eyebrow, color: t.colors['on-tint'] },
+  recapTitle: { ...t.type.headline, color: t.colors['on-tint'], marginTop: 2 },
+  recapSub: { ...t.type.footnote, color: t.colors['on-tint'], marginTop: 2 },
   alertJoinBtn: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -58,6 +58,14 @@ export interface LectureAnalysis {
   notes: NoteSection[];
   /** Set when the transcript is saved but Zuri couldn't make notes yet (why). */
   notesPending?: string;
+  /** Things the lecturer asked students to do (online class notes). */
+  todos?: LectureTodo[];
+}
+
+export interface LectureTodo {
+  text: string;
+  /** YYYY-MM-DD when the lecturer gave a date */
+  dueDate?: string;
 }
 
 export interface Lecture {
@@ -87,4 +95,6 @@ export interface Lecture {
   /** set once the user has seen the "processing complete" screen */
   seenAt?: string;
   quizBest?: { score: number; total: number };
+  /** An online class captured on the web or by the meeting bot (server class session id). */
+  classSessionId?: string;
 }

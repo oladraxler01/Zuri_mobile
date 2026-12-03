@@ -8,6 +8,7 @@ import type { Lecture, LectureConcept, TranscriptSegment } from '@/types/lecture
 import { formatClock } from '@/utils/time';
 import { searchTranscript } from '@/utils/transcript-search';
 import { tabStyles as t } from './tab-styles';
+import { formatDueDate } from '@/utils/daily-recap';
 
 interface Props {
   lecture: Lecture;
@@ -41,8 +42,32 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
           </View>
         )}
 
+        {lecture.classSessionId && (
+          <View style={styles.onlineBadge}>
+            <Ionicons name="videocam-outline" size={14} color={UI.ink} />
+            <Text style={styles.onlineBadgeText}>Online class · notes taken by Zuri</Text>
+          </View>
+        )}
+
         <Text style={t.sectionHeading}>Summary</Text>
         <Text style={t.body}>{a.summary}</Text>
+
+        {a.todos && a.todos.length > 0 && (
+          <>
+            <Text style={[t.sectionHeading, { marginTop: 28 }]}>To-dos from this class</Text>
+            <View style={styles.todoBox}>
+              {a.todos.map((td, i) => (
+                <View key={`${td.text}-${i}`} style={styles.todoRow}>
+                  <Ionicons name="checkbox-outline" size={18} color={UI.amber} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={t.body}>{td.text}</Text>
+                    {td.dueDate ? <Text style={styles.todoDue}>Due {formatDueDate(td.dueDate)}</Text> : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
 
         <Text style={[t.sectionHeading, { marginTop: 28 }]}>What you need to know</Text>
         <View style={styles.grid}>
@@ -432,7 +457,23 @@ function AskSheet({
   );
 }
 
+
 const styles = StyleSheet.create({
+  onlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: UI.amberSoft,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginBottom: 14,
+  },
+  onlineBadgeText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.ink },
+  todoBox: { gap: 12, backgroundColor: UI.card, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 14 },
+  todoRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  todoDue: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.amber, marginTop: 2 },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
