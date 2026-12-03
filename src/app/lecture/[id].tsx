@@ -1,5 +1,5 @@
 import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, StatusBar } from 'react-native';
+import { View, Text, Pressable, StyleSheet, StatusBar, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -186,6 +186,15 @@ export default function LectureScreen() {
 
       {lecture.status === 'waiting' ? (
         <WaitingView lecture={lecture} />
+      ) : lecture.classSessionId && lecture.status === 'processing' ? (
+        <View style={styles.onlineWait}>
+          <ActivityIndicator size="large" color={UI.ink} />
+          <Text style={styles.onlineWaitTitle}>Making your class notes…</Text>
+          <Text style={styles.onlineWaitText}>
+            Zuri is turning this online class into a summary, key points, to-dos and practice questions. It usually takes a
+            few minutes. You can leave this screen; it&apos;ll be ready in your lectures.
+          </Text>
+        </View>
       ) : lecture.status === 'uploading' || lecture.status === 'processing' ? (
         <ProcessingView lecture={lecture} />
       ) : lecture.status === 'failed' || !lecture.analysis ? (
@@ -344,6 +353,9 @@ export default function LectureScreen() {
 }
 
 const styles = StyleSheet.create({
+  onlineWait: { padding: 32, alignItems: 'center', gap: 12 },
+  onlineWaitTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 20, color: UI.ink, textAlign: 'center' },
+  onlineWaitText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.muted, textAlign: 'center' },
   pendingCard: { flexDirection: 'row', gap: 10, marginHorizontal: 20, marginBottom: 12, padding: 14, borderRadius: 14, backgroundColor: UI.amberSoft },
   pendingText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: UI.ink },
   pendingAction: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink, textDecorationLine: 'underline' },

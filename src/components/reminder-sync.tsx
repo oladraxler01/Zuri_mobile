@@ -55,7 +55,11 @@ export function ReminderSync() {
     if (!notificationsSupported) return;
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data ?? {};
-      if (typeof data.meetingUrl === 'string' && data.meetingUrl.startsWith('https://')) {
+      if (data.type === 'daily_recap') {
+        // Server push "Your day in class" (online classes).
+        const date = typeof data.date === 'string' ? data.date : '';
+        router.push({ pathname: '/daily-recap', params: date ? { date } : {} } as unknown as Href);
+      } else if (typeof data.meetingUrl === 'string' && data.meetingUrl.startsWith('https://')) {
         // An online class: straight into the meeting.
         openMeeting(data.meetingUrl).then((ok) => {
           if (!ok && typeof data.slotId === 'string') {
