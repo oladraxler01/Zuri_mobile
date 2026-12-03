@@ -7,6 +7,7 @@ import { logout } from '@/services/auth-api';
 import { registerThisDevice, unregisterThisDevice } from '@/services/notification-api';
 import { startDeviceSync, stopDeviceSync } from '@/services/device-sync';
 import { rememberRole } from '@/services/account-role';
+import { markOnboarded } from '@/services/onboarding-sync';
 
 /**
  * The three products. Each role gets its own navigation tree:
@@ -27,6 +28,8 @@ interface SessionContextType {
   /** true once the saved session has been read from the device */
   hydrated: boolean;
   setRole: (role: UserRole) => void;
+  /** Onboarding finished with this role: set it, and record it on the server (now, or when back online). */
+  completeOnboarding: (role: UserRole) => void;
   /** The account signed in to the Zuri server, or null. */
   user: AuthUser | null;
   signOut: () => void;
@@ -69,6 +72,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     rememberRole(currentUser()?.id, next).catch(() => {});
   };
 
+  const completeOnboarding = (next: UserRole) => {
+    setRole(next);
+    markOnboarded(currentUser()?.id, next).catch(() => {});
+  };
+
   const signOut = () => {
     // Also covers a role chosen before roles were remembered per account.
     if (role) rememberRole(currentUser()?.id ?? user?.id, role).catch(() => {});
@@ -80,7 +88,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <SessionContext.Provider value={{ role, hydrated, setRole, user, signOut }}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={{ role, hydrated, setRole, completeOnboarding, user, signOut }}>{children}</SessionContext.Provider>
   );
 }
 

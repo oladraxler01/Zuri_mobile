@@ -30,7 +30,7 @@ export default function StudentPreferencesScreen() {
   const router = useRouter();
   const [fontsLoaded] = useZuriFonts();
   const { state, updatePreferences } = useAcademic();
-  const { setRole } = useSession();
+  const { completeOnboarding } = useSession();
 
   const [targetGpa, setTargetGpa] = useState(state.preferences.targetGpa);
   const [studyHours, setStudyHours] = useState(state.preferences.weeklyStudyHours);
@@ -60,7 +60,7 @@ export default function StudentPreferencesScreen() {
       examCountdown,
       assignmentAlerts,
     });
-    setRole('student');
+    completeOnboarding('student');
     if (lectureReminders) {
       router.replace({ pathname: '/permissions/notifications', params: { next: '/permissions/microphone' } } as any);
     } else {
