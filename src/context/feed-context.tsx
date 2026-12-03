@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
@@ -6,14 +6,10 @@ import { usePlanner } from '@/context/planner-context';
 import { buildFeed, type FeedItem } from '@/utils/recommendations';
 import { loadJSON, saveJSON } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
+import { useNetwork } from '@/context/network-context';
+import { createFeedAdapter, FEED_KEY, feedSync, type FeedState } from '@/services/phase3/feed';
 
 const KEY = 'lexi.feed.v1';
-
-interface FeedState {
-  read: string[];
-  /** id → ISO time until which it's hidden (dismissed = far future, snoozed = tomorrow) */
-  hidden: Record<string, string>;
-}
 
 interface FeedContextType {
   items: FeedItem[];
@@ -36,8 +32,19 @@ export function FeedProvider({ children }: { children: React.ReactNode }) {
   const { lectures } = useLectures();
   const { materials } = useMaterials();
   const { assessments } = usePlanner();
-  const [s, setS] = useState<FeedState>({ read: [], hidden: {} });
+  const [s, setSState] = useState<FeedState>({ read: [], hidden: {} });
   const [loaded, setLoaded] = useState(false);
+  const { isOnline } = useNetwork();
+  // Always the latest state, for the sync adapter (which runs outside React).
+  // Read/hidden state is shared with the student's other devices (services/phase3/feed.ts).
+  const ref = useRef<FeedState>(s);
+  const setS = (next: FeedState | ((x: FeedState) => FeedState)) => {
+    ref.current = typeof next === 'function' ? next(ref.current) : next;
+    setSState(ref.current);
+  };
+  const queue = (ids: string[]) => {
+    if (ids.length) feedSync.enqueue({ key: FEED_KEY, args: { ids } });
+  };
 
   // "Delete all my data" empties this store.
   useEffect(() => onReset(() => setS({ read: [], hidden: {} })), []);
@@ -55,6 +62,14 @@ export function FeedProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loaded) saveJSON(KEY, s);
   }, [s, loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    return feedSync.attach(createFeedAdapter({ get: () => ref.current, set: setS }, () => feedSync.pendingIds(FEED_KEY)));
+  }, [loaded]);
+  useEffect(() => {
+    if (loaded && isOnline) feedSync.schedule(0);
+  }, [loaded, isOnline]);
 
   const items = useMemo(() => {
     const now = new Date();
@@ -78,14 +93,25 @@ export function FeedProvider({ children }: { children: React.ReactNode }) {
     unread: items.filter((i) => !readSet.has(i.id)).length,
     isRead: (id) => readSet.has(id),
     isHidden: (id) => !!s.hidden[id] && new Date(s.hidden[id]) > new Date(),
-    markRead: (id) => setS((x) => (x.read.includes(id) ? x : { ...x, read: [...x.read, id].slice(-300) })),
-    markAllRead: () => setS((x) => ({ ...x, read: Array.from(new Set([...x.read, ...items.map((i) => i.id)])).slice(-300) })),
-    dismiss: (id) => setS((x) => ({ ...x, hidden: { ...x.hidden, [id]: '2999-01-01T00:00:00.000Z' } })),
+    markRead: (id) => {
+      setS((x) => (x.read.includes(id) ? x : { ...x, read: [...x.read, id].slice(-300) }));
+      queue([id]);
+    },
+    markAllRead: () => {
+      const ids = items.map((i) => i.id).filter((id) => !readSet.has(id));
+      setS((x) => ({ ...x, read: Array.from(new Set([...x.read, ...items.map((i) => i.id)])).slice(-300) }));
+      queue(ids);
+    },
+    dismiss: (id) => {
+      setS((x) => ({ ...x, hidden: { ...x.hidden, [id]: '2999-01-01T00:00:00.000Z' } }));
+      queue([id]);
+    },
     snooze: (id) => {
       const t = new Date();
       t.setDate(t.getDate() + 1);
       t.setHours(8, 0, 0, 0);
       setS((x) => ({ ...x, hidden: { ...x.hidden, [id]: t.toISOString() } }));
+      queue([id]);
     },
     top: items.find((i) => i.recommendation),
   };

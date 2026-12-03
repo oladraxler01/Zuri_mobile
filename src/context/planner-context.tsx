@@ -1,8 +1,11 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Assessment, AssessmentKind, CalendarEvent, PrepStep } from '@/types/planner';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { localDateKey } from '@/utils/planner';
 import { onReset } from '@/utils/reset';
+import { useAcademic } from '@/context/academic-context';
+import { useNetwork } from '@/context/network-context';
+import { assessmentKey, createPlannerAdapter, plannerSync, type CourseResolver } from '@/services/phase3/planner';
 
 const DEFAULT_STEPS: Record<AssessmentKind, string[]> = {
   assignment: [
@@ -50,9 +53,26 @@ interface PlannerContextType extends PlannerState {
 
 const PlannerContext = createContext<PlannerContextType | undefined>(undefined);
 
+/**
+ * Deadlines and exams. Saved on the phone, and on the server when signed in
+ * (services/phase3/planner.ts): the phone store is the offline cache, changes
+ * are queued and sent when online, other devices' changes arrive by catch-up.
+ */
 export function PlannerProvider({ children }: { children: React.ReactNode }) {
-  const [data, setData] = useState<PlannerState>({ assessments: [], calendar: [] });
+  const [data, setDataState] = useState<PlannerState>({ assessments: [], calendar: [] });
   const [hydrated, setHydrated] = useState(false);
+  const { state: academic } = useAcademic();
+  const { isOnline } = useNetwork();
+  // Always the latest state, for the sync adapter (which runs outside React).
+  const ref = useRef<PlannerState>(data);
+  const setData = (next: PlannerState | ((d: PlannerState) => PlannerState)) => {
+    ref.current = typeof next === 'function' ? next(ref.current) : next;
+    setDataState(ref.current);
+  };
+  const coursesRef = useRef(academic.courses);
+  useEffect(() => {
+    coursesRef.current = academic.courses;
+  }, [academic.courses]);
 
   // "Delete all my data" empties this store.
   useEffect(() => onReset(() => setData({ assessments: [], calendar: [] })), []);
@@ -78,6 +98,29 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     if (hydrated) saveJSON(STORAGE_KEYS.planner, data);
   }, [data, hydrated]);
 
+  // Server sync starts once the phone copy has been read (so the upload sees it).
+  useEffect(() => {
+    if (!hydrated) return;
+    const resolver = (): CourseResolver => ({
+      toServer: (id) => coursesRef.current.find((c) => c.id === id)?.serverId,
+      toLocal: (serverId, ref) =>
+        coursesRef.current.find((c) => (serverId && (c.serverId === serverId || c.id === serverId)) || (ref && (c.id === ref || c.serverId === ref)))?.id,
+    });
+    return plannerSync.attach(
+      createPlannerAdapter(
+        {
+          get: () => ref.current,
+          set: (f) => setData((d) => ({ ...d, ...f(d) })),
+        },
+        resolver
+      )
+    );
+  }, [hydrated]);
+  useEffect(() => {
+    if (hydrated && isOnline) plannerSync.schedule(0);
+  }, [hydrated, isOnline]);
+  const queue = (id: string, edited = false) => plannerSync.enqueue({ key: assessmentKey(id), args: edited ? { edited: true } : {} });
+
   const getAssessment = useCallback((id: string) => data.assessments.find((a) => a.id === id), [data.assessments]);
 
   const addAssessment: PlannerContextType['addAssessment'] = (a) => {
@@ -90,16 +133,22 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString(),
     };
     setData((d) => ({ ...d, assessments: [...d.assessments, item] }));
+    queue(id);
     return id;
   };
 
-  const updateAssessment = (id: string, patch: Partial<Assessment>) =>
+  const updateAssessment = (id: string, patch: Partial<Assessment>) => {
     setData((d) => ({ ...d, assessments: d.assessments.map((a) => (a.id === id ? { ...a, ...patch } : a)) }));
+    queue(id, true);
+  };
 
-  const deleteAssessment = (id: string) =>
+  const deleteAssessment = (id: string) => {
     setData((d) => ({ ...d, assessments: d.assessments.filter((a) => a.id !== id) }));
+    queue(id);
+  };
 
-  const toggleStep = (assessmentId: string, stepId: string) =>
+  const toggleStep = (assessmentId: string, stepId: string) => {
+    queue(assessmentId, true);
     setData((d) => ({
       ...d,
       assessments: d.assessments.map((a) => {
@@ -110,6 +159,7 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
         return { ...a, steps, status };
       }),
     }));
+  };
 
   return (
     <PlannerContext.Provider
