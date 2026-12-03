@@ -9,6 +9,35 @@ import { resetAllData } from '@/utils/reset';
 const OWNER_KEY = 'lexi.owner.v1';
 const IGNORED = new Set([OWNER_KEY, 'lexi.session.v1']);
 
+const claimListeners = new Set<() => void>();
+
+/**
+ * Called after an account has claimed the phone's data (any other account's
+ * data is already cleared by then). Server sync waits for this before it
+ * uploads anything, so it never sends one account's data to another.
+ */
+export function onOwnerClaimed(fn: () => void): () => void {
+  claimListeners.add(fn);
+  return () => {
+    claimListeners.delete(fn);
+  };
+}
+
+function notifyClaimed() {
+  claimListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.warn('[owner] listener failed', e);
+    }
+  });
+}
+
+/** The account the phone's saved data belongs to, or null if unknown. */
+export async function localDataOwner(): Promise<string | null> {
+  return AsyncStorage.getItem(OWNER_KEY);
+}
+
 async function hasLocalData(): Promise<boolean> {
   const keys = await AsyncStorage.getAllKeys();
   return keys.some((k) => k.startsWith('lexi.') && !IGNORED.has(k));
@@ -29,6 +58,7 @@ export async function claimLocalData(userId: string): Promise<boolean> {
     cleared = true;
   }
   await AsyncStorage.setItem(OWNER_KEY, userId);
+  notifyClaimed();
   return cleared;
 }
 
@@ -36,4 +66,5 @@ export async function claimLocalData(userId: string): Promise<boolean> {
 export async function startFreshForNewAccount(): Promise<void> {
   if (await hasLocalData()) await resetAllData({ keepSignIn: true });
   await AsyncStorage.removeItem(OWNER_KEY);
+  notifyClaimed();
 }
