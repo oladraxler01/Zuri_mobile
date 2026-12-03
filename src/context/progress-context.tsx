@@ -1,13 +1,17 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { loadJSON, saveJSON } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
+import { useNetwork } from '@/context/network-context';
+import { createProgressAdapter, PROGRESS_CLEAR_KEY, PROGRESS_EVENTS_KEY, progressSync } from '@/services/phase3/progress';
 
 const KEY = 'lexi.progress.v1';
 
 /**
  * A log of what the student does: quiz answers, flashcards, study sessions,
  * concept reviews. Mastery, the strength map, study history and course
- * activity are all computed from it. Saved on the phone.
+ * activity are all computed from it. Saved on the phone, and on the server
+ * when signed in and the server has it (services/phase3/progress.ts), so every
+ * device's events end up in every device's log.
  */
 export type ProgressEventType = 'quiz-answer' | 'flashcard' | 'study-session' | 'concept-reviewed';
 
@@ -40,8 +44,15 @@ interface ProgressContextType {
 const ProgressContext = createContext<ProgressContextType | undefined>(undefined);
 
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
-  const [events, setEvents] = useState<ProgressEvent[]>([]);
+  const [events, setEventsState] = useState<ProgressEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const { isOnline } = useNetwork();
+  // Always the latest log, for the sync adapter (which runs outside React).
+  const ref = useRef<ProgressEvent[]>([]);
+  const setEvents = (next: ProgressEvent[] | ((x: ProgressEvent[]) => ProgressEvent[])) => {
+    ref.current = typeof next === 'function' ? next(ref.current) : next;
+    setEventsState(ref.current);
+  };
 
   // "Delete all my data" empties this store.
   useEffect(() => onReset(() => setEvents([])), []);
@@ -56,6 +67,15 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     if (loaded) saveJSON(KEY, events);
   }, [events, loaded]);
 
+  useEffect(() => {
+    if (!loaded) return;
+    return progressSync.attach(createProgressAdapter({ get: () => ref.current, set: setEvents }));
+  }, [loaded]);
+  useEffect(() => {
+    if (loaded && isOnline) progressSync.schedule(0);
+  }, [loaded, isOnline]);
+  const send = (made: ProgressEvent[]) => progressSync.enqueue({ key: PROGRESS_EVENTS_KEY, args: { ids: made.map((e) => e.id) } });
+
   const make = (e: Omit<ProgressEvent, 'id' | 'at'> & { at?: string }): ProgressEvent => ({
     ...e,
     id: `ev_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
@@ -66,9 +86,21 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
     events,
     loaded,
     // Keep the most recent 3000 events; plenty for a semester.
-    log: (e) => setEvents((x) => [...x, make(e)].slice(-3000)),
-    logMany: (es) => setEvents((x) => [...x, ...es.map(make)].slice(-3000)),
-    clear: () => setEvents([]),
+    log: (e) => {
+      const made = make(e);
+      setEvents((x) => [...x, made].slice(-3000));
+      send([made]);
+    },
+    logMany: (es) => {
+      const made = es.map(make);
+      setEvents((x) => [...x, ...made].slice(-3000));
+      send(made);
+    },
+    clear: () => {
+      setEvents([]);
+      // Clears every device; events still waiting to go up are dropped with it.
+      progressSync.enqueue({ key: PROGRESS_CLEAR_KEY }, { supersedes: [PROGRESS_EVENTS_KEY] });
+    },
   };
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;

@@ -33,6 +33,12 @@ export interface Assessment {
   status: AssessmentStatus;
   steps: PrepStep[];
   createdAt: string;
+  /** Set once the server has the item (Phase 3 sync). */
+  serverId?: string;
+  /** The server's updated_at, sent back as base_updated_at to detect conflicts. */
+  serverUpdatedAt?: string;
+  /** The linked academic exam, for items of kind exam. */
+  examId?: string;
 }
 
 /** Fixed dates in the academic calendar (semester start, exam period, holidays). */

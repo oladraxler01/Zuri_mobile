@@ -241,12 +241,30 @@ export async function searchMaterial(materialId: string, query: string, topK = 4
  * before any text arrives, it falls back to the normal request (askZuri).
  * Resolves with the full answer.
  */
+/**
+ * Save the turn in the student's server chat history (Phase 3). Sent as
+ * `input.conversation`; the server creates the conversation on the first turn.
+ * `user_text` is what the student typed (the query itself is framed with instructions).
+ */
+export interface ConversationSave {
+  conversation: { client_id: string; user_text: string; scope?: Record<string, unknown>; sources?: unknown[] };
+  /** The server saved the turn; gets the conversation's server id. */
+  onSaved?: (serverId: string) => void;
+}
+
+/** Report a saved turn from a `completed` event or an /ai/execute result. */
+function noteSaved(save: ConversationSave | undefined, saved: any, error: any) {
+  const id = saved?.conversation_id;
+  if (save?.onSaved && typeof id === 'string' && !error) save.onSaved(id);
+}
+
 export async function askZuriStream(
   query: string,
   contextChunks: string[],
   history: ChatTurn[],
   onText: (textSoFar: string) => void,
-  sessionId?: string
+  sessionId?: string,
+  save?: ConversationSave
 ): Promise<string> {
   const startedAt = Date.now();
   let text = '';
@@ -262,6 +280,7 @@ export async function askZuriStream(
           query,
           context_chunks: contextChunks.slice(0, 5),
           history: history.slice(-4).map((h) => ({ role: h.role === 'zuri' ? 'assistant' : 'user', content: h.content })),
+          ...(save ? { conversation: save.conversation } : {}),
         },
         client: { platform: 'mobile' },
       },
@@ -271,6 +290,7 @@ export async function askZuriStream(
           onText(text);
         } else if (event === 'completed') {
           usage = data?.usage ?? null;
+          noteSaved(save, data?.conversation ?? data?.result?.conversation, data?.conversation_error ?? data?.result?.conversation_error);
         } else if (event === 'error') {
           failure = String(data?.message || 'Zuri’s AI stopped part-way. Please try again.');
         }
@@ -280,14 +300,14 @@ export async function askZuriStream(
     if (!text) {
       // Streaming unavailable (or failed before any text): use the normal request.
       if (e instanceof ApiError && e.kind !== 'network' && /quota|sign in|session/i.test(e.message)) throw e;
-      return askZuri(query, contextChunks, history, sessionId);
+      return askZuri(query, contextChunks, history, sessionId, save);
     }
     failure = e instanceof Error ? e.message : 'The connection dropped.';
   }
   trackAI('chat.generate', startedAt, { request_id: '', status: failure ? 'FAILED' : 'COMPLETED', usage }, failure || undefined);
   if (!text.trim()) {
     if (failure) throw new ApiError('server', failure);
-    return askZuri(query, contextChunks, history, sessionId);
+    return askZuri(query, contextChunks, history, sessionId, save);
   }
   if (failure) return `${text}\n\n_(The answer was cut off: ${failure})_`;
   return text.trim();
@@ -305,8 +325,14 @@ export interface ChatTurn {
  *   chat.generate  input { query, context_chunks[], history[{ role, content }] }, session_id
  *   → { response (markdown), session_id, sources[] }
  */
-export async function askZuri(query: string, contextChunks: string[], history: ChatTurn[], sessionId?: string): Promise<string> {
-  const env = await runAI<{ response?: string }>(
+export async function askZuri(
+  query: string,
+  contextChunks: string[],
+  history: ChatTurn[],
+  sessionId?: string,
+  save?: ConversationSave
+): Promise<string> {
+  const env = await runAI<{ response?: string; conversation?: { conversation_id?: string }; conversation_error?: unknown }>(
     'chat.generate',
     {
       session_id: sessionId,
@@ -314,10 +340,12 @@ export async function askZuri(query: string, contextChunks: string[], history: C
         query,
         context_chunks: contextChunks.slice(0, 5),
         history: history.slice(-4).map((h) => ({ role: h.role === 'zuri' ? 'assistant' : 'user', content: h.content })),
+        ...(save ? { conversation: save.conversation } : {}),
       },
     },
     90_000
   );
+  noteSaved(save, env.result?.conversation, env.result?.conversation_error);
   const text = env.status === 'COMPLETED' ? env.result?.response?.trim() : '';
   if (!text) {
     throw new ApiError('server', env.error?.message || 'Zuri’s AI couldn’t answer that right now. Please try again.');
