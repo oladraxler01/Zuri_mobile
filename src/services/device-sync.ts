@@ -1,7 +1,7 @@
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { API_BASE } from '@/services/api-config';
 import { apiRequest, currentUser, requireAccessToken } from '@/services/api-client';
-import { loadJSON, saveJSON } from '@/utils/storage';
+import { currentDeviceId, deviceIdReady } from '@/services/device-id';
 
 /**
  * Live sync between the student's devices (sync service).
@@ -11,27 +11,39 @@ import { loadJSON, saveJSON } from '@/utils/storage';
  *              → { type: "ping" } every 25 s                         ← { type: "pong" }
  *   POST       /api/v1/events { event_type, event_name, payload }  stored + pushed to the user's devices
  *
- * The backend doesn't publish changes itself yet, so devices tell each other:
- * after a change a phone announces e.g. "materials.changed"; the user's other
- * signed-in devices re-sync that area. Each event carries the sender's
- * device_id, so a phone ignores its own. After (re)connecting, every area
- * re-syncs once in case something was missed while offline.
+ * Two kinds of area:
+ * - `materials` and `courses`: the backend doesn't announce these, so after a
+ *   change a phone announces e.g. "materials.changed" itself (announceChange).
+ * - Phase 3 areas (`conversations`, `planner`, `feed`, `research`, `progress`):
+ *   the server announces every write itself, with the writer's X-Device-ID,
+ *   so the phone never posts events for them.
+ *
+ * Each event carries the sender's device_id, so a phone ignores its own.
+ * After (re)connecting, every area re-syncs once in case something was missed
+ * while offline.
  */
 
-export type SyncArea = 'materials' | 'courses';
+/** Areas the phone announces itself. */
+export type AnnouncedArea = 'materials' | 'courses';
+/** Areas the server announces (Phase 3). */
+export type ServerArea = 'conversations' | 'planner' | 'feed' | 'research' | 'progress';
+export type SyncArea = AnnouncedArea | ServerArea;
 
-const DEVICE_KEY = 'zuri.device-id.v1';
-let deviceId = '';
-const ready = loadJSON<string>(DEVICE_KEY).then((saved) => {
-  deviceId = saved || `dev_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  if (!saved) saveJSON(DEVICE_KEY, deviceId);
-  return deviceId;
-});
+export const SYNC_AREAS: SyncArea[] = ['materials', 'courses', 'conversations', 'planner', 'feed', 'research', 'progress'];
 
-const handlers = new Map<SyncArea, Set<() => void>>();
+/** `data` of a server-published `<area>.changed` event. Absent on a reconnect catch-up. */
+export interface SyncEventData {
+  area?: string;
+  op?: 'upsert' | 'delete' | 'reset' | string;
+  ids?: string[];
+  device_id?: string;
+  at?: string;
+}
+
+const handlers = new Map<SyncArea, Set<(data?: SyncEventData) => void>>();
 
 /** Run `fn` when another device changes this area (and after reconnecting). Returns an unsubscribe. */
-export function onRemoteChange(area: SyncArea, fn: () => void): () => void {
+export function onRemoteChange(area: SyncArea, fn: (data?: SyncEventData) => void): () => void {
   if (!handlers.has(area)) handlers.set(area, new Set());
   handlers.get(area)!.add(fn);
   return () => {
@@ -39,20 +51,50 @@ export function onRemoteChange(area: SyncArea, fn: () => void): () => void {
   };
 }
 
-const run = (area: SyncArea) => handlers.get(area)?.forEach((fn) => {
+const run = (area: SyncArea, data?: SyncEventData) =>
+  handlers.get(area)?.forEach((fn) => {
+    try {
+      fn(data);
+    } catch (e) {
+      console.warn('[sync] handler failed', e);
+    }
+  });
+
+/**
+ * Handle one message from the socket. Exported for tests.
+ * Ignores anything that isn't an `<area>.changed` event for a known area, and
+ * events this device caused itself.
+ */
+export function handleSocketMessage(raw: string, ownDeviceId = currentDeviceId()): SyncArea | null {
+  let msg: any;
   try {
-    fn();
-  } catch (e) {
-    console.warn('[sync] handler failed', e);
+    msg = JSON.parse(raw);
+  } catch {
+    return null; // not JSON
   }
-});
+  if (msg?.type !== 'event') return null;
+  const type: string = msg.payload?.event_type ?? '';
+  const data: SyncEventData | undefined = msg.payload?.data && typeof msg.payload.data === 'object' ? msg.payload.data : undefined;
+  const from = data?.device_id;
+  if (from && from === ownDeviceId) return null; // our own change
+  const m = /^([a-z]+)\.changed$/.exec(type);
+  const area = m?.[1] as SyncArea | undefined;
+  if (!area || !SYNC_AREAS.includes(area)) return null;
+  run(area, data);
+  return area;
+}
+
+/** Re-sync every area (after (re)connecting). Exported for tests. */
+export function catchUpAll() {
+  SYNC_AREAS.forEach((a) => run(a));
+}
 
 // ─── Announcing changes ──────────────────────────────────────────
 
 const pending = new Map<SyncArea, ReturnType<typeof setTimeout>>();
 
 /** Tell the user's other devices that this area changed (debounced 2 s; never throws). */
-export function announceChange(area: SyncArea) {
+export function announceChange(area: AnnouncedArea) {
   if (!currentUser()) return;
   const t = pending.get(area);
   if (t) clearTimeout(t);
@@ -61,7 +103,7 @@ export function announceChange(area: SyncArea) {
     setTimeout(async () => {
       pending.delete(area);
       try {
-        await ready;
+        const deviceId = await deviceIdReady;
         await apiRequest('/events', {
           method: 'POST',
           timeoutMs: 10_000,
@@ -101,7 +143,7 @@ function cleanup() {
 async function connect() {
   if (!wanted || socket || appState !== 'active' || !currentUser()) return;
   try {
-    await ready;
+    const deviceId = await deviceIdReady;
     const token = await requireAccessToken();
     const url =
       `${API_BASE.replace(/^http/, 'ws')}/ws?` +
@@ -118,21 +160,10 @@ async function connect() {
         }
       }, 25_000);
       // Catch up on anything missed while disconnected.
-      run('materials');
-      run('courses');
+      catchUpAll();
     };
     ws.onmessage = (e) => {
-      try {
-        const msg = JSON.parse(String(e.data));
-        if (msg?.type !== 'event') return;
-        const type: string = msg.payload?.event_type ?? '';
-        const from: string | undefined = msg.payload?.data?.device_id;
-        if (from && from === deviceId) return; // our own announcement
-        if (type === 'materials.changed') run('materials');
-        if (type === 'courses.changed') run('courses');
-      } catch {
-        // not JSON: ignore
-      }
+      handleSocketMessage(String(e.data), deviceId);
     };
     ws.onclose = () => {
       cleanup();
