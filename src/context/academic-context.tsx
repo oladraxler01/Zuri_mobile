@@ -74,6 +74,8 @@ export interface TimetableSlot {
   startTime: string; // e.g. "09:00 AM"
   endTime: string;   // e.g. "11:00 AM"
   venue: string;     // e.g. "Lecture Theatre B"
+  /** Online class link (Google Meet, Zoom or Teams), for classes held online. */
+  meetingUrl?: string;
   serverId?: string;
   pendingSync?: boolean;
 }
@@ -394,6 +396,8 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       start_time: to24h(slot.startTime),
       end_time: to24h(slot.endTime),
       venue: slot.venue,
+      // Sent once the server knows the field (online classes, flag online_classes_v1).
+      ...(slot.meetingUrl && isOn('online_classes_v1') ? { meeting_url: slot.meetingUrl } : {}),
     }, slot.id);
     setState((prev) => ({
       ...prev,
@@ -599,6 +603,8 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
               startTime: to12h(e.start_time),
               endTime: to12h(e.end_time),
               venue: cleanVenue(e.venue),
+              // Older servers don't store the link: keep the one saved on this phone.
+              meetingUrl: e.meeting_url || prev.timetable.find((t) => t.serverId === e.id)?.meetingUrl,
             }));
           // Server classes replace the ones it already has; classes only on this phone stay.
           timetable = [...fromServer, ...timetable.filter((t) => !t.serverId)];

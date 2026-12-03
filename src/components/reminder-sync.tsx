@@ -9,6 +9,7 @@ import { notificationsSupported, syncLectureReminders } from '@/services/notific
 import { useFlag } from '@/services/feature-flags';
 import { saveAcademicProfile } from '@/services/academic-api';
 import { buildStudyPlan } from '@/utils/planner';
+import { openMeeting } from '@/utils/meeting-link';
 
 /**
  * Keeps lecture reminders in step with the timetable and preferences,
@@ -54,7 +55,14 @@ export function ReminderSync() {
     if (!notificationsSupported) return;
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data ?? {};
-      if (data.study === true) {
+      if (typeof data.meetingUrl === 'string' && data.meetingUrl.startsWith('https://')) {
+        // An online class: straight into the meeting.
+        openMeeting(data.meetingUrl).then((ok) => {
+          if (!ok && typeof data.slotId === 'string') {
+            router.push({ pathname: '/upcoming-lecture', params: { slotId: data.slotId } } as unknown as Href);
+          }
+        });
+      } else if (data.study === true) {
         router.push('/study' as Href);
       } else if (typeof data.lectureId === 'string') {
         router.push(`/lecture/${data.lectureId}` as Href);

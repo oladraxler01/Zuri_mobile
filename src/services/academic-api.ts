@@ -112,6 +112,8 @@ export interface AcademicTimetableEntry {
   start_time: string;
   end_time: string;
   venue?: string;
+  /** Online class link (from the online-classes backend; absent on older servers). */
+  meeting_url?: string | null;
 }
 
 export interface NextClassResponse {
@@ -282,6 +284,7 @@ export function createTimetableSlot(payload: {
   start_time: string; // "09:00:00"
   end_time: string;
   venue: string;
+  meeting_url?: string;
 }, clientId?: string): Promise<CourseScheduleDTO> {
   // Saved in the student's own timetable (works for catalogue and personal academic courses).
   // The phone's slot id as Idempotency-Key: a retry after a lost connection doesn't add it twice.

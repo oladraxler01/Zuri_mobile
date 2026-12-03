@@ -22,6 +22,7 @@ import { CourseTopics, ActivityList, activityFor } from '@/components/course/cou
 import { WeakTopicsFromZuri } from '@/components/academic/from-zuri';
 import { MasteryMap } from '@/components/academic/mastery-map';
 import { ClassEditorSheet } from '@/components/academic/class-editor-sheet';
+import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
 import { describeStart, formatDuration, upcomingClasses } from '@/utils/time';
 
 const TABS = [
@@ -338,6 +339,17 @@ export default function CourseDetailScreen() {
                       <Text style={styles.cardMeta}>{s.venue}</Text>
                     </View>
                   </View>
+                  {s.meetingUrl ? (
+                    <Pressable
+                      onPress={() => openMeeting(s.meetingUrl!)}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Join the ${s.day} ${s.startTime} class on ${meetingPlatform(s.meetingUrl)}`}
+                      style={styles.editSlot}
+                    >
+                      <Ionicons name="videocam-outline" size={19} color={UI.ink} />
+                    </Pressable>
+                  ) : null}
                   <Pressable
                     onPress={() => {
                       setEditingSlot(s);
