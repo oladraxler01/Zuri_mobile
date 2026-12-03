@@ -23,6 +23,7 @@ import { kindMeta } from '@/components/planner/assessment-card';
 import { TodayFromZuri } from '@/components/academic/from-zuri';
 import { MissingInfoPrompts } from '@/components/academic/missing-info';
 import { FAB_CLEARANCE } from '@/components/record-fab';
+import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
 import { makeStyles, useTheme } from '@/theme';
 
 export default function AcademicHomeScreen() {
@@ -299,6 +300,16 @@ export default function AcademicHomeScreen() {
             {'\n'}Record it to get a transcript, notes and questions afterwards.
           </Text>
 
+          {nextClass.meetingUrl ? (
+            <Pressable
+              style={({ pressed }) => [styles.alertJoinBtn, pressed && styles.btnPressed]}
+              onPress={() => openMeeting(nextClass.meetingUrl!)}
+              accessibilityRole="button"
+            >
+              <Ionicons name="videocam" size={18} color={colors.text} />
+              <Text style={styles.alertJoinBtnText}>Join on {meetingPlatform(nextClass.meetingUrl)}</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             style={({ pressed }) => [
               styles.alertRecordBtn,
@@ -591,6 +602,19 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'center',
   },
   // Proactive Alert Banner
+  alertJoinBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: t.radius.full,
+    paddingVertical: 14,
+    marginBottom: 10,
+    backgroundColor: t.colors['surface-raised'],
+    borderWidth: 1,
+    borderColor: t.colors.accent,
+  },
+  alertJoinBtnText: { ...t.type.callout, color: t.colors.text, fontWeight: '700' },
   alertLinks: { flexDirection: 'row', justifyContent: 'center', gap: 28, marginTop: 12 },
   alertLinkText: { ...t.type.subhead, color: t.colors.text, fontWeight: '600', textDecorationLine: 'underline' },
   proactiveAlertCard: {

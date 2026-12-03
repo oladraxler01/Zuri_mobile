@@ -9,7 +9,7 @@ import { apiRequest, currentUser, onAuthChange } from '@/services/api-client';
  * at most every 5 minutes; anything unknown or failed counts as off.
  */
 
-export type FlagName = 'onboarding_v1' | 'proactive_worker' | 'class_session' | 'recording' | 'debrief' | 'readiness';
+export type FlagName = 'onboarding_v1' | 'proactive_worker' | 'class_session' | 'recording' | 'debrief' | 'readiness' | 'online_classes_v1';
 export type Flags = Partial<Record<FlagName, boolean>>;
 
 let flags: Flags = {};

@@ -5,6 +5,7 @@ import { useAcademic, type TimetableSlot } from '@/context/academic-context';
 import { KeyboardSheet } from '@/components/ui/keyboard-sheet';
 import { makeStyles, useTheme, Text } from '@/theme';
 import { normaliseCode } from '@/utils/timetable-import';
+import { normaliseMeetingUrl } from '@/utils/meeting-link';
 
 const DAYS: TimetableSlot['day'][] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const PRESETS = [
@@ -62,6 +63,7 @@ export function ClassEditorSheet({
   const [start, setStart] = useState('08:00 AM');
   const [end, setEnd] = useState('10:00 AM');
   const [venue, setVenue] = useState('');
+  const [meetingUrl, setMeetingUrl] = useState('');
   const [error, setError] = useState('');
 
   // Fill the form each time it opens.
@@ -77,6 +79,7 @@ export function ClassEditorSheet({
       setStart(slot.startTime);
       setEnd(slot.endTime);
       setVenue(slot.venue);
+      setMeetingUrl(slot.meetingUrl ?? '');
     } else {
       const first = defaultCourseId ?? state.courses[0]?.id;
       setCourseId(first ?? NEW);
@@ -84,6 +87,7 @@ export function ClassEditorSheet({
       setStart('08:00 AM');
       setEnd('10:00 AM');
       setVenue('');
+      setMeetingUrl('');
     }
   }, [visible]);
 
@@ -92,6 +96,11 @@ export function ClassEditorSheet({
     const e = normaliseTime(end);
     if (!s || !e) {
       setError('Enter the start and end time like 9:00 AM or 14:00.');
+      return;
+    }
+    const link = meetingUrl.trim() ? normaliseMeetingUrl(meetingUrl) : undefined;
+    if (link === null) {
+      setError('That link doesn’t look like a Google Meet, Zoom or Teams link. Copy it from Google Classroom and paste it again.');
       return;
     }
     let id = courseId;
@@ -105,7 +114,15 @@ export function ClassEditorSheet({
       const existing = state.courses.find((c) => normaliseCode(c.code) === code);
       id = existing?.id ?? addCourse({ code, title: newTitle.trim() || code, units: 3 });
     }
-    const fields = { courseId: id, courseCode: code, day, startTime: s, endTime: e, venue: venue.trim() || 'Venue not set' };
+    const fields = {
+      courseId: id,
+      courseCode: code,
+      day,
+      startTime: s,
+      endTime: e,
+      venue: venue.trim() || (link ? 'Online' : 'Venue not set'),
+      meetingUrl: link,
+    };
     if (slot) updateTimetableSlot(slot.id, fields);
     else addTimetableSlot(fields);
     onClose();
@@ -192,6 +209,18 @@ export function ClassEditorSheet({
           onChangeText={setVenue}
           placeholder="e.g. Lecture Theatre A"
           placeholderTextColor={colors['text-subtle']}
+        />
+
+        <Text style={styles.label}>Online class link (optional)</Text>
+        <TextInput
+          style={styles.input}
+          value={meetingUrl}
+          onChangeText={setMeetingUrl}
+          placeholder="Paste the Google Meet link from Classroom"
+          placeholderTextColor={colors['text-subtle']}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
         />
 
         {!!error && <Text style={styles.error}>{error}</Text>}

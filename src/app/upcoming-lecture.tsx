@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
@@ -153,6 +154,16 @@ export default function UpcomingLectureScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
+        {slot.meetingUrl ? (
+          <Pressable
+            style={({ pressed }) => [styles.joinBtn, pressed && styles.pressed]}
+            onPress={() => openMeeting(slot.meetingUrl!)}
+            accessibilityRole="button"
+          >
+            <Ionicons name="videocam" size={18} color={UI.ink} />
+            <Text style={styles.joinBtnText}>Join on {meetingPlatform(slot.meetingUrl)}</Text>
+          </Pressable>
+        ) : null}
         <Pressable style={({ pressed }) => [styles.recordBtn, pressed && styles.pressed]} onPress={record}>
           <Ionicons name="mic" size={18} color="#fff" />
           <Text style={styles.recordBtnText}>{occ.inProgress ? 'Record now' : 'Record this lecture'}</Text>
@@ -270,5 +281,18 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  joinBtn: {
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: UI.amberSoft,
+    borderWidth: 1,
+    borderColor: UI.amber,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  joinBtnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
   recordBtnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
 });
