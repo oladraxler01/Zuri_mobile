@@ -4,6 +4,7 @@ import type * as CryptoModule from 'expo-crypto';
 import type * as GoogleSignInModule from '@react-native-google-signin/google-signin';
 import { ApiError, apiRequest, saveSession, type AuthUser } from '@/services/api-client';
 import { claimLocalData } from '@/utils/account-owner';
+import { reportError } from '@/services/monitoring';
 
 /**
  * Continue with Google / Apple, without any third-party auth service.
@@ -84,7 +85,24 @@ function configureGoogle(GoogleSignin: typeof GoogleSignInModule.GoogleSignin) {
   googleConfigured = true;
 }
 
-/** null = the student closed the sheet. */
+/**
+ * What a student sees when Google can't sign them in for a reason they can't fix
+ * (for example this build isn't registered with Google). No codes or jargon: the
+ * details go to crash reporting for us, and email sign-in is always there.
+ */
+export const GOOGLE_UNAVAILABLE = 'Google sign-in isn’t available right now. You can continue with your email instead.';
+
+/** Google's own code for "this app isn't set up for Google sign-in" (wrong SHA-1, package or client ID). */
+const GOOGLE_DEVELOPER_ERROR = '10';
+
+/** Sends a Google sign-in failure to crash reporting, never to the screen. */
+export function reportGoogleFailure(reason: string, code?: string) {
+  const err = new Error(`Google sign-in failed: ${reason}${code ? ` (code ${code})` : ''}`);
+  err.name = 'GoogleSignInError';
+  reportError(err);
+}
+
+/** null = the student closed the sheet (or Google reported it as closed). */
 async function googleCredential(): Promise<ProviderCredential | null> {
   const google = isGoogleSignInAvailable() ? nativeGoogle() : null;
   if (!google) {
@@ -99,17 +117,23 @@ async function googleCredential(): Promise<ProviderCredential | null> {
     const res = await GoogleSignin.signIn();
     if (!isSuccessResponse(res)) return null;
     const idToken = res.data.idToken;
-    if (!idToken) throw new ApiError('server', 'Google didn’t confirm your account. Please try again.');
+    if (!idToken) {
+      reportGoogleFailure('no ID token');
+      throw new ApiError('server', GOOGLE_UNAVAILABLE);
+    }
     return { provider: 'google', id_token: idToken };
   } catch (e) {
     if (isErrorWithCode(e)) {
       if (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS) return null;
       if (e.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        throw new ApiError('server', 'Google sign-in needs Google Play services on this phone.');
+        throw new ApiError('server', 'Google sign-in needs Google Play services on this phone. You can continue with your email instead.');
       }
+      reportGoogleFailure(e.code === GOOGLE_DEVELOPER_ERROR ? 'app not registered with Google' : 'Google error', e.code);
+      throw new ApiError('server', GOOGLE_UNAVAILABLE);
     }
     if (e instanceof ApiError) throw e;
-    throw new ApiError('server', 'Google sign-in didn’t work. Please try again.');
+    reportGoogleFailure('unexpected error');
+    throw new ApiError('server', GOOGLE_UNAVAILABLE);
   }
 }
 
@@ -166,7 +190,8 @@ export async function socialSignIn(provider: SocialProvider): Promise<SocialSign
       throw new ApiError('server', 'That sign-in didn’t work. If you deleted your account, it can’t be used again.', { status: 401 });
     }
     if (e instanceof ApiError && e.status === 503) {
-      throw new ApiError('server', 'This sign-in option isn’t available yet. Use your email and password for now.', { status: 503 });
+      if (provider === 'google') reportGoogleFailure('server has no Google client IDs', '503');
+      throw new ApiError('server', 'This sign-in option isn’t available right now. You can continue with your email instead.', { status: 503 });
     }
     if (e instanceof ApiError && e.kind === 'server' && e.status === 400) {
       throw new ApiError('server', String(e.body?.message ?? e.message), { status: 400 });
