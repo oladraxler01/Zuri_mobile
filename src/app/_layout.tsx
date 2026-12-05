@@ -21,6 +21,7 @@ import { OfflineBanner } from '@/components/states/offline-banner';
 import { ReminderSync } from '@/components/reminder-sync';
 import { OnlineClassSync } from '@/components/online-class-sync';
 import { OnboardingStatusSync } from '@/components/onboarding-status-sync';
+import { SyncBanner } from '@/components/states/sync-banner';
 import { UpdateBanner } from '@/components/update-banner';
 import { StateView } from '@/components/states/state-view';
 import { UI } from '@/constants/zuri-ui';
@@ -126,6 +127,7 @@ function AppShell() {
         <Stack.Screen name="status/[kind]" options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack>
       <OfflineBanner />
+      <SyncBanner />
       <ReminderSync />
       <OnlineClassSync />
       <OnboardingStatusSync />

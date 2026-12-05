@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 import { ApiError, currentUser, onAuthChange } from '@/services/api-client';
 import { onRemoteChange, type ServerArea, type SyncEventData } from '@/services/device-sync';
 import { claimLocalData, localDataOwner, onOwnerClaimed } from '@/utils/account-owner';
@@ -113,6 +114,24 @@ const MAX_TRIES = 8;
 
 export type AreaStatus = 'idle' | 'local-only' | 'synced' | 'error';
 
+/** Tells the sync banner when any area's status or waiting writes change. */
+const statusListeners = new Set<() => void>();
+export function onSyncStatusChange(listener: () => void): () => void {
+  statusListeners.add(listener);
+  return () => {
+    statusListeners.delete(listener);
+  };
+}
+function notifyStatus() {
+  statusListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // a listener's bug never stops the sync
+    }
+  });
+}
+
 export class AreaSync {
   private adapter?: AreaAdapter;
   private userId?: string;
@@ -144,6 +163,12 @@ export class AreaSync {
         this.clear();
       }),
     ];
+    // Sync the moment the app comes back to the front, without relying on the
+    // live connection or on the student doing anything.
+    const appState = AppState.addEventListener?.('change', (next) => {
+      if (next === 'active') this.schedule(0);
+    });
+    if (appState) offs.push(() => appState.remove());
     return () => offs.forEach((off) => off());
   }
 
@@ -162,12 +187,23 @@ export class AreaSync {
     if (opts.supersedes?.length) this.drop(opts.supersedes);
     if (!this.userId || this.loading) {
       this.early.push(op);
+      notifyStatus();
       this.schedule();
       return;
     }
     this.merge(op);
     this.persist();
     this.schedule();
+  }
+
+  /** How many local writes are waiting to reach the server. */
+  pendingCount(): number {
+    return this.state.outbox.length + this.early.length;
+  }
+
+  private setStatus(next: AreaStatus) {
+    this.status = next;
+    notifyStatus();
   }
 
   /** Keys with writes waiting. */
@@ -235,6 +271,7 @@ export class AreaSync {
   }
 
   private persist() {
+    notifyStatus();
     if (!this.userId) return;
     this.deps.setItem(stateKey(this.area, this.userId), JSON.stringify(this.state)).catch(() => {});
   }
@@ -244,7 +281,7 @@ export class AreaSync {
     this.early = [];
     this.userId = undefined;
     this.uploaded = false;
-    this.status = 'idle';
+    this.setStatus('idle');
     // Pending writes and cursors go; the "uploaded" flags stay (there's nothing left to upload).
     this.deps.removeKeys(`zuri.phase3.${this.area}.state.`).catch(() => {});
   }
@@ -295,7 +332,7 @@ export class AreaSync {
       if (next) this.state.cursor = next;
       this.persist();
     } catch (e) {
-      this.status = isNotFound(e) ? 'local-only' : 'error';
+      this.setStatus(isNotFound(e) ? 'local-only' : 'error');
       if (!isNotFound(e)) console.warn(`[phase3:${this.area}] catch-up failed`, e);
       return;
     }
@@ -305,7 +342,7 @@ export class AreaSync {
       try {
         await adapter.upload();
       } catch (e) {
-        this.status = isNotFound(e) ? 'local-only' : 'error';
+        this.setStatus(isNotFound(e) ? 'local-only' : 'error');
         console.warn(`[phase3:${this.area}] upload failed; will retry`, e);
         return;
       }
@@ -326,7 +363,7 @@ export class AreaSync {
         await adapter.push({ key: op.key, args: op.args });
       } catch (e) {
         if (isRetryable(e)) {
-          this.status = 'error';
+          this.setStatus('error');
           this.persist();
           return; // try again next run
         }
@@ -345,6 +382,6 @@ export class AreaSync {
       if (this.state.outbox[0] === op && op.rev === rev) this.state.outbox.shift();
       this.persist();
     }
-    this.status = 'synced';
+    this.setStatus('synced');
   }
 }
