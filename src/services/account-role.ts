@@ -56,6 +56,27 @@ export function chooseRole(server: UserRole | null, remembered: UserRole | null)
   return fromPhone ?? server;
 }
 
+export const ONBOARDING_ROLES: UserRole[] = ['student', 'lecturer', 'institution'];
+
+/**
+ * The app for an account the server says finished onboarding, chosen the way
+ * the web does: the server's role or memberships first (lecturer, or a school
+ * admin → School Board), then the role onboarding chose. School Board is never
+ * chosen from onboarding_role alone. Null when onboarding isn't finished (or
+ * the server doesn't say), or no safe role is known.
+ */
+export function roleForOnboardedUser(
+  user: AuthUser,
+  memberships: Pick<Membership, 'role' | 'status'>[]
+): UserRole | null {
+  if (!user.onboarded_at) return null;
+  const server = roleFromServer(user.role, memberships);
+  if (server === 'institution' || server === 'lecturer') return server;
+  const chosen = ONBOARDING_ROLES.includes(user.onboarding_role as UserRole) ? (user.onboarding_role as UserRole) : null;
+  if (chosen && chosen !== 'institution') return chosen;
+  return server; // 'student' from an active membership, or null
+}
+
 // ─── Remembered role per account (this phone only) ────────────────
 
 // Under the "lexi." prefix, so "Delete all my data" clears it with everything else.
@@ -75,6 +96,12 @@ export async function rememberedRole(userId: string): Promise<UserRole | null> {
 }
 
 // ─── After sign-in ────────────────────────────────────────────────
+
+const ROLE_PATH: Record<UserRole, Href> = {
+  student: '/(tabs)' as Href,
+  lecturer: '/lecturer' as Href,
+  institution: '/institution' as Href,
+};
 
 export interface SignInDestination {
   /** Set this as the session role before going; null while onboarding is still needed. */
@@ -98,6 +125,12 @@ export async function destinationAfterSignIn(
     ? null
     : ((await rememberedRole(user.id).catch(() => null)) ?? opts.currentRole ?? null);
   const role = chooseRole(server, remembered);
+  // No role on this phone, but onboarding finished on the server (another phone, the web):
+  // open the app straight away, with the role picked the way the web picks it.
+  if (!remembered && user.onboarded_at) {
+    const onboarded = roleForOnboardedUser(user, memberships);
+    if (onboarded) return { role: onboarded, href: ROLE_PATH[onboarded] };
+  }
 
   if (role === 'institution') return { role, href: '/institution' as Href };
   // A new phone has none of the profile that lives on the phone: set it up again.

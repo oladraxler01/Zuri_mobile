@@ -28,6 +28,10 @@ export interface Evidence {
   theme?: string;
   note?: string;
   createdAt: string;
+  /** true once the server has it (Phase 3 sync) */
+  synced?: boolean;
+  /** The server's updated_at, sent back as base_updated_at to detect conflicts. */
+  serverUpdatedAt?: string;
 }
 
 export interface ResearchNote {
@@ -36,6 +40,10 @@ export interface ResearchNote {
   paperId?: string;
   createdAt: string;
   updatedAt: string;
+  /** true once the server has it (Phase 3 sync) */
+  synced?: boolean;
+  /** The server's updated_at, sent back as base_updated_at to detect conflicts. */
+  serverUpdatedAt?: string;
 }
 
 export type CitationStyle = 'apa' | 'mla' | 'harvard' | 'bibtex';
@@ -55,4 +63,7 @@ export interface ResearchProject {
   createdAt: string;
   updatedAt: string;
   archived: boolean;
+  /** Set once the server has the project (Phase 3 sync). */
+  serverId?: string;
+  serverUpdatedAt?: string;
 }

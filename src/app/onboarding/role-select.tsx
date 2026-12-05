@@ -54,7 +54,7 @@ export default function RoleSelectScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ universityName?: string; universityId?: string }>();
   const [fontsLoaded] = useZuriFonts();
-  const { setRole, user } = useSession();
+  const { setRole, completeOnboarding, user } = useSession();
 
   const [selectedRole, setSelectedRole] = useState<RoleType>('student');
   const [busy, setBusy] = useState(false);
@@ -106,7 +106,7 @@ export default function RoleSelectScreen() {
       return;
     }
     // School Board is only listed for accounts the server calls a school admin.
-    setRole('institution');
+    completeOnboarding('institution');
     router.replace(ROLE_HOME.institution);
   };
 

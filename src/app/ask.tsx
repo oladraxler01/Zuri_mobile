@@ -17,7 +17,7 @@ import { answerLocally, buildAssistantContext, summaryAnswer, type AssistantData
 import { framedQuestion, freshIfRepeated, isAboutSchedule, looksLikeRefusal, researchSources, type ChatMode } from '@/utils/unified-chat';
 import { SourceCard } from '@/components/source-card';
 import { queryTerms, searchSources, type SourceHit } from '@/utils/source-search';
-import { askZuriStream, searchMaterial } from '@/services/ai-api';
+import { askZuriStream, searchMaterial, type ConversationSave } from '@/services/ai-api';
 import { chatWithCoursePartner } from '@/services/academic-api';
 import { PartnerWidget } from '@/components/partner-widget';
 import { MarkdownText } from '@/components/markdown-text';
@@ -187,6 +187,18 @@ export default function AskScreen() {
 
     const { hits, chunks } = await gatherSources(q);
     let reply: Msg | null = null;
+    // The chat's id is fixed before the AI call, so the server can save the turn under it.
+    const id = convId ?? convs.newId();
+    const scope = { courseId: courseId ?? undefined, materialId: material?.id, projectId: project?.id, mode };
+    let serverSaved = false;
+    let retried = false;
+    const save: ConversationSave = {
+      conversation: { client_id: id, user_text: q, scope, ...(hits.length ? { sources: hits } : {}) },
+      onSaved: (serverId) => {
+        serverSaved = true;
+        convs.noteServerId(id, serverId);
+      },
+    };
 
     // Everything: questions about their own day are answered on the phone, straight away.
     if (everything && !hits.length) {
@@ -226,15 +238,17 @@ export default function AskScreen() {
         setLiveText(soFar);
         scrollRef.current?.scrollToEnd({ animated: false });
       };
-      let answer = await askZuriStream(question, chunks, history, onText, convId);
+      let answer = await askZuriStream(question, chunks, history, onText, convId, save);
       let general = !project && mode === 'notes' && !chunks.length;
       // The server refused because the passages don't cover it: ask again without them.
       if (!project && chunks.length && looksLikeRefusal(answer)) {
         setLiveText('');
         // Without the earlier turns too: an earlier answer built on the passages can
         // make the AI refuse again.
+        // Not saved by the server: the turn above already holds the question; the answer is appended later.
         answer = await askZuriStream(question, [], [], onText, undefined);
         general = true;
+        retried = true;
       }
       reply = general
         ? { role: 'zuri', text: `${hits.length || mode === 'notes' ? notesLabel : ''}${answer}` }
@@ -247,13 +261,18 @@ export default function AskScreen() {
     }
 
     const final: Msg = reply ?? { role: 'zuri', text: 'Zuri’s AI isn’t available right now. Please try again.' };
-    const turn: Msg[] = [userMsg, final];
+    // Messages the AI chat already saved on the server aren't sent again; the rest are (answers made on the
+    // phone, the course partner's, errors, and the answer after a refusal).
+    const turn: Msg[] = [
+      serverSaved ? { ...userMsg, synced: true } : userMsg,
+      serverSaved && !retried ? { ...final, synced: true } : final,
+    ];
     setMsgs((m) => [...m, final]);
     setThinking(false);
     setLiveText('');
     // Every chat is kept in history; star it to save it.
     if (convId) convs.append(convId, turn);
-    else setConvId(convs.start({ courseId: courseId ?? undefined, materialId: material?.id, projectId: project?.id, mode }, turn));
+    else setConvId(convs.start(scope, turn, id));
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
   };
 

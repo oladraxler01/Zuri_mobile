@@ -28,7 +28,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
 }));
 
-const mockSession = { role: null as any, user: null as any, setRole: jest.fn(), hydrated: true, signOut: jest.fn() };
+const mockSession = { role: null as any, user: null as any, setRole: jest.fn(), completeOnboarding: jest.fn(), hydrated: true, signOut: jest.fn() };
 jest.mock('@/context/session-context', () => ({
   useSession: () => mockSession,
   ROLE_HOME: { student: '/(tabs)', lecturer: '/lecturer', institution: '/institution' },
@@ -147,7 +147,7 @@ describe('Role select', () => {
     await fireEvent.press(await screen.findByLabelText('School Board'));
     await fireEvent.press(screen.getByLabelText('Get Started'));
 
-    expect(mockSession.setRole).toHaveBeenCalledWith('institution');
+    expect(mockSession.completeOnboarding).toHaveBeenCalledWith('institution'); // finishing onboarding is saved on the server
     expect(mockRouter.replace).toHaveBeenCalledWith('/institution');
     expect(mockRouter.push).not.toHaveBeenCalledWith('/onboarding/sign-in');
   });
@@ -241,6 +241,7 @@ describe('Sign in', () => {
     await rememberRole('u1', 'institution');
     expect(await signIn(account('student'))).toBe('/onboarding/institution');
     expect(mockSession.setRole).not.toHaveBeenCalledWith('institution');
+    expect(mockSession.completeOnboarding).not.toHaveBeenCalledWith('institution');
   });
 
   it('a lecturer (request still pending) who set up on this phone opens the lecturer app', async () => {

@@ -44,7 +44,7 @@ export function OfflineBanner() {
     >
       <Ionicons name={online ? 'cloud-done-outline' : 'cloud-offline-outline'} size={16} color="#fff" />
       <Text style={styles.text}>
-        {online ? 'Back online' : 'You’re offline. Recordings are saved and will upload later.'}
+        {online ? 'Back online' : 'You’re offline. Your changes are saved and will upload automatically.'}
       </Text>
     </Animated.View>
   );

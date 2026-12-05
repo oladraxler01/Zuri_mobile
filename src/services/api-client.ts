@@ -6,6 +6,7 @@ import { onReset, resetKeepsSignIn } from '@/utils/reset';
 import { noteQuotaExhausted, noteQuotaHeaders, QUOTA_EXHAUSTED_MESSAGE } from '@/services/ai-quota';
 import { fetch as expoFetch } from 'expo/fetch';
 import Constants from 'expo-constants';
+import { deviceIdReady } from '@/services/device-id';
 
 /** Sent with every request so the server can turn away app versions it no longer supports. */
 const APP_HEADERS: Record<string, string> = {
@@ -83,6 +84,10 @@ export interface AuthUser {
   /** false for Google / Apple accounts that never set a password */
   has_password?: boolean;
   created_at?: string;
+  /** When onboarding first finished (null: not yet). Absent from servers before this field existed. */
+  onboarded_at?: string | null;
+  /** The app onboarding chose: student | lecturer | institution (null: not yet). */
+  onboarding_role?: string | null;
 }
 
 interface StoredAuth {
@@ -166,6 +171,15 @@ export async function saveSession(data: any): Promise<AuthUser> {
   await writeStored(auth);
   listeners.forEach((fn) => fn(auth!.user));
   return auth.user;
+}
+
+/** Replace the saved user (e.g. after GET /users/me or an onboarding update); the tokens stay. */
+export async function updateStoredUser(user: AuthUser): Promise<void> {
+  if (!auth || auth.user?.id !== user.id) return;
+  auth = { ...auth, user: { ...auth.user, ...user } };
+  loadPromise = Promise.resolve(auth);
+  await writeStored(auth);
+  listeners.forEach((fn) => fn(auth!.user));
 }
 
 export async function clearSession(): Promise<void> {
@@ -255,6 +269,8 @@ async function rawFetch(path: string, opts: RequestOptions, token?: string | nul
   const headers: Record<string, string> = { Accept: 'application/json', ...APP_HEADERS, ...opts.headers };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
+  // Every write names this phone, so the server's sync event lets it ignore its own change.
+  if ((opts.method ?? 'GET') !== 'GET') headers['X-Device-ID'] = await deviceIdReady;
   try {
     const res = await fetch(buildUrl(path, opts.query), {
       method: opts.method ?? 'GET',
@@ -311,6 +327,7 @@ export async function apiStream(
           Accept: 'text/event-stream',
           'Content-Type': 'application/json',
           ...APP_HEADERS,
+          'X-Device-ID': await deviceIdReady,
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(body),

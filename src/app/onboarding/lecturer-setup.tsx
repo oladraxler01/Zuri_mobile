@@ -20,7 +20,7 @@ export default function LecturerSetupScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const lecturer = useLecturer();
-  const { setRole } = useSession();
+  const { completeOnboarding } = useSession();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [error, setError] = useState('');
 
@@ -71,7 +71,7 @@ export default function LecturerSetupScreen() {
 
   const finish = () => {
     lecturer.updateProfile({ onboarded: true });
-    setRole('lecturer');
+    completeOnboarding('lecturer');
     router.replace('/lecturer' as Href);
   };
 

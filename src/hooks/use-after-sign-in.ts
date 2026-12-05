@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import type { AuthUser } from '@/services/api-client';
 import { destinationAfterSignIn } from '@/services/account-role';
+import { flushOnboarding, healOnboarding } from '@/services/onboarding-sync';
 import { useSession } from '@/context/session-context';
 import { useLecturer } from '@/context/lecturer-context';
 
@@ -25,5 +26,8 @@ export function useAfterSignIn() {
     });
     if (dest.role) setRole(dest.role);
     router.replace(dest.href);
+    // An account set up on a phone before the server kept "onboarding finished": record it now.
+    // Otherwise send any save that failed earlier. Neither blocks the sign-in.
+    (dest.role ? healOnboarding(user, dest.role) : flushOnboarding()).catch(() => {});
   };
 }
