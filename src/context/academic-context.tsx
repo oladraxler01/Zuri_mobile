@@ -3,6 +3,7 @@ import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
 import { isBackendConfigured } from '@/services/api-config';
 import { ApiError, currentUser, loadAuth, onAuthChange } from '@/services/api-client';
+import { createProfileAdapter, profileSync, PROFILE_KEY, SYNCED_FIELDS, type ProfileDetails } from '@/services/phase3/profile';
 import { announceChange, onRemoteChange } from '@/services/device-sync';
 import { isOn, loadFlags } from '@/services/feature-flags';
 import { archiveAcademicCourse, createAcademicCourse, deleteTimetableSlot } from '@/services/academic-api';
@@ -654,6 +655,41 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
     });
   }, [hydrated, syncFromServer]);
 
+  // Name, university, department, level and semester live on the account too
+  // (services/phase3/profile.ts): pulled on start, sign-in and return to the app,
+  // pushed after every change (queued while offline).
+  useEffect(() => {
+    if (!hydrated) return;
+    return profileSync.attach(
+      createProfileAdapter({
+        get: (): ProfileDetails => {
+          const s = stateRef.current;
+          return {
+            studentName: s.studentName,
+            university: s.university,
+            department: s.department,
+            level: s.level,
+            semester: s.semester,
+            matricNumber: s.matricNumber,
+          };
+        },
+        set: (fn) => {
+          const s = stateRef.current;
+          const next = fn({
+            studentName: s.studentName,
+            university: s.university,
+            department: s.department,
+            level: s.level,
+            semester: s.semester,
+            matricNumber: s.matricNumber,
+          });
+          stateRef.current = { ...s, ...next };
+          setState((prev) => ({ ...prev, ...next }));
+        },
+      })
+    );
+  }, [hydrated]);
+
   // Another of the student's devices added courses or classes: re-sync.
   useEffect(() => {
     if (!hydrated) return;
@@ -703,10 +739,15 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setAcademicInfo: AcademicContextType['setAcademicInfo'] = (info) => {
-    setState((prev) => ({
-      ...prev,
+    const prev = stateRef.current;
+    const changed = SYNCED_FIELDS.some((k) => k in info && (info as Record<string, unknown>)[k] !== prev[k]);
+    // Update the ref now so the queued save sends these values even before the next render.
+    stateRef.current = { ...prev, ...info };
+    setState((p) => ({
+      ...p,
       ...info,
     }));
+    if (changed) profileSync.enqueue({ key: PROFILE_KEY });
   };
 
   const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

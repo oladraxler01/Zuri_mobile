@@ -88,6 +88,13 @@ export interface AuthUser {
   onboarded_at?: string | null;
   /** The app onboarding chose: student | lecturer | institution (null: not yet). */
   onboarding_role?: string | null;
+  /** Profile fields (PUT /users/me); absent until set. */
+  first_name?: string;
+  last_name?: string;
+  full_name?: string;
+  school?: string;
+  department?: string;
+  academic_level?: string;
 }
 
 interface StoredAuth {

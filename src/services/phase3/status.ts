@@ -2,12 +2,13 @@ import type { AreaSync } from '@/services/phase3/engine';
 import { conversationsSync } from '@/services/phase3/conversations';
 import { feedSync } from '@/services/phase3/feed';
 import { plannerSync } from '@/services/phase3/planner';
+import { profileSync } from '@/services/phase3/profile';
 import { progressSync } from '@/services/phase3/progress';
 import { researchSync } from '@/services/phase3/research';
 
 export { onSyncStatusChange } from '@/services/phase3/engine';
 
-export const ALL_SYNCS: AreaSync[] = [conversationsSync, plannerSync, feedSync, researchSync, progressSync];
+export const ALL_SYNCS: AreaSync[] = [conversationsSync, plannerSync, feedSync, researchSync, progressSync, profileSync];
 
 export interface SyncSummary {
   /** local writes not yet on the server, across every area */

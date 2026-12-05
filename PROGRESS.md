@@ -355,3 +355,10 @@ Part 2 — institution:
 - **proactive_worker on:** the server sends class reminders, so the phone stops scheduling its own class reminders (deadline reminders stay) and the reminder lead time is saved to the academic profile. Upcoming class → "Class changed?" card: Cancelled / Moved (day, time, venue) → `POST /academic/timetable/exceptions`, with Undo (`DELETE …/:id`), plus "Missed it? Ask classmates".
 - With the flags off nothing changes.
 - Tests: `tsc` clean; jest 54/56 when all suites run in parallel on this machine. The 2 failures are a BottomSheet test timing out under load: it passes alone, with and without these changes.
+
+### Phase 3 sync: the academic profile follows the account (2026-12-05)
+- New sync area `services/phase3/profile.ts` (`profileSync`) on the Phase 3 engine: name, university, department, level and semester are saved to the account (`PUT /users/me`; semester and level also `PUT /academic/profile` when `onboarding_v1` is on, 404 tolerated) after every change, wherever it's made (onboarding, sign-up, Academic profile). Offline changes wait in the outbox and upload on their own; they count towards the "Saving your latest changes…" notice.
+- Pulled on start, sign-in, return to the app and `profile.changed` from another device (the phone announces it, the server doesn't): a fresh phone or reinstall gets the account's profile, and the matric number fills in from the membership `identifier` when empty. A waiting local edit is never replaced; on the first sync of a phone that already had a profile, the phone's copy is uploaded instead of overwritten.
+- Academic profile screen no longer saves to the server itself and no longer shows "Saved on this phone, but not to your account".
+- Still phone-only: faculty and the matric number (no server field to write, BACKEND_REQUESTS #13), and the lecturer screens (no lecturer APIs yet).
+- Tests: `tsc` clean, `eslint src` 0 errors (389 warnings, same as main), jest 280/280 in 25 suites (13 new in `phase3/__tests__/profile.test.ts`).
