@@ -5,6 +5,9 @@ import { onRemoteChange, type ServerArea, type SyncEventData } from '@/services/
 import { claimLocalData, localDataOwner, onOwnerClaimed } from '@/utils/account-owner';
 import { onReset } from '@/utils/reset';
 
+/** Areas the engine syncs: the Phase 3 server areas, plus the profile (which the phone announces itself). */
+export type EngineArea = ServerArea | 'profile';
+
 /**
  * Phase 3: the phone's chats, planner, feed state, research and progress live
  * on the server, with the phone's store kept as an offline cache.
@@ -89,8 +92,8 @@ export const defaultDeps: EngineDeps = {
   },
 };
 
-export const uploadedKey = (area: ServerArea, userId: string) => `zuri.phase3.${area}.uploaded.${userId}`;
-export const stateKey = (area: ServerArea, userId: string) => `zuri.phase3.${area}.state.${userId}`;
+export const uploadedKey = (area: EngineArea, userId: string) => `zuri.phase3.${area}.uploaded.${userId}`;
+export const stateKey = (area: EngineArea, userId: string) => `zuri.phase3.${area}.state.${userId}`;
 
 /** Send `items` in batches of `size`, one after another. Throws on the first failure. */
 export async function uploadInBatches<T>(items: T[], size: number, send: (batch: T[]) => Promise<unknown>): Promise<void> {
@@ -146,7 +149,7 @@ export class AreaSync {
   status: AreaStatus = 'idle';
 
   constructor(
-    readonly area: ServerArea,
+    readonly area: EngineArea,
     private deps: EngineDeps = defaultDeps
   ) {}
 

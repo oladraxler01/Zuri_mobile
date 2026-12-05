@@ -12,7 +12,7 @@ import { currentDeviceId, deviceIdReady } from '@/services/device-id';
  *   POST       /api/v1/events { event_type, event_name, payload }  stored + pushed to the user's devices
  *
  * Two kinds of area:
- * - `materials` and `courses`: the backend doesn't announce these, so after a
+ * - `materials`, `courses` and `profile`: the backend doesn't announce these, so after a
  *   change a phone announces e.g. "materials.changed" itself (announceChange).
  * - Phase 3 areas (`conversations`, `planner`, `feed`, `research`, `progress`):
  *   the server announces every write itself, with the writer's X-Device-ID,
@@ -24,12 +24,12 @@ import { currentDeviceId, deviceIdReady } from '@/services/device-id';
  */
 
 /** Areas the phone announces itself. */
-export type AnnouncedArea = 'materials' | 'courses';
+export type AnnouncedArea = 'materials' | 'courses' | 'profile';
 /** Areas the server announces (Phase 3). */
 export type ServerArea = 'conversations' | 'planner' | 'feed' | 'research' | 'progress';
 export type SyncArea = AnnouncedArea | ServerArea;
 
-export const SYNC_AREAS: SyncArea[] = ['materials', 'courses', 'conversations', 'planner', 'feed', 'research', 'progress'];
+export const SYNC_AREAS: SyncArea[] = ['materials', 'courses', 'profile', 'conversations', 'planner', 'feed', 'research', 'progress'];
 
 /** `data` of a server-published `<area>.changed` event. Absent on a reconnect catch-up. */
 export interface SyncEventData {
