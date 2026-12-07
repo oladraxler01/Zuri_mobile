@@ -32,10 +32,10 @@ if (!profile) {
   console.error(`No build profile in eas.json uses the channel "${channel}".`);
   process.exit(1);
 }
-const [profileName, { env = {} }] = profile;
+const [profileName, { env = {}, environment = profileName }] = profile;
 
 const app = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')).expo;
-console.log(`Publishing to "${channel}" with the env of the "${profileName}" build profile.`);
+console.log(`Publishing to "${channel}" with the env of the "${profileName}" build profile and the "${environment}" EAS environment.`);
 console.log(`Only APKs built as version ${app.version} receive it (runtimeVersion policy: appVersion).`);
 for (const [k, v] of Object.entries(env)) console.log(`  ${k}=${v}`);
 
@@ -43,7 +43,9 @@ for (const [k, v] of Object.entries(env)) console.log(`  ${k}=${v}`);
 const windows = process.platform === 'win32';
 const result = spawnSync(
   'npx',
-  ['--yes', 'eas-cli@latest', 'update', '--channel', channel, '--message', windows ? JSON.stringify(message) : message, '--non-interactive'],
+  // --environment loads the EAS environment variables (the Google sign-in client IDs live there,
+  // not in eas.json). Without them the update would hide Continue with Google on every phone.
+  ['--yes', 'eas-cli@latest', 'update', '--channel', channel, '--environment', environment, '--message', windows ? JSON.stringify(message) : message, '--non-interactive'],
   { cwd: root, stdio: 'inherit', shell: windows, env: { ...process.env, ...env, NODE_ENV: 'production' } }
 );
 process.exit(result.status ?? 1);
