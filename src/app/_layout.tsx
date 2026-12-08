@@ -124,6 +124,8 @@ function AppShell() {
         <Stack.Screen name="recommendation/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="teach" />
         <Stack.Screen name="admin" />
+        <Stack.Screen name="billing/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="billing/done" options={{ animation: 'none' }} />
         <Stack.Screen name="status/[kind]" options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack>
       <OfflineBanner />

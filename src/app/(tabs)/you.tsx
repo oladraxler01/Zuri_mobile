@@ -56,6 +56,7 @@ export default function YouScreen() {
   const account: Row[] = [
     { icon: 'business-outline', title: 'Connected university', subtitle: state.university, href: '/settings/university' },
     { icon: 'shield-checkmark-outline', title: 'Privacy & data', subtitle: 'Export or delete your data', href: '/settings/privacy' },
+    { icon: 'diamond-outline', title: 'Your plan', subtitle: 'Free or Zuri Plus, and your AI use this month', href: '/billing' },
     { icon: 'person-circle-outline', title: 'Account', subtitle: state.email || 'Email, password, sign out', href: '/settings/account' },
     { icon: 'help-circle-outline', title: 'Help & support', subtitle: 'FAQs, report a problem, app version', href: '/settings/help' },
   ];
