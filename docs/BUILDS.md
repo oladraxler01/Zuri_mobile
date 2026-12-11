@@ -61,16 +61,15 @@ Installed APKs only ever listen to the project, channel and runtime version they
 
 ## Crash reporting (Sentry)
 
-- Off unless `EXPO_PUBLIC_SENTRY_DSN` is set, so local runs and CI never report.
+- On in every EAS build and update: the Sentry project is `zuri-mobile` in the `zuri-uc` organization (https://zuri-uc.sentry.io). Its DSN is in `eas.json` (each build profile) and in the update workflows (`.eas/workflows/deploy.yml`, `release.yml`). A DSN is a public, send-only key, so it's fine in the repo.
+- Local runs and CI don't report unless you set `EXPO_PUBLIC_SENTRY_DSN` yourself (for example in `.env.local`).
+- Environment = the update channel (`development`, `preview`, `production`). Traces: every one in development, 10% otherwise.
 - No personal data: no user, no request bodies/headers/cookies, no console breadcrumbs, and URLs lose their query strings (`src/services/monitoring.ts`).
 - Screen crashes caught by the root error boundary are reported too.
 
-**To turn it on** (needs a Sentry org and project):
+**Check a build:** open `/dev/design-system` (or Settings → Help in a test build) and tap **Send test error**. It shows up in Sentry as "Zuri test error (preview)". Checked on web on 11 Dec 2026 (ZURI-MOBILE-1).
 
-1. Create a React Native project in Sentry and copy its DSN.
-2. Add the DSN to each EAS profile: `npx eas env:create --name EXPO_PUBLIC_SENTRY_DSN --value <dsn> --environment preview` (and `production`).
-3. For readable stack traces, add `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` (secret) as EAS env vars, and remove `SENTRY_DISABLE_AUTO_UPLOAD` from `eas.json`.
-4. Build a preview, open `/dev/design-system`, and tap **Send test error**. It should show up in Sentry as "Zuri test error (preview)". That's the roadmap's Phase 0 check.
+**Still to do, for readable stack traces:** production builds are minified, so Sentry needs source maps. Create an organization auth token in Sentry (Settings → Developer Settings → Organization Tokens), save it as a secret EAS variable `SENTRY_AUTH_TOKEN` for `preview` and `production` (`npx eas env:create --name SENTRY_AUTH_TOKEN --visibility secret …`; never commit it), then remove `SENTRY_DISABLE_AUTO_UPLOAD` from `eas.json` and the update workflows. The org and project are already set in `app.json`. Over-the-air updates also need their maps uploaded after publishing (`npx sentry-expo-upload-sourcemaps dist`).
 
 ## Diagnostics page
 

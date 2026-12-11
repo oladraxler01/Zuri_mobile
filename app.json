@@ -53,7 +53,9 @@
       [
         "@sentry/react-native/expo",
         {
-          "url": "https://sentry.io/"
+          "url": "https://sentry.io/",
+          "organization": "zuri-uc",
+          "project": "zuri-mobile"
         }
       ],
       "@sentry/react-native",
