@@ -30,6 +30,7 @@ jobs:
       EXPO_PUBLIC_USE_LIVE_API: 'true'
       EXPO_PUBLIC_APP_ENV: preview
       EXPO_PUBLIC_DIAGNOSTICS: '1'
+      EXPO_PUBLIC_SENTRY_DSN: https://ee722a0b7d6562c54d5e68d409c284db@o4512581823823872.ingest.de.sentry.io/4512581850824784
       SENTRY_DISABLE_AUTO_UPLOAD: 'true'
     params:
       channel: preview

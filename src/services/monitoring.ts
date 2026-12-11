@@ -26,7 +26,10 @@ export function initMonitoring() {
     sendDefaultPii: false,
     attachScreenshot: false,
     attachViewHierarchy: false,
-    tracesSampleRate: 0.1,
+    // Every trace in development (so one shows up when checking a build), 10% in real use.
+    tracesSampleRate: __DEV__ ? 1.0 : 0.1,
+    // Structured logs, only from explicit Sentry.logger calls (console output is never sent).
+    enableLogs: true,
     beforeSend(event) {
       delete event.user;
       if (event.request) {
