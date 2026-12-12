@@ -317,16 +317,23 @@ function messageFrom(json: any): string | undefined {
  * each event to onEvent as it arrives: onEvent('token', { token }) … Uses
  * expo/fetch, whose response body can be read as a stream on iOS, Android and web.
  * Same sign-in handling as apiRequest (refresh once on 401). Throws ApiError.
+ * `signal` stops the stream (the Stop button): reading ends quietly and the call
+ * returns, so the caller keeps what arrived. Check `signal.aborted` after a throw.
  */
 export async function apiStream(
   path: string,
   body: unknown,
   onEvent: (event: string, data: any) => void,
-  timeoutMs = 120_000
+  timeoutMs = 120_000,
+  signal?: AbortSignal
 ): Promise<void> {
   const open = async (token: string | null) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    if (signal) {
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
     try {
       const res = await expoFetch(buildUrl(path), {
         method: 'POST',
@@ -391,8 +398,15 @@ export async function apiStream(
       onEvent(event, parsed);
     };
     while (true) {
-      const { value, done: finished } = await reader.read();
-      if (finished) break;
+      let chunk: { value?: Uint8Array; done: boolean };
+      try {
+        chunk = await reader.read();
+      } catch (e) {
+        if (signal?.aborted) return; // stopped by the student: keep what arrived
+        throw e;
+      }
+      const { value, done: finished } = chunk;
+      if (finished || signal?.aborted) break;
       buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
       let cut: number;
       while ((cut = buffer.indexOf('\n\n')) >= 0) {

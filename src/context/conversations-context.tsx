@@ -17,6 +17,10 @@ export interface ChatMessage {
   citations?: string[];
   /** true once the server has this message (Phase 3 sync) */
   synced?: boolean;
+  /** Phone only: the answer failed (shows "Try again"). Not sent to the server. */
+  failed?: boolean;
+  /** Phone only: the student stopped this answer part-way. */
+  stopped?: boolean;
 }
 
 export interface Conversation {

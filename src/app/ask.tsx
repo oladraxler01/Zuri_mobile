@@ -1,34 +1,45 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, StatusBar, Platform, ActivityIndicator, type ScrollViewInstance } from 'react-native';
+import {
+  View,
+  Pressable,
+  ScrollView,
+  TextInput,
+  StatusBar,
+  Platform,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+  type TextInputKeyPressEvent,
+} from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
-import { Chip, Segmented } from '@/components/ui/chip';
 import { usePlanner } from '@/context/planner-context';
 import { useResearch } from '@/context/research-context';
 import { answerLocally, buildAssistantContext, summaryAnswer, type AssistantData } from '@/utils/assistant';
 import { framedQuestion, freshIfRepeated, isAboutSchedule, looksLikeRefusal, researchSources, type ChatMode } from '@/utils/unified-chat';
-import { SourceCard } from '@/components/source-card';
 import { queryTerms, searchSources, type SourceHit } from '@/utils/source-search';
 import { askZuriStream, searchMaterial, type ConversationSave } from '@/services/ai-api';
 import { chatWithCoursePartner } from '@/services/academic-api';
-import { PartnerWidget } from '@/components/partner-widget';
 import { MarkdownText } from '@/components/markdown-text';
-import { ReportAnswer } from '@/components/report-answer';
 import { AIQuotaNote } from '@/components/ai-quota-note';
-import { lightColors, radius, space } from '@/theme';
+import { AnswerBlock, QuestionBubble } from '@/components/chat/answer';
+import { TypingDots } from '@/components/chat/typing-dots';
+import { BottomSheet, Chip, Text, haptics, makeStyles, useTheme } from '@/theme';
 import { useConversations } from '@/context/conversations-context';
+import { useNetwork } from '@/context/network-context';
 
 type Msg = import('@/context/conversations-context').ChatMessage;
 
-const SCHEDULE_SUGGESTIONS = ['What classes do I have today?', 'What’s due this week?', 'Summarise my day'];
+/** One-tap follow-ups under the latest answer (study moves, not generic chat). */
+const FOLLOW_UPS = ['Explain it more simply', 'Give me an example', 'Quiz me on this'];
+/** How close to the bottom (px) still counts as "following" the answer. */
+const PIN_SLACK = 96;
 
 /**
  * Ask Zuri: the one chat in the app (see src/utils/unified-chat.ts). Every "Ask"
@@ -40,6 +51,10 @@ const SCHEDULE_SUGGESTIONS = ['What classes do I have today?', 'What’s due thi
  * phone when it can), their research projects, and general knowledge.
  * Narrow it to one course (?courseId), one document (?materialId) or one research
  * project (?projectId). The passages used are shown under each answer.
+ *
+ * Layout follows today's AI chat apps: answers full width, a composer that grows,
+ * Stop while it writes, follow-up chips, and the thread only follows new text while
+ * you're at the bottom (a button brings you back).
  */
 export default function AskScreen() {
   const params = useLocalSearchParams<{
@@ -50,7 +65,10 @@ export default function AskScreen() {
     q?: string;
     conversationId?: string;
   }>();
+  const styles = useStyles();
+  const { colors, size } = useTheme();
   const convs = useConversations();
+  const { isOnline } = useNetwork();
   const existing = params.conversationId ? convs.get(params.conversationId) : undefined;
   const { state } = useAcademic();
   const { lectures } = useLectures();
@@ -74,16 +92,49 @@ export default function AskScreen() {
   const [msgs, setMsgs] = useState<Msg[]>(existing?.messages ?? []);
   const [convId, setConvId] = useState<string | undefined>(existing?.id);
   const saved = convId ? convs.get(convId)?.saved : false;
+  const [scopeOpen, setScopeOpen] = useState(false);
 
-  const scopeLabel = material
-    ? `“${material.analysis?.title ?? material.name}”`
+  /** idle → searching (gathering passages) → writing (tokens arriving) */
+  const [phase, setPhase] = useState<'idle' | 'searching' | 'writing'>('idle');
+  const thinking = phase !== 'idle';
+  /** The course study partner's session, so it remembers this conversation. */
+  const partnerSession = useRef<string | undefined>(undefined);
+  /** The answer so far while it streams in. */
+  const [liveText, setLiveText] = useState('');
+  /** Stops the answer being written (Stop button, new chat, leaving the screen). */
+  const abortRef = useRef<AbortController | null>(null);
+  /** Bumped by every new question and new chat: a finished answer only lands in the chat it belongs to. */
+  const runRef = useRef(0);
+  const mounted = useRef(true);
+  /** Follow new text only while the student is at the bottom. */
+  const pinned = useRef(true);
+  const [atBottom, setAtBottom] = useState(true);
+
+  useEffect(
+    () => () => {
+      mounted.current = false;
+      abortRef.current?.abort();
+    },
+    []
+  );
+
+  // Opened from history before the saved chats had loaded (cold start, notification): fill in when they arrive.
+  useEffect(() => {
+    if (existing && !convId && !msgs.length) {
+      setMsgs(existing.messages);
+      setConvId(existing.id);
+      if (existing.scope.courseId) setCourseId(existing.scope.courseId);
+      if (existing.scope.projectId) setProjectId(existing.scope.projectId);
+      if (existing.scope.mode) setMode(existing.scope.mode);
+    }
+  }, [existing?.id]);
+
+  const courseCode = courseId ? state.courses.find((c) => c.id === courseId)?.code ?? 'This course' : null;
+  const scopeShort = material
+    ? material.analysis?.title ?? material.name
     : project
-      ? `your research project “${project.title}”`
-      : courseId
-      ? state.courses.find((c) => c.id === courseId)?.code ?? 'this course'
-      : everything
-        ? 'anything: your notes, classes, deadlines and research'
-        : 'your lectures and notes';
+      ? project.title
+      : `${courseCode ?? 'All courses'} · ${mode === 'notes' ? 'My notes' : 'Everything'}`;
 
   const sourceCount = useMemo(() => {
     if (material) return 1;
@@ -92,25 +143,32 @@ export default function AskScreen() {
     return l + m;
   }, [lectures, materials, courseId, material]);
 
-  const suggestions = useMemo(() => {
+  /** Starter cards for an empty chat: what they can actually ask about. */
+  const starters = useMemo((): { text: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] => {
+    if (project) {
+      return [project.question, ...project.keywords.map((k) => `What do the sources say about ${k}?`)]
+        .filter(Boolean)
+        .slice(0, 4)
+        .map((text) => ({ text: text as string, icon: 'library-outline' }));
+    }
     const pool = material
       ? material.analysis?.concepts ?? []
       : [
           ...lectures.filter((l) => !courseId || l.courseId === courseId).flatMap((l) => l.analysis?.concepts ?? []),
           ...materials.filter((m) => !courseId || m.courseId === courseId).flatMap((m) => m.analysis?.concepts ?? []),
         ];
-    const concepts = Array.from(new Set(pool.map((c) => c.title))).slice(0, 4).map((t) => `What is ${t.toLowerCase()}?`);
-    if (project) {
-      return [project.question, ...project.keywords.map((k) => `What do the sources say about ${k}?`)].filter(Boolean).slice(0, 3) as string[];
-    }
-    return everything ? [...SCHEDULE_SUGGESTIONS, ...concepts.slice(0, 2)] : concepts;
+    const concepts = Array.from(new Set(pool.map((c) => c.title)))
+      .slice(0, 4)
+      .map((t) => ({ text: `Explain ${t.toLowerCase()}`, icon: 'bulb-outline' as const }));
+    const schedule = [
+      { text: 'What classes do I have today?', icon: 'calendar-outline' as const },
+      { text: 'What’s due this week?', icon: 'checkbox-outline' as const },
+    ];
+    const general = material
+      ? [{ text: 'Summarise this document', icon: 'document-text-outline' as const }]
+      : [{ text: 'Make me a revision plan for this week', icon: 'time-outline' as const }];
+    return (everything ? [...schedule, ...concepts.slice(0, 1), ...general] : [...concepts, ...general]).slice(0, 4);
   }, [lectures, materials, courseId, material, project, everything]);
-
-  const [thinking, setThinking] = useState(false);
-  /** The course study partner's session, so it remembers this conversation. */
-  const partnerSession = useRef<string | undefined>(undefined);
-  /** The answer so far while it streams in. */
-  const [liveText, setLiveText] = useState('');
 
   /** Context for the AI: the best local passages, plus the user's own processed server materials. */
   const gatherSources = async (q: string): Promise<{ hits: SourceHit[]; chunks: string[] }> => {
@@ -175,17 +233,33 @@ export default function AskScreen() {
     return { hits: top, chunks };
   };
 
-  const ask = async (text?: string) => {
+  const scrollToEnd = (animated = true) => setTimeout(() => scrollRef.current?.scrollToEnd({ animated }), 50);
+
+  /** `base`: the messages to continue from (Try again passes the chat without the failed turn). */
+  const ask = async (text?: string, base: Msg[] = msgs) => {
     const q = (text ?? input).trim();
     if (!q || thinking) return;
-    const userMsg: Msg = { role: 'user', text: q };
-    const history = msgs.map((m) => ({ role: m.role, content: m.text }));
-    setMsgs((m) => [...m, userMsg]);
-    setInput('');
-    setThinking(true);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+    haptics.light();
+    const run = ++runRef.current;
+    const live = () => mounted.current && run === runRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-    const { hits, chunks } = await gatherSources(q);
+    const userMsg: Msg = { role: 'user', text: q };
+    const history = base.filter((m) => !m.failed).map((m) => ({ role: m.role, content: m.text }));
+    setMsgs([...base, userMsg]);
+    setInput('');
+    setPhase('searching');
+    pinned.current = true;
+    scrollToEnd();
+
+    let hits: SourceHit[] = [];
+    let chunks: string[] = [];
+    try {
+      ({ hits, chunks } = await gatherSources(q));
+    } catch {
+      // No passages: the AI still answers from general knowledge below.
+    }
     let reply: Msg | null = null;
     // The chat's id is fixed before the AI call, so the server can save the turn under it.
     const id = convId ?? convs.newId();
@@ -231,49 +305,74 @@ export default function AskScreen() {
       }
     }
 
-    if (!reply) try {
-      const earlier = msgs.filter((m) => m.role === 'user').map((m) => m.text);
-      const question = freshIfRepeated(framedQuestion(q, { mode, project, hasSources: hits.length > 0 }), earlier);
-      const onText = (soFar: string) => {
-        setLiveText(soFar);
-        scrollRef.current?.scrollToEnd({ animated: false });
-      };
-      let answer = await askZuriStream(question, chunks, history, onText, convId, save);
-      let general = !project && mode === 'notes' && !chunks.length;
-      // The server refused because the passages don't cover it: ask again without them.
-      if (!project && chunks.length && looksLikeRefusal(answer)) {
-        setLiveText('');
-        // Without the earlier turns too: an earlier answer built on the passages can
-        // make the AI refuse again.
-        // Not saved by the server: the turn above already holds the question; the answer is appended later.
-        answer = await askZuriStream(question, [], [], onText, undefined);
-        general = true;
-        retried = true;
+    if (!reply && controller.signal.aborted) {
+      reply = { role: 'zuri', text: '', stopped: true };
+    } else if (!reply) {
+      try {
+        const earlier = base.filter((m) => m.role === 'user').map((m) => m.text);
+        const question = freshIfRepeated(framedQuestion(q, { mode, project, hasSources: hits.length > 0 }), earlier);
+        const onText = (soFar: string) => {
+          if (!live()) return;
+          setPhase('writing');
+          setLiveText(soFar);
+          if (pinned.current) scrollRef.current?.scrollToEnd({ animated: false });
+        };
+        let answer = await askZuriStream(question, chunks, history, onText, convId, save, controller.signal);
+        let general = !project && mode === 'notes' && !chunks.length;
+        // The server refused because the passages don't cover it: ask again without them.
+        if (!controller.signal.aborted && !project && chunks.length && looksLikeRefusal(answer)) {
+          if (live()) setLiveText('');
+          // Without the earlier turns too: an earlier answer built on the passages can
+          // make the AI refuse again.
+          // Not saved by the server: the turn above already holds the question; the answer is appended later.
+          answer = await askZuriStream(question, [], [], onText, undefined, undefined, controller.signal);
+          general = true;
+          retried = true;
+        }
+        const stopped = controller.signal.aborted;
+        reply = general
+          ? { role: 'zuri', text: `${hits.length || mode === 'notes' ? notesLabel : ''}${answer}`, stopped }
+          : { role: 'zuri', text: answer, sources: hits.length ? hits : undefined, stopped };
+      } catch (e) {
+        const why = e instanceof Error && e.message ? e.message : 'Zuri’s AI isn’t available right now.';
+        const offline = !isOnline ? 'You’re offline. ' : '';
+        reply = hits.length
+          ? { role: 'zuri', text: `${offline}${why}\n\nHere’s what your ${hits.length === 1 ? 'source says' : 'sources say'} meanwhile:`, sources: hits, failed: true }
+          : { role: 'zuri', text: `${offline}${why}`, failed: true };
       }
-      reply = general
-        ? { role: 'zuri', text: `${hits.length || mode === 'notes' ? notesLabel : ''}${answer}` }
-        : { role: 'zuri', text: answer, sources: hits.length ? hits : undefined };
-    } catch (e) {
-      const why = e instanceof Error ? e.message : 'Zuri’s AI isn’t available right now.';
-      reply = hits.length
-        ? { role: 'zuri', text: `${why}\n\nHere’s what your ${hits.length === 1 ? 'source says' : 'sources say'} meanwhile:`, sources: hits }
-        : { role: 'zuri', text: why };
     }
 
-    const final: Msg = reply ?? { role: 'zuri', text: 'Zuri’s AI isn’t available right now. Please try again.' };
+    const final: Msg = reply ?? { role: 'zuri', text: 'Zuri’s AI isn’t available right now. Try again in a moment.', failed: true };
     // Messages the AI chat already saved on the server aren't sent again; the rest are (answers made on the
     // phone, the course partner's, errors, and the answer after a refusal).
     const turn: Msg[] = [
       serverSaved ? { ...userMsg, synced: true } : userMsg,
       serverSaved && !retried ? { ...final, synced: true } : final,
     ];
-    setMsgs((m) => [...m, final]);
-    setThinking(false);
-    setLiveText('');
-    // Every chat is kept in history; star it to save it.
+    // Every chat is kept in history (even if they left or started a new chat meanwhile); star it to save it.
     if (convId) convs.append(convId, turn);
-    else setConvId(convs.start(scope, turn, id));
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+    else {
+      const newId = convs.start(scope, turn, id);
+      if (live()) setConvId(newId);
+    }
+    if (abortRef.current === controller) abortRef.current = null;
+    if (!live()) return;
+    setMsgs((m) => [...m, final]);
+    setPhase('idle');
+    setLiveText('');
+    if (pinned.current) scrollToEnd();
+  };
+
+  const stop = () => {
+    haptics.light();
+    abortRef.current?.abort();
+  };
+
+  /** "Try again" on a failed answer: drop it and ask the same question again. */
+  const retry = (index: number) => {
+    const q = index - 1;
+    if (thinking || q < 0 || msgs[q]?.role !== 'user') return;
+    ask(msgs[q].text, msgs.slice(0, q));
   };
 
   // A question passed in (e.g. from an assignment) is asked straight away.
@@ -282,10 +381,44 @@ export default function AskScreen() {
   }, []);
 
   const newChat = () => {
+    abortRef.current?.abort();
+    runRef.current++;
     setMsgs([]);
     setConvId(undefined);
+    setPhase('idle');
+    setLiveText('');
+    partnerSession.current = undefined;
+    pinned.current = true;
+    setAtBottom(true);
+  };
+
+  /** Changing what Zuri uses mid-chat starts a new chat, so answers never mix scopes. */
+  const changeScope = (next: { courseId?: string | null; mode?: ChatMode }) => {
+    if (msgs.length) newChat();
+    if (next.courseId !== undefined) setCourseId(next.courseId);
+    if (next.mode) setMode(next.mode);
     partnerSession.current = undefined;
   };
+
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+    const near = contentOffset.y + layoutMeasurement.height >= contentSize.height - PIN_SLACK;
+    pinned.current = near;
+    if (near !== atBottom) setAtBottom(near);
+  };
+
+  // Web: Enter sends, Shift+Enter makes a new line.
+  const onKeyPress = (e: TextInputKeyPressEvent) => {
+    const ne = e.nativeEvent as TextInputKeyPressEvent['nativeEvent'] & { shiftKey?: boolean };
+    if (Platform.OS === 'web' && ne.key === 'Enter' && !ne.shiftKey) {
+      (e as unknown as { preventDefault?: () => void }).preventDefault?.();
+      ask();
+    }
+  };
+
+  const canSend = !!input.trim() && !thinking;
+  const lastIndex = msgs.length - 1;
+  const lastIsAnswer = lastIndex >= 0 && msgs[lastIndex].role === 'zuri' && !msgs[lastIndex].failed;
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
@@ -293,202 +426,426 @@ export default function AskScreen() {
       <View style={styles.topBar}>
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as Href))}
-          hitSlop={10}
+          hitSlop={12}
+          style={styles.iconBtn}
+          accessibilityRole="button"
           accessibilityLabel="Close"
         >
-          <Ionicons name="close" size={24} color={UI.ink} />
+          <Ionicons name="close" size={size['icon-lg']} color={colors.text} />
         </Pressable>
-        <Text style={styles.topTitle}>Ask Zuri</Text>
-        <View style={{ flexDirection: 'row', gap: 18 }}>
+        <View style={styles.titleWrap}>
+          <Text variant="headline">Ask Zuri</Text>
+          <Text variant="caption" color="text-subtle" numberOfLines={1}>
+            {scopeShort}
+          </Text>
+        </View>
+        <View style={styles.topActions}>
           {convId && (
-            <Pressable onPress={() => convs.toggleSaved(convId)} hitSlop={10} accessibilityLabel={saved ? 'Unsave conversation' : 'Save conversation'}>
-              <Ionicons name={saved ? 'star' : 'star-outline'} size={21} color={saved ? UI.amber : UI.ink} />
+            <Pressable
+              onPress={() => convs.toggleSaved(convId)}
+              hitSlop={8}
+              style={styles.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel={saved ? 'Unsave conversation' : 'Save conversation'}
+              accessibilityState={{ selected: !!saved }}
+            >
+              <Ionicons name={saved ? 'star' : 'star-outline'} size={size['icon-md']} color={saved ? colors['accent-text'] : colors.text} />
             </Pressable>
           )}
-          {msgs.length > 0 && (
-            <Pressable onPress={newChat} hitSlop={10} accessibilityLabel="New conversation">
-              <Ionicons name="create-outline" size={21} color={UI.ink} />
-            </Pressable>
-          )}
-          <Pressable onPress={() => router.push('/ask-history' as Href)} hitSlop={10} accessibilityLabel="Conversation history">
-            <Ionicons name="time-outline" size={22} color={UI.ink} />
+          <Pressable onPress={() => router.push('/ask-history' as Href)} hitSlop={8} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Conversation history">
+            <Ionicons name="time-outline" size={size['icon-md']} color={colors.text} />
+          </Pressable>
+          <Pressable
+            onPress={newChat}
+            disabled={!msgs.length}
+            hitSlop={8}
+            style={[styles.iconBtn, !msgs.length && styles.dim]}
+            accessibilityRole="button"
+            accessibilityLabel="New conversation"
+            accessibilityState={{ disabled: !msgs.length }}
+          >
+            <Ionicons name="create-outline" size={size['icon-md']} color={colors.text} />
           </Pressable>
         </View>
       </View>
 
-      {!material && !project && (
-        <View style={styles.modeRow}>
-          <Segmented<ChatMode>
-            options={[
-              { key: 'notes', label: 'My notes' },
-              { key: 'everything', label: 'Everything' },
-            ]}
-            value={mode}
-            onChange={setMode}
-          />
-        </View>
-      )}
-
-      {project ? (
-        <View style={[styles.scope, { flexDirection: 'row' }]}>
-          <Chip label={`Project: ${project.title.slice(0, 28)}`} icon="close" on onPress={() => setProjectId(null)} />
-        </View>
-      ) : !material ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scope} style={{ flexGrow: 0 }}>
-          <Chip label="All courses" on={!courseId} onPress={() => setCourseId(null)} />
-          {state.courses.map((c) => (
-            <Chip key={c.id} label={c.code} on={courseId === c.id} onPress={() => setCourseId(c.id)} />
-          ))}
-        </ScrollView>
-      ) : null}
-
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled">
-          {msgs.length === 0 && (
-            <View style={styles.intro}>
-              <View style={styles.introIcon}>
-                <Ionicons name="chatbubble-ellipses-outline" size={26} color={UI.amber} />
-              </View>
-              <Text style={styles.introTitle}>Ask about {scopeLabel}</Text>
-              <Text style={styles.introText}>
-                {project
-                  ? 'Zuri answers only from this project’s papers, evidence and notes, and cites each one.'
-                  : everything
-                    ? 'Zuri uses your lectures and notes, your classes, tests and deadlines, your research projects, and general knowledge, and shows the sources it used.'
-                    : `Zuri answers only from your own ${material ? 'document' : 'lectures and notes'}, and shows the passages it used.`}{' '}
-                {!material && !project && `${sourceCount} ${sourceCount === 1 ? 'note' : 'notes'} available.`}
-              </Text>
-            </View>
-          )}
-          {msgs.length === 0 && everything && (
-            <View style={[styles.bubble, styles.zuri]}>
-              <MarkdownText text={`Here’s your day:\n\n${summaryAnswer(scheduleData)}`} style={styles.bubbleText} />
-            </View>
-          )}
-
-          {msgs.map((m, i) => (
-            <View key={i} style={[styles.bubble, m.role === 'user' ? styles.user : styles.zuri]}>
-              {m.role === 'zuri' ? (
-                <MarkdownText text={m.text} style={styles.bubbleText} />
-              ) : (
-                <Text style={[styles.bubbleText, { color: lightColors['on-primary'] }]}>{m.text}</Text>
-              )}
-              {m.widget && <PartnerWidget widget={m.widget} />}
-              {m.citations && (
-                <Text style={[styles.footnote, { textAlign: 'left', paddingVertical: 4 }]}>From your course: {m.citations.slice(0, 3).join(' · ')}</Text>
-              )}
-              {m.sources && (
-                <View style={{ gap: 8, marginTop: 10 }}>
-                  {m.sources.map((s, idx) => (
-                    <SourceCard key={`${s.id}-${s.location}`} hit={s} index={idx} />
-                  ))}
+        <View style={{ flex: 1 }}>
+          <ScrollView
+            ref={scrollRef}
+            contentContainerStyle={styles.thread}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            onScroll={onScroll}
+            scrollEventThrottle={64}
+          >
+            {msgs.length === 0 && !thinking && (
+              <View style={styles.empty}>
+                <View style={styles.emptyMark}>
+                  <Ionicons name="sparkles" size={size['icon-lg']} color={colors['on-tint']} />
                 </View>
-              )}
-              {m.role === 'zuri' && <ReportAnswer text={m.text} surface="chat" />}
-            </View>
-          ))}
-          {thinking &&
-            (liveText ? (
-              <View style={[styles.bubble, styles.zuri]} accessibilityLiveRegion="polite">
-                <MarkdownText text={liveText} style={styles.bubbleText} />
-              </View>
-            ) : (
-              <View style={[styles.bubble, styles.zuri, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
-                <ActivityIndicator size="small" color={UI.ink} />
-                <Text style={styles.bubbleText}>Zuri is thinking…</Text>
-              </View>
-            ))}
-        </ScrollView>
+                <Text variant="title-1" style={styles.center}>
+                  {project ? 'Ask your sources' : material ? 'Ask about this document' : 'What do you want to understand?'}
+                </Text>
+                <Text variant="callout" color="text-muted" style={styles.center}>
+                  {project
+                    ? 'Zuri answers only from this project’s papers, evidence and notes, and cites each one.'
+                    : material
+                      ? 'Zuri answers from this document and shows the passages it used.'
+                      : everything
+                        ? `Zuri knows your notes, classes, deadlines and research${sourceCount ? ` (${sourceCount} ${sourceCount === 1 ? 'note' : 'notes'})` : ''}, and shows its sources.`
+                        : `Zuri answers from your lectures and notes first${sourceCount ? ` (${sourceCount} ${sourceCount === 1 ? 'note' : 'notes'})` : ''}, and says when it uses general knowledge.`}
+                </Text>
 
-        {suggestions.length > 0 && msgs.length === 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggest} style={{ flexGrow: 0 }}>
-            {suggestions.map((s) => (
-              <Pressable key={s} style={styles.suggestChip} onPress={() => ask(s)}>
-                <Text style={styles.suggestText}>{s}</Text>
+                {everything && (
+                  <View style={styles.today}>
+                    <View style={styles.todayHead}>
+                      <Ionicons name="today-outline" size={size['icon-sm']} color={colors['text-muted']} />
+                      <Text variant="eyebrow" color="text-muted">
+                        TODAY
+                      </Text>
+                    </View>
+                    <MarkdownText text={summaryAnswer(scheduleData).replace(/\p{Extended_Pictographic}️?\s*/gu, '')} style={styles.todayText} />
+                  </View>
+                )}
+
+                {starters.length > 0 && (
+                  <View style={styles.starters}>
+                    {starters.map((s) => (
+                      <Pressable
+                        key={s.text}
+                        onPress={() => ask(s.text)}
+                        style={({ pressed }) => [styles.starter, pressed && styles.pressed]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ask: ${s.text}`}
+                      >
+                        <Ionicons name={s.icon} size={size['icon-md']} color={colors['text-muted']} />
+                        <Text variant="subhead" style={{ flex: 1 }} numberOfLines={2}>
+                          {s.text}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
+            )}
+
+            {msgs.map((m, i) =>
+              m.role === 'user' ? (
+                <QuestionBubble key={`m${i}`} text={m.text} />
+              ) : (
+                <AnswerBlock key={`m${i}`} msg={m} onRetry={m.failed ? () => retry(i) : undefined} />
+              )
+            )}
+
+            {thinking &&
+              (liveText ? (
+                <View accessibilityLiveRegion="polite">
+                  <AnswerBlock msg={{ text: liveText }} streaming />
+                </View>
+              ) : (
+                <TypingDots label={phase === 'searching' && !project ? 'Looking through your notes' : 'Writing an answer'} />
+              ))}
+
+            {lastIsAnswer && !thinking && (
+              <View style={styles.followUps}>
+                {FOLLOW_UPS.map((f) => (
+                  <Pressable
+                    key={f}
+                    onPress={() => ask(f)}
+                    style={({ pressed }) => [styles.followUp, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ask: ${f}`}
+                  >
+                    <Ionicons name="return-down-forward" size={size['icon-sm']} color={colors['text-muted']} />
+                    <Text variant="subhead" color="text-muted">
+                      {f}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </ScrollView>
+
+          {!atBottom && msgs.length > 0 && (
+            <Pressable
+              onPress={() => {
+                pinned.current = true;
+                setAtBottom(true);
+                scrollToEnd();
+              }}
+              style={styles.jump}
+              accessibilityRole="button"
+              accessibilityLabel="Jump to the latest message"
+            >
+              <Ionicons name="arrow-down" size={size['icon-md']} color={colors.text} />
+            </Pressable>
+          )}
+        </View>
+
+        <View style={styles.composerWrap}>
+          <View style={styles.composer}>
+            {project ? (
+              <View style={styles.scopeRow}>
+                <Chip label={`Project: ${project.title.slice(0, 28)}`} icon="close" selected onPress={() => setProjectId(null)} />
+              </View>
+            ) : !material ? (
+              <Pressable
+                onPress={() => setScopeOpen(true)}
+                style={styles.scopePill}
+                accessibilityRole="button"
+                accessibilityLabel={`What Zuri uses: ${scopeShort}. Change`}
+                hitSlop={{ top: 8, bottom: 8 }}
+              >
+                <Ionicons name={everything ? 'globe-outline' : 'book-outline'} size={size['icon-sm']} color={colors['on-tint']} />
+                <Text variant="caption" color="on-tint" numberOfLines={1}>
+                  {scopeShort}
+                </Text>
+                <Ionicons name="chevron-down" size={size['icon-sm']} color={colors['on-tint']} />
+              </Pressable>
+            ) : (
+              <View style={styles.scopePill}>
+                <Ionicons name="document-text-outline" size={size['icon-sm']} color={colors['on-tint']} />
+                <Text variant="caption" color="on-tint" numberOfLines={1}>
+                  {scopeShort}
+                </Text>
+              </View>
+            )}
+            <View style={styles.inputRow}>
+              <TextInput
+                style={styles.input}
+                placeholder={msgs.length ? 'Ask a follow-up' : 'Ask anything about your studies'}
+                placeholderTextColor={colors['text-subtle']}
+                value={input}
+                onChangeText={setInput}
+                onKeyPress={onKeyPress}
+                multiline
+                maxLength={4000}
+                accessibilityLabel="Your question"
+              />
+              {thinking ? (
+                <Pressable onPress={stop} style={[styles.send, styles.stop]} accessibilityRole="button" accessibilityLabel="Stop the answer" hitSlop={4}>
+                  <Ionicons name="stop" size={size['icon-sm']} color={colors.text} />
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => ask()}
+                  disabled={!canSend}
+                  style={[styles.send, !canSend && styles.sendOff]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Send"
+                  accessibilityState={{ disabled: !canSend }}
+                  hitSlop={4}
+                >
+                  <Ionicons name="arrow-up" size={size['icon-md']} color={canSend ? colors['on-primary'] : colors['text-subtle']} />
+                </Pressable>
+              )}
+            </View>
+          </View>
+          <View style={styles.footRow}>
+            <Text variant="caption" color="text-subtle">
+              Zuri can make mistakes. Check important facts.
+            </Text>
+          </View>
+          <AIQuotaNote />
+        </View>
+      </KeyboardAvoidingView>
+
+      <BottomSheet visible={scopeOpen} onDismiss={() => setScopeOpen(false)} title="What should Zuri use?" primary={{ label: 'Done', onPress: () => setScopeOpen(false) }}>
+        <View style={{ gap: 16 }}>
+          <View style={{ gap: 8 }}>
+            {(
+              [
+                { key: 'everything', label: 'Everything', hint: 'Your notes, classes, deadlines, research and general knowledge', icon: 'globe-outline' },
+                { key: 'notes', label: 'My notes', hint: 'Your lectures and documents first; general knowledge only when they don’t cover it', icon: 'book-outline' },
+              ] as const
+            ).map((o) => (
+              <Pressable
+                key={o.key}
+                onPress={() => changeScope({ mode: o.key })}
+                style={[styles.option, mode === o.key && styles.optionOn]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: mode === o.key }}
+              >
+                <Ionicons name={o.icon} size={size['icon-md']} color={colors.text} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="headline">{o.label}</Text>
+                  <Text variant="footnote" color="text-muted">
+                    {o.hint}
+                  </Text>
+                </View>
+                {mode === o.key && <Ionicons name="checkmark-circle" size={size['icon-md']} color={colors.primary} />}
               </Pressable>
             ))}
-          </ScrollView>
-        )}
-
-        <View style={styles.inputRow}>
-          <TextInput
-            style={styles.input}
-            placeholder="Ask a question…"
-            placeholderTextColor={UI.muted}
-            value={input}
-            onChangeText={setInput}
-            onSubmitEditing={() => ask()}
-            returnKeyType="send"
-          />
-          <Pressable style={styles.send} onPress={() => ask()} accessibilityLabel="Send">
-            <Ionicons name="arrow-up" size={20} color="#fff" />
-          </Pressable>
+          </View>
+          {state.courses.length > 0 && (
+            <View style={{ gap: 8 }}>
+              <Text variant="eyebrow" color="text-muted">
+                COURSE
+              </Text>
+              <View style={styles.courseChips}>
+                <Chip label="All courses" role="radio" selected={!courseId} onPress={() => changeScope({ courseId: null })} />
+                {state.courses.map((c) => (
+                  <Chip key={c.id} label={c.code} role="radio" selected={courseId === c.id} onPress={() => changeScope({ courseId: c.id })} />
+                ))}
+              </View>
+            </View>
+          )}
+          {msgs.length > 0 && (
+            <Text variant="footnote" color="text-subtle">
+              Changing this starts a new chat. This one stays in your history.
+            </Text>
+          )}
         </View>
-        <Text style={styles.footnote}>
-          {mode === 'notes' && !project
-            ? 'My notes: answers come from your lectures and documents first. When they don’t cover it, Zuri says so and gives a general answer.'
-            : 'Zuri can make mistakes. Check important facts against your sources.'}
-        </Text>
-        <AIQuotaNote />
-      </KeyboardAvoidingView>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
-    height: 52,
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: t.space[2],
     borderBottomWidth: 1,
-    borderBottomColor: UI.borderSoft,
+    borderBottomColor: t.colors.border,
   },
-  topTitle: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  scope: { gap: 8, paddingHorizontal: 20, paddingVertical: 10 },
-  modeRow: { paddingHorizontal: 20, paddingTop: 10 },
-  thread: { padding: 20, gap: 12, maxWidth: 680, width: '100%', alignSelf: 'center', flexGrow: 1 },
-  intro: { alignItems: 'center', paddingVertical: 32, paddingHorizontal: 12 },
-  introIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: UI.amberSoft,
+  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  dim: { opacity: 0.4 },
+  titleWrap: { flex: 1, alignItems: 'center', paddingHorizontal: t.space[2] },
+  topActions: { flexDirection: 'row', alignItems: 'center' },
+  thread: {
+    paddingHorizontal: t.space[5],
+    paddingTop: t.space[5],
+    paddingBottom: t.space[6],
+    gap: t.space[5],
+    maxWidth: 760,
+    width: '100%',
+    alignSelf: 'center',
+    flexGrow: 1,
+  },
+  empty: { flexGrow: 1, justifyContent: 'center', gap: t.space[3], paddingVertical: t.space[6] },
+  emptyMark: {
+    width: 48,
+    height: 48,
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    alignSelf: 'center',
+    marginBottom: t.space[1],
   },
-  introTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 21, color: UI.ink, textAlign: 'center', marginBottom: 6 },
-  introText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.inkSoft, textAlign: 'center' },
-  bubble: { maxWidth: '92%', borderRadius: 16, padding: 12 },
-  user: { alignSelf: 'flex-end', backgroundColor: UI.ink },
-  zuri: { alignSelf: 'flex-start', backgroundColor: UI.cardMuted },
-  bubbleText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 20, color: UI.ink },
-  suggest: { gap: 8, paddingHorizontal: 20, paddingVertical: 8 },
-  suggestChip: {
+  center: { textAlign: 'center' },
+  today: {
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
     borderWidth: 1,
-    borderColor: UI.border,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: UI.card,
+    borderColor: t.colors.border,
+    padding: t.space[4],
+    gap: t.space[2],
+    marginTop: t.space[3],
   },
-  suggestText: { fontFamily: ZuriFonts.bodyMedium, fontSize: 13, color: UI.ink },
-  inputRow: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 20, paddingTop: 4 },
+  todayHead: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+  todayText: { ...t.type.callout, color: t.colors.text },
+  starters: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], marginTop: t.space[2] },
+  starter: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.space[3],
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.md,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    padding: t.space[3],
+  },
+  pressed: { opacity: 0.75 },
+  followUps: { gap: t.space[2], alignItems: 'flex-start' },
+  followUp: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.space[2],
+    minHeight: 40,
+    paddingHorizontal: t.space[3],
+    borderRadius: t.radius.full,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'],
+  },
+  jump: {
+    position: 'absolute',
+    alignSelf: 'center',
+    bottom: t.space[3],
+    width: 40,
+    height: 40,
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors['surface-raised'],
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: t.shadows.raised,
+  },
+  composerWrap: { paddingHorizontal: t.space[3], paddingTop: t.space[2], maxWidth: 760, width: '100%', alignSelf: 'center' },
+  composer: {
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    paddingHorizontal: t.space[3],
+    paddingTop: t.space[2],
+    paddingBottom: t.space[2],
+    gap: t.space[1],
+    boxShadow: t.shadows.card,
+  },
+  scopeRow: { flexDirection: 'row' },
+  scopePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: t.space[1],
+    maxWidth: '100%',
+    minHeight: 28,
+    paddingHorizontal: t.space[2],
+    borderRadius: t.radius.sm,
+    backgroundColor: t.colors.tint,
+  },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] },
   input: {
     flex: 1,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
-    paddingHorizontal: 16,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    color: UI.ink,
+    minHeight: 40,
+    maxHeight: 144,
+    paddingTop: t.space[2],
+    paddingBottom: t.space[2],
+    ...t.type.body,
+    color: t.colors.text,
+    outlineStyle: 'none',
+  } as any,
+  send: {
+    width: 40,
+    height: 40,
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  send: { width: 48, height: 48, borderRadius: 24, backgroundColor: UI.ink, alignItems: 'center', justifyContent: 'center' },
-  footnote: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: UI.muted, textAlign: 'center', paddingVertical: 8 },
-});
+  sendOff: { backgroundColor: t.colors['surface-sunken'] },
+  stop: { backgroundColor: t.colors['surface-sunken'], borderWidth: 1, borderColor: t.colors['border-strong'] },
+  footRow: { alignItems: 'center', paddingTop: t.space[2] },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.space[3],
+    padding: t.space[3],
+    minHeight: 64,
+    borderRadius: t.radius.md,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+  },
+  optionOn: { borderColor: t.colors.primary, backgroundColor: t.colors.tint },
+  courseChips: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+}));
