@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import type { Purchase } from 'expo-iap';
+import { ApiError, currentUser } from '@/services/api-client';
 import { verifyStorePurchase, type SubscriptionState } from '@/services/billing-api';
 
 /**
@@ -9,8 +10,11 @@ import { verifyStorePurchase, type SubscriptionState } from '@/services/billing-
  * The flow, the same for buying and restoring:
  *   store purchase → POST /billing/iap/verify (the server checks it with Apple / Google
  *   and turns Plus on) → finishTransaction.
- * The transaction is finished only after the server accepted it, so a purchase made
- * while the server is down is delivered again by the store, or picked up by "Restore".
+ * The transaction is finished when the server accepted it (200), or said it belongs to
+ * another Zuri account (409, final). On a server or network error it is left open, so
+ * the store delivers it again, or "Restore" picks it up.
+ * Each purchase carries the signed-in account's id (appAccountToken / obfuscatedAccountId),
+ * so the server can refuse a purchase made for another account.
  *
  * Web never loads the store module.
  */
@@ -94,12 +98,27 @@ export function purchaseProof(purchase: Purchase, platform: 'ios' | 'android') {
   };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The signed-in account, as the stores carry it (Apple only takes a UUID). */
+export function accountToken(): string | undefined {
+  const id = currentUser()?.id;
+  return id && UUID.test(id) ? id.toLowerCase() : undefined;
+}
+
 /** Server check first, then tell the store we've delivered it. */
 async function verifyAndFinish(purchase: Purchase, platform: 'ios' | 'android'): Promise<SubscriptionState> {
   const m = iap()!;
-  const state = await verifyStorePurchase(purchaseProof(purchase, platform));
-  await m.finishTransaction({ purchase, isConsumable: false });
-  return state;
+  try {
+    const state = await verifyStorePurchase(purchaseProof(purchase, platform));
+    await m.finishTransaction({ purchase, isConsumable: false });
+    return state;
+  } catch (e) {
+    // Final answer: it belongs to another Zuri account. Close it so the store stops re-sending it.
+    if (e instanceof ApiError && e.code === 'purchase_owned_by_other_account') {
+      await m.finishTransaction({ purchase, isConsumable: false }).catch(() => {});
+    }
+    throw e;
+  }
 }
 
 const isCancel = (e: unknown) => {
@@ -116,6 +135,7 @@ export async function buyStoreSubscription(product: StoreProduct): Promise<Store
   const platform = storePlatform();
   if (!m || !platform || !(await connectStore())) return { kind: 'error', error: new Error('The store isn’t available right now.') };
 
+  const account = accountToken();
   return new Promise<StoreBuyResult>((resolve) => {
     let settled = false;
     const subs: { remove: () => void }[] = [];
@@ -147,9 +167,10 @@ export async function buyStoreSubscription(product: StoreProduct): Promise<Store
       m.requestPurchase({
         type: 'subs',
         request: {
-          apple: { sku: product.id },
+          apple: { sku: product.id, appAccountToken: account },
           google: {
             skus: [product.id],
+            obfuscatedAccountId: account,
             subscriptionOffers: product.offerToken ? [{ sku: product.id, offerToken: product.offerToken }] : undefined,
           },
         },

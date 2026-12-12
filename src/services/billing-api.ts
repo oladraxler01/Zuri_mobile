@@ -95,6 +95,33 @@ export const getAIUsage = () => apiRequest<AIUsage>('/ai-usage');
 export const verifyStorePurchase = (proof: StorePurchaseProof) =>
   apiRequest<SubscriptionState>('/billing/iap/verify', { method: 'POST', body: proof });
 
+/** Students whose university pays: add the school email the university listed. */
+export const sendSchoolEmailCode = (email: string) =>
+  apiRequest<{ sent: boolean; email: string; expires_in_seconds: number }>('/billing/school-email', { method: 'POST', body: { email } });
+export const verifySchoolEmail = (email: string, code: string) =>
+  apiRequest<{ linked_seats: number; merge: unknown; subscription: SubscriptionState }>('/billing/school-email/verify', {
+    method: 'POST',
+    body: { email, code },
+  });
+
+/** Plain words for the school-email errors. */
+export function schoolEmailError(e: unknown): string {
+  const code = e instanceof ApiError ? e.code : undefined;
+  switch (code) {
+    case 'no_seat_for_email':
+      return 'Your university hasn’t added this email yet. Check the spelling, or ask your university’s Zuri contact.';
+    case 'already_your_email':
+      return 'This is already your account’s email. Your university’s plan applies as soon as they add you.';
+    case 'too_many_codes':
+      return 'Too many codes asked for. Try again in an hour.';
+    case 'wrong_code':
+      return 'That code isn’t right. Check the email and try again.';
+    case 'code_expired':
+      return 'That code has expired. Ask for a new one.';
+  }
+  return e instanceof Error && e.message ? e.message : 'Something went wrong. Try again in a moment.';
+}
+
 /** The store product id: from the server, or the default set up in both stores. */
 export const DEFAULT_STORE_PRODUCT_ID = 'zuri_plus_monthly';
 export function storeProductId(platform: string, plans: BillingPlans | null): string {
@@ -366,6 +393,12 @@ export function billingErrorAction(e: unknown): BillingErrorAction {
       return { action: 'hide-upgrade' };
     case 'purchase_owned_by_other_account':
       return { action: 'message', message: 'This purchase belongs to another Zuri account. Sign in to that account to use it.' };
+    case 'store_unavailable':
+    case 'iap_not_configured':
+      return { action: 'message', message: 'We couldn’t confirm your purchase just now. It’s safe: tap Restore purchases in a few minutes.' };
+    case 'sandbox_purchase':
+      return { action: 'message', message: 'That was a test purchase, so it can’t turn on Zuri Plus here.' };
+    case 'unknown_product':
     case 'purchase_invalid':
       return { action: 'message', message: 'The store couldn’t confirm this purchase. Try Restore purchases, or contact support.' };
     case 'email_required':

@@ -24,6 +24,16 @@ jest.mock('expo-iap', () => ({
   ]),
   deepLinkToSubscriptions: jest.fn(async () => undefined),
 }));
+jest.mock('@/services/api-client', () => {
+  class ApiError extends Error {
+    code?: string;
+    constructor(message: string, code?: string) {
+      super(message);
+      this.code = code;
+    }
+  }
+  return { ApiError, currentUser: () => ({ id: '3F2504E0-4F89-11D3-9A0C-0305E82C3301' }) };
+});
 jest.mock('@/services/billing-api', () => ({
   verifyStorePurchase: jest.fn(async () => {
     calls.push('verify');
@@ -32,6 +42,7 @@ jest.mock('@/services/billing-api', () => ({
 }));
 
 import * as iap from 'expo-iap';
+import { ApiError } from '@/services/api-client';
 import { verifyStorePurchase } from '@/services/billing-api';
 import { buyStoreSubscription, loadStoreProduct, purchaseProof, restoreStorePurchases } from '@/services/store-billing';
 
@@ -73,6 +84,30 @@ describe('store billing', () => {
     onPurchase!({ id: 't1', productId: 'zuri_plus_monthly', purchaseToken: 'jws-1', purchaseState: 'purchased' });
     expect((await result).kind).toBe('error');
     expect(iap.finishTransaction).not.toHaveBeenCalled();
+  });
+
+  it('tags the purchase with the signed-in account', async () => {
+    const result = buyStoreSubscription({ id: 'zuri_plus_monthly', displayPrice: '₦1,500.00' });
+    await tick();
+    expect(iap.requestPurchase).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: expect.objectContaining({
+          apple: expect.objectContaining({ appAccountToken: '3f2504e0-4f89-11d3-9a0c-0305e82c3301' }),
+          google: expect.objectContaining({ obfuscatedAccountId: '3f2504e0-4f89-11d3-9a0c-0305e82c3301' }),
+        }),
+      })
+    );
+    onError!({ code: 'user-cancelled' });
+    await result;
+  });
+
+  it('finishes a purchase that belongs to another account, so the store stops re-sending it', async () => {
+    (verifyStorePurchase as jest.Mock).mockRejectedValueOnce(new (ApiError as any)('taken', 'purchase_owned_by_other_account'));
+    const result = buyStoreSubscription({ id: 'zuri_plus_monthly', displayPrice: '₦1,500.00' });
+    await tick();
+    onPurchase!({ id: 't1', productId: 'zuri_plus_monthly', purchaseToken: 'jws-1', purchaseState: 'purchased' });
+    expect((await result).kind).toBe('error');
+    expect(iap.finishTransaction).toHaveBeenCalledTimes(1);
   });
 
   it('reports a cancelled sheet as cancelled, not an error', async () => {

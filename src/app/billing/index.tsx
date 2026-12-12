@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Platform, Linking } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Chip, Skeleton, StateView, Text, makeStyles, useTheme } from '@/theme';
 import { ScreenShell } from '@/components/dashboard';
@@ -356,6 +356,17 @@ export default function PlanScreen() {
                 </View>
               ) : null}
             </Card>
+          ) : null}
+
+          {sub && sub.source !== 'institution' ? (
+            <Button
+              label="Does your university pay for Zuri? Add your school email"
+              variant="text"
+              size="sm"
+              icon="school-outline"
+              onPress={() => router.push('/billing/school-email' as Href)}
+              disabled={!!busy}
+            />
           ) : null}
 
           {view.showRestore ? (
