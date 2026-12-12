@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Platform } from 'react-native';
+import { View, Platform, Linking } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,18 +19,28 @@ import {
   planView,
   pollForPlus,
   startCheckout,
+  storeProductId,
   usageView,
   type AIUsage,
   type BillingPlans,
   type SubscriptionState,
 } from '@/services/billing-api';
+import {
+  buyStoreSubscription,
+  loadStoreProduct,
+  openStoreSubscriptions,
+  restoreStorePurchases,
+  storePlatform,
+  type StoreProduct,
+} from '@/services/store-billing';
 
-type Busy = null | 'upgrade' | 'checking' | 'manage' | 'cancel';
+type Busy = null | 'upgrade' | 'checking' | 'manage' | 'cancel' | 'restore';
 
 /**
  * You → Your plan: Free or Zuri Plus, and this month's AI use.
- * Android and web: upgrade, manage card and cancel (Paystack, in the system browser).
- * iOS: plan name and the usage meter only (no price, upgrade or manage links).
+ * iPhone and Android: buy, restore and manage through the App Store / Google Play.
+ * Web: upgrade, manage card and cancel (Paystack, in the browser).
+ * University seats: "provided by …", nothing to buy.
  */
 export default function PlanScreen() {
   const styles = useStyles();
@@ -45,6 +55,9 @@ export default function PlanScreen() {
   const [message, setMessage] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [askCancel, setAskCancel] = useState(false);
+  const [storeProduct, setStoreProduct] = useState<StoreProduct | null>(null);
+  const phone = storePlatform();
+  const productId = storeProductId(Platform.OS, plans);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -91,6 +104,19 @@ export default function PlanScreen() {
     return fetchAll();
   }, [fetchAll]);
 
+  // Phones: the store's own product and price, once the server says in-app buying is on.
+  const iapOn = !!plans?.iap?.available;
+  useEffect(() => {
+    if (!phone || !iapOn) return;
+    let live = true;
+    loadStoreProduct(productId).then((p) => {
+      if (live && mounted.current) setStoreProduct(p);
+    });
+    return () => {
+      live = false;
+    };
+  }, [phone, iapOn, productId]);
+
   // On open, and each time the screen comes back to the front (e.g. after billing/done).
   useFocusEffect(
     useCallback(() => {
@@ -110,7 +136,47 @@ export default function PlanScreen() {
     }
   };
 
+  const buyInStore = async () => {
+    if (busy || !storeProduct) return;
+    setMessage('');
+    setBusy('upgrade');
+    try {
+      const result = await buyStoreSubscription(storeProduct);
+      if (!mounted.current) return;
+      if (result.kind === 'done') {
+        setSub(result.state);
+        refreshUsage();
+      } else if (result.kind === 'pending') {
+        setMessage('Your payment is waiting for approval. Zuri Plus turns on as soon as it goes through.');
+      } else if (result.kind === 'error') {
+        await handleError(result.error);
+      }
+    } finally {
+      if (mounted.current) setBusy(null);
+    }
+  };
+
+  const restore = async () => {
+    if (busy) return;
+    setMessage('');
+    setBusy('restore');
+    try {
+      const s = await restoreStorePurchases(productId);
+      if (!mounted.current) return;
+      if (s) {
+        setSub(s);
+        refreshUsage();
+      }
+      if (!s || s.plan !== 'paid') setMessage('We didn’t find a Zuri Plus subscription on this store account.');
+    } catch (e) {
+      await handleError(e);
+    } finally {
+      if (mounted.current) setBusy(null);
+    }
+  };
+
   const upgrade = async () => {
+    if (phone) return buyInStore();
     if (busy) return;
     setMessage('');
     setConfirming(false);
@@ -139,6 +205,11 @@ export default function PlanScreen() {
     setMessage('');
     setBusy('manage');
     try {
+      if (view.manageTarget === 'store') {
+        await openStoreSubscriptions(productId);
+        if (mounted.current) await refreshPlan();
+        return;
+      }
       const { link } = await getManageLink();
       await WebBrowser.openAuthSessionAsync(link, BILLING_RETURN_URL);
       if (!mounted.current) return;
@@ -178,7 +249,7 @@ export default function PlanScreen() {
     }
   };
 
-  const view = planView(Platform.OS, plans, sub, upgradeOff);
+  const view = planView(Platform.OS, plans, sub, upgradeOff, storeProduct?.displayPrice ?? null);
   const meter = usage ? usageView(usage) : null;
 
   return (
@@ -263,6 +334,19 @@ export default function PlanScreen() {
                 block
                 style={styles.upgradeButton}
               />
+              {view.showStoreTerms ? (
+                <Text variant="caption" color="text-subtle" style={styles.terms}>
+                  Zuri Plus is a monthly subscription. It renews automatically until you cancel it in your{' '}
+                  {Platform.OS === 'ios' ? 'App Store' : 'Google Play'} settings, at least 24 hours before the end of the month.{' '}
+                  <Text variant="caption" color="accent-text" onPress={() => Linking.openURL('https://zurilearn.com/terms')} accessibilityRole="link">
+                    Terms of use
+                  </Text>
+                  {' · '}
+                  <Text variant="caption" color="accent-text" onPress={() => Linking.openURL('https://zurilearn.com/privacy')} accessibilityRole="link">
+                    Privacy policy
+                  </Text>
+                </Text>
+              ) : null}
               {confirming ? (
                 <View style={styles.stackTight}>
                   <Text variant="footnote" color="text-muted">
@@ -272,6 +356,17 @@ export default function PlanScreen() {
                 </View>
               ) : null}
             </Card>
+          ) : null}
+
+          {view.showRestore ? (
+            <Button
+              label="Restore purchases"
+              variant="text"
+              size="sm"
+              onPress={restore}
+              loading={busy === 'restore'}
+              disabled={!!busy && busy !== 'restore'}
+            />
           ) : null}
 
           {meter ? (
@@ -337,6 +432,7 @@ const useStyles = makeStyles((t) => ({
   warningRow: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space[2] },
   actions: { gap: t.space[2], marginTop: t.space[2] },
   upgradeButton: { marginTop: t.space[2] },
+  terms: { marginTop: t.space[2] },
   track: { height: t.space[2], borderRadius: t.radius.full, backgroundColor: t.colors['surface-sunken'], overflow: 'hidden' },
   fill: { height: '100%', borderRadius: t.radius.full },
 }));
