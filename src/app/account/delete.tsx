@@ -13,6 +13,8 @@ import {
 } from '@/services/social-auth';
 import { useSession } from '@/context/session-context';
 import { resetAllData } from '@/utils/reset';
+import { getSubscription } from '@/services/billing-api';
+import { openStoreSubscriptions, storePlatform } from '@/services/store-billing';
 
 /**
  * Settings → Account → Delete account (DELETE /users/me).
@@ -34,6 +36,19 @@ export default function DeleteAccountScreen() {
   useEffect(() => {
     if (noPassword) isAppleSignInAvailable().then(setApple);
   }, [noPassword]);
+
+  // App Store / Google Play subscriptions keep charging until the student cancels them in the store.
+  const [storeSub, setStoreSub] = useState<'apple' | 'google' | null>(null);
+  useEffect(() => {
+    getSubscription()
+      .then((s) => {
+        const src = s.plan === 'paid' ? s.subscription && (s.subscription as { source?: string }).source || s.source : null;
+        if (src === 'apple' || src === 'google') setStoreSub(src);
+      })
+      .catch(() => {});
+  }, []);
+  const storeName = storeSub === 'apple' ? 'the App Store' : 'Google Play';
+  const canOpenStore = !!storeSub && storePlatform() === (storeSub === 'apple' ? 'ios' : 'android');
 
   const finish = async (proof: DeleteProof) => {
     await deleteAccount(proof);
@@ -91,6 +106,21 @@ export default function DeleteAccountScreen() {
               and uploaded files. Everything is gone within 24 hours.
             </Text>
             <Text style={styles.body}>Signed in as {user.email}</Text>
+
+            {storeSub ? (
+              <View style={styles.storeWarn} accessible accessibilityRole="alert">
+                <Text style={styles.storeWarnTitle}>Cancel Zuri Plus in {storeName} first</Text>
+                <Text style={styles.body}>
+                  You pay for Zuri Plus through {storeName}. Deleting your account doesn’t stop those payments: only you
+                  can cancel them, in your {storeSub === 'apple' ? 'Apple ID' : 'Google Play'} subscriptions.
+                </Text>
+                {canOpenStore ? (
+                  <Pressable onPress={() => openStoreSubscriptions('zuri_plus_monthly').catch(() => {})} accessibilityRole="button" hitSlop={8}>
+                    <Text style={styles.link}>Open my subscriptions</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
 
             <Pressable
               style={styles.check}
@@ -193,6 +223,8 @@ function useStyles() {
           justifyContent: 'center',
         },
         tick: { color: '#fff', fontWeight: '700' },
+        storeWarn: { gap: space[2], padding: space[4], borderRadius: radius.md, backgroundColor: colors['warning-container'] },
+        storeWarnTitle: { ...type.headline, color: colors.text },
         checkText: { ...type.callout, color: colors.text, flex: 1 },
         input: {
           height: size['control-height'],

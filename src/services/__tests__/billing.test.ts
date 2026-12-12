@@ -80,33 +80,35 @@ describe('planStatus', () => {
   });
 });
 
-describe('planView on Android', () => {
+describe('planView on the web (Paystack)', () => {
   it('free: upgrade button with the server price and a test tag', () => {
-    expect(planView('android', plans, free)).toMatchObject({
+    expect(planView('web', plans, free)).toMatchObject({
       planName: 'Free',
       showUpgrade: true,
       priceLabel: '₦1,500 / month',
       showTestTag: true,
       manageLabel: null,
       showCancel: false,
+      showRestore: false,
     });
   });
 
   it('hides the upgrade when payments are not available or not configured', () => {
-    expect(planView('android', { ...plans, available: false }, free)).toMatchObject({ showUpgrade: false, priceLabel: null, showTestTag: false });
-    expect(planView('android', plans, free, true)).toMatchObject({ showUpgrade: false, priceLabel: null });
-    expect(planView('android', null, free)).toMatchObject({ showUpgrade: false, priceLabel: null });
+    expect(planView('web', { ...plans, available: false }, free)).toMatchObject({ showUpgrade: false, priceLabel: null, showTestTag: false });
+    expect(planView('web', plans, free, true)).toMatchObject({ showUpgrade: false, priceLabel: null });
+    expect(planView('web', null, free)).toMatchObject({ showUpgrade: false, priceLabel: null });
   });
 
   it('no test tag in live mode', () => {
-    expect(planView('android', { ...plans, mode: 'live' }, free).showTestTag).toBe(false);
+    expect(planView('web', { ...plans, mode: 'live' }, free).showTestTag).toBe(false);
   });
 
   it('active: renews line, Manage and Cancel', () => {
-    expect(planView('android', plans, paid('active'))).toMatchObject({
+    expect(planView('web', plans, paid('active'))).toMatchObject({
       planName: 'Zuri Plus',
       statusLine: 'Zuri Plus · renews 10 Jan 2027',
       manageLabel: 'Manage',
+      manageTarget: 'paystack',
       showCancel: true,
       showUpgrade: false,
       priceLabel: null,
@@ -115,11 +117,11 @@ describe('planView on Android', () => {
   });
 
   it('active without can_manage: no Manage', () => {
-    expect(planView('android', plans, paid('active', { can_manage: false })).manageLabel).toBeNull();
+    expect(planView('web', plans, paid('active', { can_manage: false })).manageLabel).toBeNull();
   });
 
   it('attention: payment failed warning and Update card', () => {
-    expect(planView('android', plans, paid('attention'))).toMatchObject({
+    expect(planView('web', plans, paid('attention'))).toMatchObject({
       statusLine: 'Payment failed. Update your card to keep Zuri Plus',
       warning: true,
       manageLabel: 'Update card',
@@ -127,39 +129,89 @@ describe('planView on Android', () => {
   });
 
   it('cancelled: until line, nothing to manage or cancel', () => {
-    expect(planView('android', plans, paid('cancelled'))).toMatchObject({
+    expect(planView('web', plans, paid('cancelled'))).toMatchObject({
       statusLine: 'Zuri Plus until 10 Jan 2027',
       manageLabel: null,
       showCancel: false,
       showUpgrade: false,
     });
   });
+
+  it('bought on a phone: shown, managed in that store', () => {
+    expect(planView('web', plans, { ...paid('active'), source: 'apple' })).toMatchObject({
+      statusLine: 'Zuri Plus · renews 10 Jan 2027 · through the App Store',
+      manageLabel: null,
+      showCancel: false,
+    });
+  });
 });
 
-describe('planView on iOS', () => {
-  it('free: plan name only, no price, upgrade, manage or test tag', () => {
-    expect(planView('ios', plans, free)).toEqual({
-      planName: 'Free',
-      statusLine: null,
-      warning: false,
-      priceLabel: null,
-      showUpgrade: false,
+const storePlans: BillingPlans = { ...plans, iap: { available: true, ios_product_id: 'zuri_plus_monthly', android_product_id: 'zuri_plus_monthly' } };
+
+describe.each(['ios', 'android'])('planView on %s (App Store / Google Play)', (platform) => {
+  const store = platform === 'ios' ? 'apple' : 'google';
+  const other = platform === 'ios' ? 'google' : 'apple';
+
+  it('free: buy button with the store price, terms and restore', () => {
+    expect(planView(platform, storePlans, free, false, '₦1,500.00')).toMatchObject({
+      showUpgrade: true,
+      priceLabel: '₦1,500.00 / month',
+      showStoreTerms: true,
+      showRestore: true,
+      showTestTag: false,
+    });
+  });
+
+  it('never offers Paystack: no buy button until the store product loads or when in-app buying is off', () => {
+    expect(planView(platform, storePlans, free, false, null)).toMatchObject({ showUpgrade: false, priceLabel: null, showRestore: true });
+    expect(planView(platform, plans, free, false, '₦1,500.00')).toMatchObject({ showUpgrade: false, priceLabel: null, showRestore: false });
+  });
+
+  it('bought here: renews line and the store’s Manage page, no Cancel button', () => {
+    expect(planView(platform, storePlans, { ...paid('active'), source: store })).toMatchObject({
+      statusLine: 'Zuri Plus · renews 10 Jan 2027',
+      manageLabel: 'Manage subscription',
+      manageTarget: 'store',
+      showCancel: false,
+    });
+  });
+
+  it('store payment failed: warning and Update payment', () => {
+    expect(planView(platform, storePlans, { ...paid('attention'), source: store })).toMatchObject({
+      warning: true,
+      manageLabel: 'Update payment',
+      manageTarget: 'store',
+    });
+  });
+
+  it('bought in the other store: shown without a manage link', () => {
+    expect(planView(platform, storePlans, { ...paid('active'), source: other })).toMatchObject({ manageLabel: null, showUpgrade: false });
+  });
+
+  it('paid on the website: shown, with no links to the website', () => {
+    expect(planView(platform, storePlans, { ...paid('active'), source: 'paystack' })).toMatchObject({
+      statusLine: 'Zuri Plus · renews 10 Jan 2027',
       manageLabel: null,
+      manageTarget: null,
       showCancel: false,
       showTestTag: false,
     });
   });
 
-  it.each(['active', 'attention', 'cancelled'])('paid (%s): just "Zuri Plus", no links', (status) => {
-    expect(planView('ios', plans, paid(status))).toEqual({
-      planName: 'Zuri Plus',
-      statusLine: null,
-      warning: false,
-      priceLabel: null,
+  it('university seat: provided by the university, nothing to buy or manage', () => {
+    expect(planView(platform, storePlans, { plan: 'paid', subscription: null, source: 'institution', institution_name: 'University of Lagos' })).toMatchObject({
+      statusLine: 'Zuri Plus · provided by University of Lagos',
       showUpgrade: false,
       manageLabel: null,
-      showCancel: false,
-      showTestTag: false,
+      showRestore: false,
+    });
+  });
+
+  it('university seat while also paying the store: warns and links to the store page', () => {
+    expect(planView(platform, storePlans, { plan: 'paid', subscription: null, source: 'institution', double_paying: true })).toMatchObject({
+      warning: true,
+      manageLabel: 'Manage subscription',
+      manageTarget: 'store',
     });
   });
 });
