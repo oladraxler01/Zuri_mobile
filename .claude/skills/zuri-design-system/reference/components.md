@@ -93,10 +93,12 @@ Exam readiness for one course or overall (spec stage 7).
 
 A question and Zuri's answer, with sources (spec stage 3 in class, stage 5 debrief, and Ask).
 
-- Student question: right-aligned, `primary` / `on-primary`. Zuri's answer: left-aligned on `surface-raised` with a hairline `border`, in `callout`.
+- Student question: right-aligned bubble, `primary` / `on-primary`, `radius-lg` with a `radius-sm` corner at the bottom right. Zuri's answer: full width with no bubble, under a small "Zuri" byline (sparkles in a `tint` well), in `body`, so long answers read like a page (as in today's leading AI chat apps). A failed answer sits in a `danger-container` block with an icon, plus "Try again".
 - Every grounded answer ends with source chips (`tint` / `on-tint`): "Slide 12", "Transcript 10:42", "Notes p.3". Tapping a chip opens that slide, seeks the lecture audio or opens the material.
 - Anything from general knowledge carries a `footnote` line: "General knowledge, not from your course".
 - Streaming: render tokens as they arrive with a 3-dot typing indicator until the first token. Keep the list pinned to the bottom unless the student scrolled up.
+- While it writes, the send button becomes Stop; what arrived is kept. Under each finished answer: Share, Report, and one-tap follow-ups ("Explain it more simply", "Give me an example", "Quiz me on this"). A round jump-to-latest button shows when the student has scrolled up.
+- Implemented in `src/components/chat/answer.tsx` (`AnswerBlock`, `QuestionBubble`) and `typing-dots.tsx`.
 - In class, answers stay short (3–4 lines). "Explain more" expands to the detailed answer.
 
 **The consumer provides:** message role, text (streamed), sources list, and an `isGeneral` flag.

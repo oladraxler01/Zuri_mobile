@@ -264,7 +264,9 @@ export async function askZuriStream(
   history: ChatTurn[],
   onText: (textSoFar: string) => void,
   sessionId?: string,
-  save?: ConversationSave
+  save?: ConversationSave,
+  /** Stops the answer (the Stop button). What arrived so far is returned as the answer. */
+  signal?: AbortSignal
 ): Promise<string> {
   const startedAt = Date.now();
   let text = '';
@@ -294,9 +296,12 @@ export async function askZuriStream(
         } else if (event === 'error') {
           failure = String(data?.message || 'Zuri’s AI stopped part-way. Please try again.');
         }
-      }
+      },
+      undefined,
+      signal
     );
   } catch (e) {
+    if (signal?.aborted) return text.trim();
     if (!text) {
       // Streaming unavailable (or failed before any text): use the normal request.
       if (e instanceof ApiError && e.kind !== 'network' && /quota|sign in|session/i.test(e.message)) throw e;
@@ -305,11 +310,12 @@ export async function askZuriStream(
     failure = e instanceof Error ? e.message : 'The connection dropped.';
   }
   trackAI('chat.generate', startedAt, { request_id: '', status: failure ? 'FAILED' : 'COMPLETED', usage }, failure || undefined);
+  if (signal?.aborted) return text.trim();
   if (!text.trim()) {
     if (failure) throw new ApiError('server', failure);
     return askZuri(query, contextChunks, history, sessionId, save);
   }
-  if (failure) return `${text}\n\n_(The answer was cut off: ${failure})_`;
+  if (failure) return `${text}\n\n*The answer was cut off: ${failure}*`;
   return text.trim();
 }
 
