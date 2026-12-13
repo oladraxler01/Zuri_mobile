@@ -3,11 +3,14 @@ import { apiRequest, ApiError } from '@/services/api-client';
 /**
  * Zuri Plus, the paid plan (Backend_zuri_ed MOBILE_API_GUIDE §2.16 AI usage, §2.17 paid plan).
  *
- * Payment happens on Paystack's own page in the system browser. The server
- * turns Plus on only after Paystack confirms the charge, so the app never
- * decides "paid" itself: it always re-reads GET /billing/subscription.
- * Price, plan name and test/live mode come from the server.
- * iOS shows no price, upgrade, buy or manage links at all (App Store rules).
+ * Who pays where:
+ * - iPhone and Android: students buy inside the app through Apple / Google
+ *   (src/services/store-billing.ts). The app sends the store's proof to
+ *   POST /billing/iap/verify and only then finishes the transaction.
+ * - Web: Paystack's own page. Paystack is never opened from the phone apps.
+ * - Universities: contracts paid to Zuri on the website; their students get
+ *   Plus with `source: 'institution'` and never see a price or buy button.
+ * The server decides "paid": the app always re-reads GET /billing/subscription.
  */
 
 // ─── Types (bare responses) ──────────────────────────────────────
@@ -22,10 +25,16 @@ export interface BillingPlan {
 
 export interface BillingPlans {
   currency: string;
+  /** Paystack checkout (web) is set up. */
   available: boolean;
   mode: 'test' | 'live' | string;
   plans: BillingPlan[];
+  /** Apple / Google in-app subscription. Missing or available:false: the phones show no buy button. */
+  iap?: { available: boolean; ios_product_id?: string; android_product_id?: string } | null;
 }
+
+/** Where a student's Plus comes from. */
+export type PlanSource = 'paystack' | 'apple' | 'google' | 'institution' | null;
 
 export type SubscriptionStatus = 'active' | 'attention' | 'cancelled' | 'non-renewing' | 'completed' | string;
 
@@ -41,6 +50,19 @@ export interface SubscriptionState {
   plan: 'free' | 'paid' | string;
   mode?: string;
   subscription: Subscription | null;
+  source?: PlanSource | string;
+  /** For source 'institution': "University of Lagos". */
+  institution_name?: string | null;
+  /** Their university covers Plus but they also pay Apple / Google: tell them to cancel in the store. */
+  double_paying?: boolean;
+}
+
+export interface StorePurchaseProof {
+  platform: 'ios' | 'android';
+  product_id: string;
+  /** iOS: the signed transaction (JWS). Android: the Play purchase token. */
+  purchase_token: string;
+  transaction_id?: string;
 }
 
 export interface CheckoutSession {
@@ -69,6 +91,44 @@ export const startCheckout = () => apiRequest<CheckoutSession>('/billing/checkou
 export const getManageLink = () => apiRequest<{ link: string }>('/billing/subscription/manage-link', { method: 'POST' });
 export const cancelSubscription = () => apiRequest<SubscriptionState>('/billing/subscription/cancel', { method: 'POST' });
 export const getAIUsage = () => apiRequest<AIUsage>('/ai-usage');
+/** The server checks the purchase with Apple / Google and turns Plus on. Returns the new plan. */
+export const verifyStorePurchase = (proof: StorePurchaseProof) =>
+  apiRequest<SubscriptionState>('/billing/iap/verify', { method: 'POST', body: proof });
+
+/** Students whose university pays: add the school email the university listed. */
+export const sendSchoolEmailCode = (email: string) =>
+  apiRequest<{ sent: boolean; email: string; expires_in_seconds: number }>('/billing/school-email', { method: 'POST', body: { email } });
+export const verifySchoolEmail = (email: string, code: string) =>
+  apiRequest<{ linked_seats: number; merge: unknown; subscription: SubscriptionState }>('/billing/school-email/verify', {
+    method: 'POST',
+    body: { email, code },
+  });
+
+/** Plain words for the school-email errors. */
+export function schoolEmailError(e: unknown): string {
+  const code = e instanceof ApiError ? e.code : undefined;
+  switch (code) {
+    case 'no_seat_for_email':
+      return 'Your university hasn’t added this email yet. Check the spelling, or ask your university’s Zuri contact.';
+    case 'already_your_email':
+      return 'This is already your account’s email. Your university’s plan applies as soon as they add you.';
+    case 'too_many_codes':
+      return 'Too many codes asked for. Try again in an hour.';
+    case 'wrong_code':
+      return 'That code isn’t right. Check the email and try again.';
+    case 'code_expired':
+      return 'That code has expired. Ask for a new one.';
+  }
+  return e instanceof Error && e.message ? e.message : 'Something went wrong. Try again in a moment.';
+}
+
+/** The store product id: from the server, or the default set up in both stores. */
+export const DEFAULT_STORE_PRODUCT_ID = 'zuri_plus_monthly';
+export function storeProductId(platform: string, plans: BillingPlans | null): string {
+  const iap = plans?.iap;
+  const id = platform === 'ios' ? iap?.ios_product_id : iap?.android_product_id;
+  return id || DEFAULT_STORE_PRODUCT_ID;
+}
 
 /** Where Paystack's "Back to Zuri" button sends the browser (app scheme from app.json). */
 export const BILLING_RETURN_URL = 'leximobile://billing/done';
@@ -133,28 +193,44 @@ export interface PlanView {
   /** "₦1,500 / month", or null when not shown. */
   priceLabel: string | null;
   showUpgrade: boolean;
-  /** Manage link button label ("Manage" / "Update card"), or null when hidden. */
+  /** Manage button label, or null when hidden. */
   manageLabel: string | null;
+  /** Where Manage goes: Paystack's page (web) or the App Store / Google Play subscriptions page. */
+  manageTarget: 'paystack' | 'store' | null;
   showCancel: boolean;
+  /** "Restore purchases" (phones, App Store rule for subscriptions). */
+  showRestore: boolean;
+  /** The renewal terms with Terms and Privacy links, next to the store buy button. */
+  showStoreTerms: boolean;
   /** Small "Test payments" tag. */
   showTestTag: boolean;
 }
 
+const STORE_NAME: Record<string, string> = { apple: 'the App Store', google: 'Google Play' };
+
 /**
  * Everything the plan screen shows, from the server's answers and the platform.
- * On iOS: plan name and the usage meter only; no price, upgrade, manage or cancel.
+ * - iPhone / Android: buy through the store (`storePrice` is the store's own price,
+ *   null until the product loads), Manage opens the store's subscriptions page.
+ *   Plus bought elsewhere is shown, with no links to other ways to pay.
+ * - Web: Paystack upgrade, Manage and Cancel as before.
+ * - University seat: "provided by …", nothing to buy or manage.
  * `upgradeOff` is set after a billing_not_configured answer.
  */
 export function planView(
   platform: Platform,
   plans: BillingPlans | null,
   state: SubscriptionState | null,
-  upgradeOff = false
+  upgradeOff = false,
+  storePrice: string | null = null
 ): PlanView {
   const status = planStatus(state);
-  const ios = platform === 'ios';
+  const phone = platform === 'ios' || platform === 'android';
+  const myStore = platform === 'ios' ? 'apple' : platform === 'android' ? 'google' : null;
+  const source = state?.source ?? null;
   const free = plans?.plans.find((p) => p.id === 'free');
   const paid = plans?.plans.find((p) => p.id === 'paid');
+  const storeOn = phone && !!plans?.iap?.available;
 
   const view: PlanView = {
     planName: status.kind === 'free' ? free?.name || 'Free' : 'Zuri Plus',
@@ -163,29 +239,76 @@ export function planView(
     priceLabel: null,
     showUpgrade: false,
     manageLabel: null,
+    manageTarget: null,
     showCancel: false,
+    showRestore: false,
+    showStoreTerms: false,
     showTestTag: false,
   };
 
-  if (ios) return view;
-
-  switch (status.kind) {
-    case 'free': {
+  if (status.kind === 'free') {
+    if (phone) {
+      view.showUpgrade = storeOn && !!storePrice && !upgradeOff;
+      view.priceLabel = view.showUpgrade ? `${storePrice} / month` : null;
+      view.showStoreTerms = view.showUpgrade;
+      view.showRestore = storeOn;
+    } else {
       const canBuy = !!plans?.available && !!paid && !upgradeOff;
       view.showUpgrade = canBuy;
       view.priceLabel = canBuy && paid ? formatPrice(paid.price, paid.interval, plans?.currency) : null;
-      break;
+      view.showTestTag = plans?.mode === 'test' && canBuy;
     }
+    return view;
+  }
+
+  // A university seat.
+  if (source === 'institution') {
+    view.statusLine = `Zuri Plus · provided by ${state?.institution_name || 'your university'}`;
+    if (state?.double_paying && phone) {
+      view.statusLine = `Your university already gives you Zuri Plus. Cancel your subscription in ${platform === 'ios' ? 'the App Store' : 'Google Play'} so you don’t pay twice.`;
+      view.warning = true;
+      view.manageLabel = 'Manage subscription';
+      view.manageTarget = 'store';
+    }
+    return view;
+  }
+
+  // Bought through Apple or Google.
+  if (source === 'apple' || source === 'google') {
+    const until = status.kind === 'active' || status.kind === 'attention' || status.kind === 'ending' ? status.until : '';
+    if (status.kind === 'active') view.statusLine = until ? `Zuri Plus · renews ${until}` : 'Zuri Plus';
+    else if (status.kind === 'ending') view.statusLine = until ? `Zuri Plus until ${until}` : 'Zuri Plus';
+    else if (status.kind === 'attention') {
+      view.statusLine = `Payment failed. Update your payment method in ${STORE_NAME[source]} to keep Zuri Plus`;
+      view.warning = true;
+    } else view.statusLine = 'Zuri Plus';
+    if (source === myStore) {
+      view.manageLabel = status.kind === 'attention' ? 'Update payment' : 'Manage subscription';
+      view.manageTarget = 'store';
+    } else if (!phone || status.kind === 'attention') {
+      view.statusLine += status.kind === 'attention' ? '' : ` · through ${STORE_NAME[source]}`;
+    }
+    return view;
+  }
+
+  // Paystack (or set by an admin). On the phones: shown, with no links to the website.
+  switch (status.kind) {
     case 'active':
       view.statusLine = status.until ? `Zuri Plus · renews ${status.until}` : 'Zuri Plus';
-      view.manageLabel = status.canManage ? 'Manage' : null;
-      view.showCancel = true;
+      if (!phone) {
+        view.manageLabel = status.canManage ? 'Manage' : null;
+        view.manageTarget = view.manageLabel ? 'paystack' : null;
+        view.showCancel = true;
+      }
       break;
     case 'attention':
       view.statusLine = 'Payment failed. Update your card to keep Zuri Plus';
       view.warning = true;
-      view.manageLabel = status.canManage ? 'Update card' : null;
-      view.showCancel = true;
+      if (!phone) {
+        view.manageLabel = status.canManage ? 'Update card' : null;
+        view.manageTarget = view.manageLabel ? 'paystack' : null;
+        view.showCancel = true;
+      }
       break;
     case 'ending':
       view.statusLine = status.until ? `Zuri Plus until ${status.until}` : 'Zuri Plus';
@@ -194,7 +317,7 @@ export function planView(
       view.statusLine = 'Zuri Plus';
       break;
   }
-  view.showTestTag = (plans?.mode ?? state?.mode) === 'test' && (view.showUpgrade || status.kind !== 'free');
+  view.showTestTag = !phone && (plans?.mode ?? state?.mode) === 'test';
   return view;
 }
 
@@ -268,6 +391,16 @@ export function billingErrorAction(e: unknown): BillingErrorAction {
       return { action: 'reread' };
     case 'billing_not_configured':
       return { action: 'hide-upgrade' };
+    case 'purchase_owned_by_other_account':
+      return { action: 'message', message: 'This purchase belongs to another Zuri account. Sign in to that account to use it.' };
+    case 'store_unavailable':
+    case 'iap_not_configured':
+      return { action: 'message', message: 'We couldn’t confirm your purchase just now. It’s safe: tap Restore purchases in a few minutes.' };
+    case 'sandbox_purchase':
+      return { action: 'message', message: 'That was a test purchase, so it can’t turn on Zuri Plus here.' };
+    case 'unknown_product':
+    case 'purchase_invalid':
+      return { action: 'message', message: 'The store couldn’t confirm this purchase. Try Restore purchases, or contact support.' };
     case 'email_required':
       return { action: 'message', message: 'Add an email address to your account to upgrade.' };
     case 'payment_provider_error':
