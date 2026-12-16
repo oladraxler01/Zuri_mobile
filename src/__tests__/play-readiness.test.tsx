@@ -252,8 +252,11 @@ describe('Android config', () => {
     expect(blocked(undefined, 'development')).not.toContain(overlay);
   });
 
-  it('records in the background but does not play in the background', () => {
+  it('asks for no background audio, so Google Play needs no foreground-service declaration', () => {
     const [, audio] = expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-audio');
-    expect(audio).toMatchObject({ enableBackgroundRecording: true, enableBackgroundPlayback: false });
+    expect(audio).toMatchObject({ enableBackgroundRecording: false, enableBackgroundPlayback: false });
+    // With the permission gone, asking for it makes Android refuse to record at all.
+    const screenCode = jest.requireActual('fs').readFileSync('src/app/lecture-recording.tsx', 'utf8');
+    expect(screenCode).not.toContain('allowsBackgroundRecording: true');
   });
 });

@@ -49,7 +49,7 @@ export default function MicrophonePermissionScreen() {
             skipLabel={state === 'denied' ? 'Continue' : 'Later, when I record'}
             points={[
               { icon: 'radio-button-on-outline', text: 'Only records after you tap record' },
-              { icon: 'lock-closed-outline', text: 'Recordings stay on your phone until you process them' },
+              { icon: 'cloud-outline', text: 'For live text, your phone’s speech service (Google or Apple) may process the audio online' },
             ]}
           />
         )}
