@@ -227,7 +227,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
  * Closes the account at once and signs out every device; the server then
  * permanently deletes all of the student's data within 24 hours.
  */
-export type DeleteProof = { password: string } | { provider: 'google' | 'apple'; id_token: string; nonce?: string };
+export type DeleteProof = { password: string } | { provider: 'google' | 'apple' | 'clerk'; id_token: string; nonce?: string };
 
 export async function deleteAccount(proof: DeleteProof): Promise<void> {
   try {
