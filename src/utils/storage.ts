@@ -32,4 +32,6 @@ export const STORAGE_KEYS = {
   institution: 'lexi.institution.v1',
   /** The app (student, lecturer, School Board) each account last used on this phone. */
   roleByAccount: 'lexi.roleByAccount.v1',
+  /** When each account allowed sending its study material to AI companies. */
+  aiPermission: 'lexi.aiPermission.v1',
 } as const;
