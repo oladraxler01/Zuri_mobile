@@ -126,6 +126,7 @@ function AppShell() {
         <Stack.Screen name="admin" />
         <Stack.Screen name="billing/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="billing/done" options={{ animation: 'none' }} />
+        <Stack.Screen name="sso-callback" options={{ animation: 'none' }} />
         <Stack.Screen name="status/[kind]" options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack>
       <OfflineBanner />

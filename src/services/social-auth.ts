@@ -3,11 +3,15 @@ import type * as AppleAuthenticationModule from 'expo-apple-authentication';
 import type * as CryptoModule from 'expo-crypto';
 import type * as GoogleSignInModule from '@react-native-google-signin/google-signin';
 import { ApiError, apiRequest, saveSession, type AuthUser } from '@/services/api-client';
+import { clerkToken, isClerkEnabled } from '@/services/clerk-auth';
 import { claimLocalData } from '@/utils/account-owner';
 import { reportError } from '@/services/monitoring';
 
 /**
- * Continue with Google / Apple, without any third-party auth service.
+ * Continue with Google / Apple.
+ *
+ * With EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY set, Clerk opens both (clerk-auth.ts) and the
+ * server checks Clerk's token. Without it, the phone talks to them directly:
  *
  * Google's or Apple's own sheet gives us an ID token; the Zuri API checks it
  * against their public keys and signs the student in (docs/api/SOCIAL_SIGN_IN.md
@@ -28,7 +32,7 @@ export type SocialSignInResult =
 
 /** What DELETE /users/me needs from a fresh Google / Apple sign-in. */
 export interface SocialProof {
-  provider: SocialProvider;
+  provider: SocialProvider | 'clerk';
   id_token: string;
   nonce?: string;
 }
@@ -62,13 +66,17 @@ const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
 
 /** Google needs its client IDs in the build; without them the button is hidden. */
 export function isGoogleSignInAvailable(): boolean {
-  if (Platform.OS === 'web' || !GOOGLE_WEB_CLIENT_ID) return false;
+  if (Platform.OS === 'web') return false;
+  if (isClerkEnabled()) return true;
+  if (!GOOGLE_WEB_CLIENT_ID) return false;
   if (Platform.OS === 'ios' && !GOOGLE_IOS_CLIENT_ID) return false;
   return nativeGoogle() !== null;
 }
 
-/** Sign in with Apple exists on iPhone and iPad only. */
+/** Through Clerk, Apple works on every phone; its own sheet exists on iPhone and iPad only. */
 export async function isAppleSignInAvailable(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  if (isClerkEnabled()) return true;
   const apple = Platform.OS === 'ios' ? nativeApple() : null;
   if (!apple || !nativeCrypto()) return false;
   return apple.isAvailableAsync().catch(() => false);
@@ -172,7 +180,13 @@ async function appleCredential(): Promise<ProviderCredential | null> {
   }
 }
 
+async function clerkCredential(provider: SocialProvider): Promise<ProviderCredential | null> {
+  const token = await clerkToken(provider);
+  return token ? { provider: 'clerk', id_token: token } : null;
+}
+
 function credentialFor(provider: SocialProvider) {
+  if (isClerkEnabled()) return clerkCredential(provider);
   return provider === 'google' ? googleCredential() : appleCredential();
 }
 
