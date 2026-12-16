@@ -13,7 +13,8 @@
       "bundleIdentifier": "com.zurilearn.app",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Zuri lets you choose photos, such as a picture of your timetable or notes, to read and turn into study material."
       }
     },
     "android": {
