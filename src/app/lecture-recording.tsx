@@ -209,13 +209,9 @@ export default function LectureRecordingScreen() {
       return;
     }
     try {
-      try {
-        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: true });
-      } catch (modeError) {
-        // Background recording isn't allowed in Expo Go or without the background-audio capability.
-        console.warn('[recording] background audio mode refused, recording in the foreground only', modeError);
-        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      }
+      // Foreground only. Background recording needs enableBackgroundRecording in app.json
+      // (and a Google Play declaration); asked for without it, Android refuses to record.
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       try {
         await recorder.prepareToRecordAsync();
       } catch (prepareError) {
@@ -680,7 +676,7 @@ function PermissionView({ denied, onAllow }: { denied: boolean; onAllow: () => v
     <PermissionState
       icon="mic-outline"
       title="Allow microphone access"
-      message="The microphone is used only while you’re recording a lecture. Recordings stay on your phone until you choose to process them."
+      message="The microphone is used only while you’re recording a lecture. For live text, your phone’s own speech service (Google or Apple) may process the audio online."
       deniedMessage="The microphone is turned off for this app. Turn it on in your phone’s settings, then come back."
       denied={denied}
       allowLabel="Allow microphone"

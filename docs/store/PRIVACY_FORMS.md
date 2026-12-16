@@ -59,15 +59,14 @@ In the app: Settings → Account → Delete account. If you pay through Google P
 | Permission | Why |
 |---|---|
 | `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` | Recording lectures, playing them back |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Keeps a recording going when the screen locks. **Needs a declaration and a video.** |
 | `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED` | Reminders |
 | `com.android.vending.BILLING` | Zuri Plus |
 | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Network |
 | `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` | Android 12L and older only |
 
-`FOREGROUND_SERVICE_MEDIA_PLAYBACK` and `SYSTEM_ALERT_WINDOW` (draw over other apps) are gone from preview and production builds. Version 1.3.0 build 5 still has both, so **upload a newer build**. Google's own libraries (Firebase and others) can add a few more when the app is built: check the real list in App bundle explorer → Permissions.
+`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` and `SYSTEM_ALERT_WINDOW` (draw over other apps) are gone from preview and production builds. Version 1.3.0 build 5 still has them, so **upload a newer build**. Google's own libraries (Firebase and others) can add a few more when the app is built: check the real list in App bundle explorer → Permissions.
 
-For the recording video: live transcription pauses when the app leaves the screen, so use a phone and mode where recording really continues after locking it.
+Recording is foreground-only: the app keeps the screen on, and live transcription pauses if the student switches apps. Before adding screen-off recording, the server must be able to turn an audio file into notes; then set `enableBackgroundRecording` back on, and complete Play's foreground-service declaration with a video.
 
 ## Apple: App Store Connect → App Privacy
 

@@ -2,6 +2,8 @@
  * Google Play readiness: working legal links, the 18+ wording, a Report option on
  * AI study material, "Ask classmates" hidden, an honest calendar, and Android config.
  */
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import React from 'react';
 import { Linking } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -252,8 +254,11 @@ describe('Android config', () => {
     expect(blocked(undefined, 'development')).not.toContain(overlay);
   });
 
-  it('records in the background but does not play in the background', () => {
+  it('asks for no background audio, so Google Play needs no foreground-service declaration', () => {
     const [, audio] = expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-audio');
-    expect(audio).toMatchObject({ enableBackgroundRecording: true, enableBackgroundPlayback: false });
+    expect(audio).toMatchObject({ enableBackgroundRecording: false, enableBackgroundPlayback: false });
+    // With the permission gone, asking for it makes Android refuse to record at all.
+    const screenCode = readFileSync(join(__dirname, '../app/lecture-recording.tsx'), 'utf8');
+    expect(screenCode).not.toContain('allowsBackgroundRecording: true');
   });
 });
