@@ -15,6 +15,8 @@ import { courseMastery, LEVEL_LABEL, type MasteryLevel } from '@/utils/mastery';
 import { searchTranscript } from '@/utils/transcript-search';
 import { formatClock } from '@/utils/time';
 import { StateView } from '@/components/states/state-view';
+import { questionText } from '@/components/lecture/quiz-tab';
+import { ReportAnswer } from '@/components/report-answer';
 import { MarkdownText } from '@/components/markdown-text';
 import { askZuri } from '@/services/ai-api';
 import { sendStudySession } from '@/services/progress-api';
@@ -203,6 +205,12 @@ export default function StudySessionScreen() {
             {flipped && <Text style={styles.rateHint}>How did you do?</Text>}
           </>
         )}
+        <ReportAnswer
+          key={item.key}
+          text={item.kind === 'question' ? questionText(item.q) : `${item.card.question}\n${item.card.answer}`}
+          surface={item.kind === 'question' ? 'quiz' : 'flashcards'}
+          refId={item.source.id}
+        />
       </ScrollView>
 
       <View style={styles.footer}>
@@ -312,6 +320,7 @@ function Tutor({
       {ai.text ? (
         <View style={styles.aiBox}>
           <MarkdownText text={ai.text} style={styles.tutorStep} />
+          <ReportAnswer text={ai.text} surface="chat" refId={item.source.id} />
         </View>
       ) : ai.busy ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

@@ -10,12 +10,14 @@ Create the account first, on the VM, from the backend repo's `infra/` folder:
 bash scripts/create_review_account.sh
 ```
 
-It prints the email and password. Put them in the sign-in fields of both forms, and don't use that account yourself in a way that deletes it before review ends.
+Not known from the code: whether this account already exists on production, and who has its password. Check before you submit.
+
+The script prints the email and password. Put them in the sign-in fields of both forms, and don't use that account yourself in a way that deletes it before review ends.
 
 ---
 
 ```
-Zuri is a study app for university students. Sign in with the account above
+Zuri is a study app for university students aged 18 and over. Sign in with the account above
 (no verification code is needed for it).
 
 The account starts empty, like a new student's. To see the main features:
@@ -33,18 +35,27 @@ The account starts empty, like a new student's. To see the main features:
 
 2. Lecture recording: open a class and tap Record. Speak for 30 seconds or so,
    then stop. Zuri transcribes it and makes notes. The microphone is only used
-   while recording.
+   while recording. A notification shows while a recording continues in the
+   background.
 
 3. Ask: tap Ask and ask a question about the course. Each AI answer has a
-   "Report" link for wrong or offensive answers.
+   "Report" link for wrong or offensive answers. The same link is on AI
+   summaries, notes, quizzes and flashcards.
 
-4. Materials: upload any PDF to get a summary, a quiz and flashcards.
+4. Materials: upload a PDF or text file to get a summary, a quiz and flashcards.
 
 5. Account deletion: Settings > Account > Delete account (asks for the
-   password, then deletes the account and all data on the server).
+   password, then deletes the account and its data from the server).
+
+6. Privacy policy and terms: Settings > Privacy & data.
 
 Notifications are optional and only remind students about their classes and
-study sessions. There are no ads, purchases or tracking.
+study sessions. There are no ads and no tracking.
+
+Purchases: the app has one optional subscription, Zuri Plus (more AI use each
+month), under Profile > Your plan. It is sold only through the store's own
+billing (Google Play or the App Store). If no upgrade button shows there, the
+subscription is not on sale yet. Everything above works without it.
 
 Support: support@zurilearn.com
 ```

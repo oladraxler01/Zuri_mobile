@@ -10,6 +10,7 @@ import { login, resendVerification, setPendingSignIn } from '@/services/auth-api
 import { useSocialSignIn } from '@/hooks/use-social-sign-in';
 import { useAfterSignIn } from '@/hooks/use-after-sign-in';
 import { isValidEmail } from '@/utils/validation';
+import { AgeAndTermsNote } from '@/components/age-and-terms-note';
 import { makeStyles, useTheme } from '@/theme';
 
 export default function SignInScreen() {
@@ -210,8 +211,9 @@ export default function SignInScreen() {
                 <View style={styles.dividerLine} />
               </View>
 
-              {/* Social Buttons */}
+              {/* Social Buttons. A first sign-in with Google or Apple creates an account. */}
               <View style={styles.socialGroup}>
+                <AgeAndTermsNote />
                 {social.google && (
                   <Pressable
                     style={({ pressed }) => [styles.socialButton, pressed && styles.socialButtonPressed]}

@@ -1,6 +1,6 @@
 # Privacy forms: what to answer
 
-These answers match what the app and server actually do (checked against the code on 26 Nov 2026) and the privacy policy at https://zurilearn.com/app-privacy. If you add a feature that collects something new, update this file, the policy and both forms.
+Checked against the app, the server code and the live pages on 16 Dec 2026. **UNKNOWN** means the code can't prove it: ask the owner, don't guess. If you add a feature that collects something new, update this file, the policy and both forms.
 
 ## Google Play: App content
 
@@ -9,37 +9,65 @@ These answers match what the app and server actually do (checked against the cod
 **Is all of the user data collected by your app encrypted in transit?** Yes.
 **Do you provide a way for users to request that their data is deleted?** Yes. Delete-account URL: https://zurilearn.com/delete-account
 
-**Data shared:** none. (Sending data to services that process it for us, like hosting, AI and crash reporting, is not "sharing" under Google's definition.)
+**Data collected.** "Required" means users can't turn it off.
 
-**Data collected.** Mark each one "Collected", "Not shared" and "Required" (users can't turn it off), unless the line says otherwise:
+| Category → type | Required? | Purposes | Notes |
+|---|---|---|---|
+| Personal info → Name | Required | App functionality, Account management | |
+| Personal info → Email address | Required | App functionality, Account management | Also an optional school email. |
+| Personal info → User IDs | Required | App functionality, Account management | Zuri ID, and the Google / Apple / Clerk account ID if they sign in that way. |
+| Personal info → Other info | Required | App functionality, Personalisation | School, department and level. |
+| Financial info → Purchase history | Optional | App functionality, Account management | Declare it once Zuri Plus is on sale. The server keeps Google Play purchase records. Card details never reach Zuri. |
+| Audio → Voice or sound recordings | Optional | App functionality | Only when the user taps record. |
+| Photos and videos → Photos | Optional | App functionality | Timetable photos. Do **not** mark "processed ephemerally": they go to an AI company and how long it keeps them is UNKNOWN. |
+| Files and docs → Files and docs | Optional | App functionality | Uploaded PDF and text files. |
+| App activity → App interactions | Required | App functionality, Personalisation | Quiz results, progress and streaks for the study plan. |
+| App activity → In-app search history | Optional | App functionality | Paper searches are sent to OpenAlex. |
+| App activity → Other user-generated content | Optional | App functionality, Personalisation | Questions and AI chats, notes, reports, research projects. |
+| App info and performance → Crash logs | Required | Analytics | Sentry, with no personal info sent. There is no off switch. |
+| App info and performance → Diagnostics | Required | Analytics | App version, errors, and performance traces from 10% of sessions. |
+| Device or other IDs | Required | App functionality | An ID the app makes for itself, sent with every change it saves. Also the push token, if the user allows notifications. |
 
-| Category → type | Purposes | Notes |
-|---|---|---|
-| Personal info → Name | App functionality, Account management | |
-| Personal info → Email address | App functionality, Account management | |
-| Personal info → User IDs | App functionality, Account management | Includes the Google / Apple account ID if they sign in with one. |
-| Audio → Voice or sound recordings | App functionality | **Optional.** Only when the user taps record. |
-| Photos and videos → Photos | App functionality | **Optional.** Timetable photos. Mark "processed ephemerally": they're read and not kept. |
-| Files and docs → Files and docs | App functionality | **Optional.** Uploaded slides, notes and past questions. |
-| App activity → Other user-generated content | App functionality, Personalisation | Questions and AI chats, notes, reports. |
-| App activity → App interactions | App functionality, Personalisation | Quiz results, progress and streaks for the study plan. |
-| App info and performance → Crash logs | App functionality (analytics: no) | Sentry, with no personal info sent. |
-| App info and performance → Diagnostics | App functionality | App version, errors. |
-| Device or other IDs | App functionality | Push notification token. **Optional** (only if the user allows notifications). |
+Not collected: location, contacts, calendar, SMS, call logs, card or bank details, health, web history, installed apps, advertising ID, date of birth (sign-up only asks people to confirm they're 18 or over; nothing about age is stored).
 
-Not collected: location, contacts, calendar, SMS, call logs, financial info, health, web history, advertising ID.
+**Data shared:** probably none. Sending data to a company that only processes it for us (hosting, AI, sign-in, crash reports) isn't "sharing" under Google's definition. Two open points before you answer:
+- **Live transcription** hands lecture audio to the phone's own speech recognition (Google on most Android phones), which may use the cloud. The microphone screen doesn't say so. Either add a notice there or declare voice recordings as shared.
+- **AI companies:** whether the OpenRouter account has training and data logging turned off is **UNKNOWN**.
+
+**The live policy (https://zurilearn.com/app-privacy, dated 26 Nov 2026) must match this form before you submit.** It doesn't mention yet: Clerk, the phone's speech recognition, AI model makers other than Google, the app-made device ID, the IP address and device name in the signed-in devices list, purchase records, OpenAlex, or backups. The terms also say Zuri is "free to use for now"; change that before selling Zuri Plus.
 
 ### Other App content items
-- **Privacy policy:** https://zurilearn.com/app-privacy
+- **Privacy policy:** https://zurilearn.com/app-privacy (not `/privacy`, which covers only the waitlist). The app links to it from the welcome, create-account and sign-in screens, Settings → Privacy & data, and Zuri Plus.
 - **Ads:** No, the app does not contain ads.
-- **App access:** All or some functionality is restricted. Add the reviewer email and password from `infra/scripts/create_review_account.sh` (backend repo), and paste the instructions from `REVIEWER_NOTES.md`.
-- **Content rating (IARC questionnaire):** Category: Education / Reference. Violence, sexual content, language, drugs, gambling: all **No**. User interaction: users don't communicate with each other in the app → **No**. Shares location: **No**. Digital purchases: **No**. Expect a rating of Everyone / PEGI 3.
-- **Target audience:** **18 and over**. University students. Choosing under-18 brings in the Families policy, which you don't need.
+- **App access:** All or some functionality is restricted. Add the reviewer email and password from `infra/scripts/create_review_account.sh` (backend repo), and paste the instructions from `REVIEWER_NOTES.md`. Whether the account exists on production yet is **UNKNOWN**.
+- **Content rating (IARC questionnaire):** Category: Education / Reference. Violence, sexual content, language, drugs, gambling: all **No**. User interaction: **No** while "Ask classmates" is off (`src/constants/features.ts`); change it to Yes before turning that on. Shares location: **No**. Digital purchases: **Yes** if Zuri Plus will be on sale. AI-generated content, if asked: **Yes**.
+- **Target audience:** **18 and over only** (owner's decision, Dec 2026; 13+ may come later). Don't tick any younger group. Sign-up asks people to confirm they're 18 or over. The live terms and policy still let under-18s use Zuri with a parent's permission: change them to 18+ before submitting.
 - **News app:** No.
-- **Government app:** No.
-- **Financial features:** none.
+- **Government app:** No (the code shows no link; the owner should confirm).
+- **Financial features:** none. A study subscription isn't a financial service.
 - **Health:** No.
-- **AI-generated content:** Yes. Users can report offensive or wrong output in the app (the Report link under answers, sent to `POST /academic/ai-reports`).
+- **Advertising ID:** No. After uploading, confirm in App bundle explorer → Permissions.
+- **AI-generated content:** Yes. Users can report wrong or offensive output in the app. The Report link is on chat answers, lecture summaries, key points, notes, quizzes and flashcards, material summaries, concepts, quizzes, flashcards and exam questions, study sessions, and research overviews. Reports go to `POST /academic/ai-reports`. Who reads them, and how often, is **UNKNOWN**.
+
+### Purchases
+The app contains one subscription, Zuri Plus. On Android it is sold only through Google Play Billing. The upgrade button stays hidden until the server is set up for both Google Play and the App Store. Whether it will be on sale at launch is **UNKNOWN**.
+
+### Account deletion
+In the app: Settings → Account → Delete account. If you pay through Google Play, the screen says to cancel the subscription first. Two things aren't covered by "everything is gone within 24 hours": server backups are kept for 7 days by default (how long any cloud copy is kept is **UNKNOWN**), and the server doesn't delete the Clerk sign-in record. Fix these or say so in the policy.
+
+### Permissions (builds made after 16 Dec 2026)
+| Permission | Why |
+|---|---|
+| `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` | Recording lectures, playing them back |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Keeps a recording going when the screen locks. **Needs a declaration and a video.** |
+| `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED` | Reminders |
+| `com.android.vending.BILLING` | Zuri Plus |
+| `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Network |
+| `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` | Android 12L and older only |
+
+`FOREGROUND_SERVICE_MEDIA_PLAYBACK` and `SYSTEM_ALERT_WINDOW` (draw over other apps) are gone from preview and production builds. Version 1.3.0 build 5 still has both, so **upload a newer build**. Google's own libraries (Firebase and others) can add a few more when the app is built: check the real list in App bundle explorer → Permissions.
+
+For the recording video: live transcription pauses when the app leaves the screen, so use a phone and mode where recording really continues after locking it.
 
 ## Apple: App Store Connect → App Privacy
 
@@ -51,16 +79,18 @@ For every type below: **Used to track you: No.** (Zuri doesn't track people acro
 |---|---|---|
 | Contact Info → Name | App Functionality | Yes |
 | Contact Info → Email Address | App Functionality | Yes |
+| Purchases → Purchase History | App Functionality | Yes (once Zuri Plus is on sale) |
 | User Content → Audio Data | App Functionality | Yes |
 | User Content → Photos or Videos | App Functionality | Yes |
 | User Content → Other User Content | App Functionality | Yes (chats, notes, uploads, reports) |
 | Identifiers → User ID | App Functionality | Yes |
-| Identifiers → Device ID | App Functionality | Yes (push token) |
+| Identifiers → Device ID | App Functionality | Yes (an ID the app makes for itself, and the push token) |
 | Usage Data → Product Interaction | App Functionality | Yes (progress, quiz results) |
+| Search History | App Functionality | Yes (paper searches, sent to OpenAlex) |
 | Diagnostics → Crash Data | App Functionality | **No** (Sentry runs with `sendDefaultPii: false`) |
 | Diagnostics → Other Diagnostic Data | App Functionality | No |
 
-Not collected: location, health, financial info, contacts, browsing or search history, purchases, sensitive info.
+Not collected: location, health, card or bank details, contacts, browsing history, sensitive info.
 
 ### Other Apple answers
 - **Privacy Policy URL:** https://zurilearn.com/app-privacy

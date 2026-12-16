@@ -10,7 +10,7 @@ import { UI } from '@/constants/zuri-ui';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useLectures } from '@/context/lectures-context';
 import { formatDuration, formatLectureDate } from '@/utils/time';
-import { lectureTitle } from '@/components/lecture/lecture-card';
+import { lectureRef, lectureTitle } from '@/components/lecture/lecture-card';
 import { ProcessingView, FailedView, CompleteView, WaitingView } from '@/components/lecture/processing-view';
 import { OverviewTab } from '@/components/lecture/overview-tab';
 import { TranscriptTab } from '@/components/lecture/transcript-tab';
@@ -276,7 +276,7 @@ export default function LectureScreen() {
                 onSeek={seek}
               />
             )}
-            {tab === 'notes' && <NotesTab notes={lecture.analysis.notes} />}
+            {tab === 'notes' && <NotesTab notes={lecture.analysis.notes} refId={lectureRef(lecture)} />}
             {tab === 'class' && isLecturer && (
               <ClassTab
                 lecture={lecture}
@@ -287,6 +287,7 @@ export default function LectureScreen() {
             {tab === 'questions' && (
               <QuizTab
                 questions={lecture.analysis.questions}
+                refId={lectureRef(lecture)}
                 onAnswer={(q, correct) =>
                   progress.log({
                     type: 'quiz-answer',

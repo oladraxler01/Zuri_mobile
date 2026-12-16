@@ -17,6 +17,7 @@ import {
 } from '@/services/auth-api';
 import { isValidEmail } from '@/utils/validation';
 import { useSocialSignIn } from '@/hooks/use-social-sign-in';
+import { AgeAndTermsNote } from '@/components/age-and-terms-note';
 import { makeStyles, useTheme } from '@/theme';
 
 export default function SignUpScreen() {
@@ -210,6 +211,9 @@ export default function SignUpScreen() {
                 {formError}
               </Text>
             )}
+
+            {/* Covers Continue with Google / Apple below too */}
+            <AgeAndTermsNote />
 
             {/* Continue Button */}
             <Pressable

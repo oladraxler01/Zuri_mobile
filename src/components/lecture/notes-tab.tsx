@@ -4,10 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
 import type { NoteSection } from '@/types/lecture';
+import { ReportAnswer } from '@/components/report-answer';
 import { tabStyles as t } from './tab-styles';
 
 /** Structured lecture notes: headed sections of short points. */
-export function NotesTab({ notes }: { notes: NoteSection[] }) {
+export function NotesTab({ notes, refId }: { notes: NoteSection[]; refId?: string }) {
   if (!notes.length) {
     return (
       <View style={t.empty}>
@@ -31,6 +32,7 @@ export function NotesTab({ notes }: { notes: NoteSection[] }) {
               <Text style={styles.pointText}>{point}</Text>
             </View>
           ))}
+          <ReportAnswer text={[section.heading, ...section.points].join('\n')} surface="notes" refId={refId} />
         </View>
       ))}
     </ScrollView>

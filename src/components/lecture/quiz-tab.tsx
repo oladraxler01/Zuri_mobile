@@ -4,18 +4,31 @@ import { Ionicons } from '@expo/vector-icons';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
 import type { LectureQuestion } from '@/types/lecture';
+import { ReportAnswer } from '@/components/report-answer';
 import { tabStyles as t } from './tab-styles';
 
 interface Props {
   questions: LectureQuestion[];
+  /** The lecture or material these came from, sent with a report. */
+  refId?: string;
   best?: { score: number; total: number };
   onFinish: (score: number, total: number) => void;
   /** called once per question when its answer is checked */
   onAnswer?: (question: LectureQuestion, correct: boolean, chosenIndex: number) => void;
 }
 
+/** The whole question as a reviewer needs to see it. */
+export function questionText(q: LectureQuestion): string {
+  return [
+    q.question,
+    ...q.options.map((o, i) => `${String.fromCharCode(65 + i)}. ${o}`),
+    `Answer: ${q.options[q.correctIndex] ?? ''}`,
+    q.explanation,
+  ].join('\n');
+}
+
 /** One question at a time → instant feedback → results with review. */
-export function QuizTab({ questions, best, onFinish, onAnswer }: Props) {
+export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
   const [started, setStarted] = useState(false);
   const [idx, setIdx] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -107,6 +120,7 @@ export function QuizTab({ questions, best, onFinish, onAnswer }: Props) {
                   Answer: <Text style={{ color: UI.success }}>{q.options[q.correctIndex]}</Text>
                 </Text>
                 <Text style={styles.reviewExplain}>{q.explanation}</Text>
+                <ReportAnswer text={questionText(q)} surface="quiz" refId={refId} />
               </View>
             );
           })}
@@ -198,6 +212,7 @@ export function QuizTab({ questions, best, onFinish, onAnswer }: Props) {
           <Text style={styles.feedbackText}>{q.explanation}</Text>
         </View>
       )}
+      <ReportAnswer key={q.id} text={questionText(q)} surface="quiz" refId={refId} />
 
       <Pressable
         style={({ pressed }) => [t.primaryBtn, { marginTop: 20 }, selected === null && { opacity: 0.4 }, pressed && t.pressed]}

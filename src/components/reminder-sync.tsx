@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import * as Notifications from 'expo-notifications';
+import { FEATURES } from '@/constants/features';
 import { useSession } from '@/context/session-context';
 import { useAcademic } from '@/context/academic-context';
 import { usePlanner } from '@/context/planner-context';
@@ -74,7 +75,7 @@ export function ReminderSync() {
         router.push({ pathname: '/upcoming-lecture', params: { slotId: data.slotId } } as unknown as Href);
       } else if (typeof data.assessmentId === 'string') {
         router.push(`/assessment/${data.assessmentId}` as Href);
-      } else if ((data.type === 'classmate_request' || data.type === 'classmate_share') && typeof data.request_id === 'string') {
+      } else if (FEATURES.classmates && (data.type === 'classmate_request' || data.type === 'classmate_share') && typeof data.request_id === 'string') {
         // Server push from "Ask classmates" (BACKEND_REQUESTS #25).
         router.push({ pathname: '/classmates/[id]', params: { id: data.request_id } } as unknown as Href);
       }

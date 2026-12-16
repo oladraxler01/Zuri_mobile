@@ -8,6 +8,8 @@ import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
+import { FEATURES } from '@/constants/features';
+import { PRIVACY_URL, TERMS_URL } from '@/constants/legal';
 import { useAcademic } from '@/context/academic-context';
 import { useSession } from '@/context/session-context';
 import { useLectures } from '@/context/lectures-context';
@@ -433,7 +435,7 @@ function Privacy() {
 
   return (
     <>
-      <ClassmatesPrivacy />
+      {FEATURES.classmates && <ClassmatesPrivacy />}
       <Panel title="What’s stored">
         <Text style={styles.body}>
           Your profile, courses, timetable, {lectures.length} lectures, {materials.length} materials, deadlines, learning history, conversations and
@@ -446,6 +448,11 @@ function Privacy() {
         <ListRow icon="trash-outline" title="Delete all my data" subtitle="Remove everything from this phone and sign out" onPress={() => setConfirm(true)} />
       </Panel>
       {!!msg && <Text style={styles.hint}>{msg}</Text>}
+      <Panel title="Legal">
+        <ListRow icon="shield-checkmark-outline" title="Privacy policy" subtitle="What Zuri collects, why, and your choices" onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} />
+        <Divider />
+        <ListRow icon="document-text-outline" title="Terms" subtitle="The rules for using Zuri" onPress={() => Linking.openURL(TERMS_URL).catch(() => {})} />
+      </Panel>
       <ConfirmSheet
         visible={confirm}
         title="Delete all your data?"

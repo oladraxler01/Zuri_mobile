@@ -1,5 +1,7 @@
 # Store listing text
 
+Zuri launches for people aged **18 and over only**.
+
 Copy these into Play Console (Grow → Store presence → Main store listing) and App Store Connect (the app's version page). The App Store fields are also in `store.config.json`, so `eas metadata:push` can fill them for you.
 
 ## App name

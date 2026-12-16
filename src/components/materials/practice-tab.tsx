@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/theme';
 import { QuizTab } from '@/components/lecture/quiz-tab';
+import { ReportAnswer } from '@/components/report-answer';
 import { Segmented } from '@/components/ui/chip';
 import { StateView } from '@/components/states/state-view';
 import { AIQuotaNote } from '@/components/ai-quota-note';
@@ -158,6 +159,7 @@ export function PracticeTab({ analysis, serverId, onSave, onAnswer, onCard }: Pr
         <View>
           <QuizTab
             questions={analysis.questions}
+            refId={serverId}
             best={analysis.lastAttempt ? { score: analysis.lastAttempt.score, total: analysis.lastAttempt.maxScore } : undefined}
             onFinish={finishQuiz}
             onAnswer={(q, correct, pick) => {
@@ -168,15 +170,23 @@ export function PracticeTab({ analysis, serverId, onSave, onAnswer, onCard }: Pr
           {!!result && <Text style={[styles.body, { paddingHorizontal: space[5], marginTop: space[2] }]}>{result}</Text>}
         </View>
       ) : mode === 'flashcards' ? (
-        <FlashcardDeck cards={analysis.flashcards!} onCard={onCard} />
+        <FlashcardDeck cards={analysis.flashcards!} refId={serverId} onCard={onCard} />
       ) : (
-        <ExamList questions={analysis.examQuestions!} />
+        <ExamList questions={analysis.examQuestions!} refId={serverId} />
       )}
     </View>
   );
 }
 
-function FlashcardDeck({ cards, onCard }: { cards: NonNullable<MaterialAnalysis['flashcards']>; onCard: Props['onCard'] }) {
+function FlashcardDeck({
+  cards,
+  refId,
+  onCard,
+}: {
+  cards: NonNullable<MaterialAnalysis['flashcards']>;
+  refId?: string;
+  onCard: Props['onCard'];
+}) {
   const styles = useStyles();
   const { colors, space } = useTheme();
   const [i, setI] = useState(0);
@@ -220,6 +230,7 @@ function FlashcardDeck({ cards, onCard }: { cards: NonNullable<MaterialAnalysis[
         <Text style={styles.cardText}>{flipped ? card.back : card.front}</Text>
         {!flipped && <Text style={styles.hint}>Tap to see the answer</Text>}
       </Pressable>
+      <ReportAnswer key={i} text={`${card.front}\n${card.back}`} surface="flashcards" refId={refId} />
       {flipped && (
         <View style={styles.row}>
           <Pressable style={[styles.btn, styles.btnSoft]} onPress={() => answer(false)}>
@@ -234,7 +245,7 @@ function FlashcardDeck({ cards, onCard }: { cards: NonNullable<MaterialAnalysis[
   );
 }
 
-function ExamList({ questions }: { questions: NonNullable<MaterialAnalysis['examQuestions']> }) {
+function ExamList({ questions, refId }: { questions: NonNullable<MaterialAnalysis['examQuestions']>; refId?: string }) {
   const styles = useStyles();
   const { colors, space } = useTheme();
   const [open, setOpen] = useState<Set<number>>(new Set());
@@ -273,6 +284,8 @@ function ExamList({ questions }: { questions: NonNullable<MaterialAnalysis['exam
               )}
             </View>
           )}
+          {/* The server has no "exam" surface; these are practice questions, so they go in as "quiz". */}
+          <ReportAnswer text={[q.question, q.modelAnswer, ...q.markingGuide].filter(Boolean).join('\n')} surface="quiz" refId={refId} />
         </View>
       ))}
     </View>

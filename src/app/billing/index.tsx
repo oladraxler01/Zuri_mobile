@@ -7,6 +7,7 @@ import { Button, Card, Chip, Skeleton, StateView, Text, makeStyles, useTheme } f
 import { ScreenShell } from '@/components/dashboard';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { ApiError } from '@/services/api-client';
+import { PRIVACY_URL, TERMS_URL } from '@/constants/legal';
 import {
   BILLING_RETURN_URL,
   billingErrorAction,
@@ -338,11 +339,11 @@ export default function PlanScreen() {
                 <Text variant="caption" color="text-subtle" style={styles.terms}>
                   Zuri Plus is a monthly subscription. It renews automatically until you cancel it in your{' '}
                   {Platform.OS === 'ios' ? 'App Store' : 'Google Play'} settings, at least 24 hours before the end of the month.{' '}
-                  <Text variant="caption" color="accent-text" onPress={() => Linking.openURL('https://zurilearn.com/terms')} accessibilityRole="link">
+                  <Text variant="caption" color="accent-text" onPress={() => Linking.openURL(TERMS_URL)} accessibilityRole="link">
                     Terms of use
                   </Text>
                   {' · '}
-                  <Text variant="caption" color="accent-text" onPress={() => Linking.openURL('https://zurilearn.com/privacy')} accessibilityRole="link">
+                  <Text variant="caption" color="accent-text" onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link">
                     Privacy policy
                   </Text>
                 </Text>

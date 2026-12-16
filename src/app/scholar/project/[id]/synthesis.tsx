@@ -6,6 +6,7 @@ import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { ED, EdPage, Masthead, Rule, SectionHead, edStyles } from '@/components/research/editorial';
 import { EmptyState } from '@/components/states/state-view';
+import { ReportAnswer } from '@/components/report-answer';
 import { buildSynthesis, formatCitation, inText } from '@/utils/research';
 import { askZuri } from '@/services/ai-api';
 import { MarkdownText } from '@/components/markdown-text';
@@ -87,6 +88,7 @@ export default function SynthesisScreen() {
               <>
                 <Text style={styles.groupLabel}>ZURI’S OVERVIEW OF YOUR EVIDENCE</Text>
                 <MarkdownText text={overview.text} style={edStyles.serifBody} />
+                <ReportAnswer text={overview.text} surface="other" refId={project.id} />
                 <Pressable onPress={() => Share.share({ message: overview.text })} style={{ alignSelf: 'flex-start' }}>
                   <Text style={styles.cite}>Share overview</Text>
                 </Pressable>

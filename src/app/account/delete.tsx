@@ -3,6 +3,7 @@ import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Linkin
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useTheme } from '@/theme';
+import { DELETE_ACCOUNT_URL } from '@/constants/legal';
 import { ScreenShell, Panel } from '@/components/dashboard';
 import { deleteAccount, type DeleteProof } from '@/services/auth-api';
 import {
@@ -189,7 +190,7 @@ export default function DeleteAccountScreen() {
               </>
             )}
             <Pressable
-              onPress={() => Linking.openURL('https://zurilearn.com/delete-account')}
+              onPress={() => Linking.openURL(DELETE_ACCOUNT_URL)}
               style={styles.linkWrap}
               accessibilityRole="link"
             >

@@ -40,8 +40,9 @@ jest.mock('@/context/lecturer-context', () => ({
 }));
 jest.mock('@/context/academic-context', () => ({ useAcademic: () => ({ setAcademicInfo: jest.fn() }) }));
 jest.mock('@/hooks/use-zuri-fonts', () => ({ useZuriFonts: () => [true] }));
+let mockGoogle = false;
 jest.mock('@/hooks/use-social-sign-in', () => ({
-  useSocialSignIn: () => ({ google: false, apple: false, any: false, busy: null, signIn: jest.fn() }),
+  useSocialSignIn: () => ({ google: mockGoogle, apple: false, any: mockGoogle, busy: null, signIn: jest.fn() }),
 }));
 jest.mock('@/utils/account-owner', () => ({ startFreshForNewAccount: jest.fn(() => Promise.resolve()) }));
 jest.mock('expo-file-system', () => ({ Directory: jest.fn(), Paths: {} }));
@@ -73,6 +74,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
   mockParams = {};
+  mockGoogle = false;
   mockSession.role = null;
   mockSession.user = null;
   mockLecturerOnboarded = false;
@@ -117,6 +119,25 @@ describe('Sign up', () => {
       expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/onboarding/verify', params: { email: 'new@x.com', userId: 'u2' } })
     );
     expect(alertSpy).not.toHaveBeenCalled();
+  });
+});
+
+// ─── 18 and over, wherever an account can be created ──────────────
+
+describe('Age and terms', () => {
+  const NOTE = /By creating an account you confirm you’re 18 or over and agree to the/;
+
+  it('the create-account screen says so, and asks for no date of birth', async () => {
+    await render(<SignUpScreen />);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(screen.queryByPlaceholderText(/birth|age/i)).toBeNull();
+  });
+
+  it('the sign-in screen says so when Google or Apple could create an account', async () => {
+    mockGoogle = true;
+    await render(<SignInScreen />);
+    expect(screen.getByLabelText('Continue with Google')).toBeTruthy();
+    expect(screen.getByText(NOTE)).toBeTruthy();
   });
 });
 

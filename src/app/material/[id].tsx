@@ -9,6 +9,7 @@ import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
+import { FEATURES } from '@/constants/features';
 import { useMaterials } from '@/context/materials-context';
 import { useAcademic } from '@/context/academic-context';
 import { categoryLabel, fileIcon, formatSize } from '@/components/materials/material-card';
@@ -251,6 +252,11 @@ export default function MaterialScreen() {
                         {!!c.summary && <Text style={styles.cardBody}>{c.summary}</Text>}
                       </View>
                     ))}
+                    <ReportAnswer
+                      text={a.concepts.map((c) => [c.title, c.summary].filter(Boolean).join(': ')).join('\n')}
+                      surface="summary"
+                      refId={m.serverId}
+                    />
                   </View>
                 ) : (
                   <StateView compact icon="bulb-outline" title="No concepts found" message="Add headings (# Heading) to text files to have them listed here." />
@@ -435,12 +441,16 @@ function Settings({
           <Chip key={c.id} label={c.code} on={m.courseId === c.id} onPress={() => onChange({ courseId: c.id, courseCode: c.code })} />
         ))}
       </View>
-      <Text style={styles.label}>WHO CAN SEE IT</Text>
-      <View style={styles.wrap}>
-        <Chip label="Only me" icon="lock-closed-outline" on={m.visibility === 'private'} onPress={() => onChange({ visibility: 'private' })} />
-        <Chip label="Course classmates" icon="people-outline" on={m.visibility === 'course'} onPress={() => onChange({ visibility: 'course' })} />
-      </View>
-      <Text style={styles.hint}>Sharing with classmates takes effect once accounts are connected to your university.</Text>
+      {FEATURES.classmates && (
+        <>
+          <Text style={styles.label}>WHO CAN SEE IT</Text>
+          <View style={styles.wrap}>
+            <Chip label="Only me" icon="lock-closed-outline" on={m.visibility === 'private'} onPress={() => onChange({ visibility: 'private' })} />
+            <Chip label="Course classmates" icon="people-outline" on={m.visibility === 'course'} onPress={() => onChange({ visibility: 'course' })} />
+          </View>
+          <Text style={styles.hint}>Sharing with classmates takes effect once accounts are connected to your university.</Text>
+        </>
+      )}
     </View>
   );
 }

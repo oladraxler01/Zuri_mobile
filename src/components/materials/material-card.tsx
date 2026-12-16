@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
+import { FEATURES } from '@/constants/features';
 import { MATERIAL_CATEGORIES, type Material } from '@/types/material';
 import type { IoniconName } from '@/types/lecture';
 
@@ -71,7 +72,7 @@ export function MaterialCard({ m, showCourse = true }: { m: Material; showCourse
         <StatusLine m={m} />
       </View>
       {m.pinned && <Ionicons name="bookmark" size={16} color={UI.amber} />}
-      {m.visibility === 'course' && <Ionicons name="people-outline" size={16} color={UI.muted} />}
+      {FEATURES.classmates && m.visibility === 'course' && <Ionicons name="people-outline" size={16} color={UI.muted} />}
     </Pressable>
   );
 }

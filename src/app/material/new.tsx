@@ -6,6 +6,7 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
+import { FEATURES } from '@/constants/features';
 import { useAcademic } from '@/context/academic-context';
 import { useMaterials } from '@/context/materials-context';
 import { Chip } from '@/components/ui/chip';
@@ -97,23 +98,28 @@ export default function NewMaterialScreen() {
           ))}
         </View>
 
-        <Text style={styles.label}>WHO CAN SEE IT</Text>
-        <View style={{ gap: 10 }}>
-          <VisibilityOption
-            icon="lock-closed-outline"
-            title="Only me"
-            desc="Kept private to your account."
-            on={visibility === 'private'}
-            onPress={() => setVisibility('private')}
-          />
-          <VisibilityOption
-            icon="people-outline"
-            title={`My ${course?.code ?? 'course'} classmates`}
-            desc="Classmates on Zuri in this course can view it once sharing is live."
-            on={visibility === 'course'}
-            onPress={() => setVisibility('course')}
-          />
-        </View>
+        {/* Every material is private until students can share with classmates. */}
+        {FEATURES.classmates && (
+          <>
+            <Text style={styles.label}>WHO CAN SEE IT</Text>
+            <View style={{ gap: 10 }}>
+              <VisibilityOption
+                icon="lock-closed-outline"
+                title="Only me"
+                desc="Kept private to your account."
+                on={visibility === 'private'}
+                onPress={() => setVisibility('private')}
+              />
+              <VisibilityOption
+                icon="people-outline"
+                title={`My ${course?.code ?? 'course'} classmates`}
+                desc="Classmates on Zuri in this course can view it once sharing is live."
+                on={visibility === 'course'}
+                onPress={() => setVisibility('course')}
+              />
+            </View>
+          </>
+        )}
 
         {!isBackendConfigured && (
           <View style={styles.note}>

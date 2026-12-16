@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, Chip, Text, TextField, makeStyles } from '@/theme';
+import { FEATURES } from '@/constants/features';
 import type { CourseItem, TimetableSlot } from '@/context/academic-context';
 import { useFlag } from '@/services/feature-flags';
 import { createTimetableException, deleteTimetableException } from '@/services/academic-api';
@@ -18,7 +19,7 @@ const plus2 = (t: string) => `${String((parseInt(t, 10) + 2) % 24).padStart(2, '
  * Upcoming class: tell Zuri this meeting is cancelled or moved
  * (POST /academic/timetable/exceptions). The server's reminders and "next class"
  * follow it. Only when Zuri sends reminders from the server ("proactive_worker")
- * and the class is on the server. Also links to "Ask classmates" if you missed it.
+ * and the class is on the server. Also links to "Ask classmates" if you missed it (when that feature is on).
  */
 export function ClassChangeCard({ slot, course, date }: { slot: TimetableSlot; course?: CourseItem; date: Date }) {
   const styles = useStyles();
@@ -120,13 +121,15 @@ export function ClassChangeCard({ slot, course, date }: { slot: TimetableSlot; c
             <Button size="sm" variant="secondary" icon="close-circle-outline" label="Cancelled" loading={busy} onPress={() => send('cancelled')} />
             <Button size="sm" variant="secondary" icon="swap-horizontal-outline" label="Moved" onPress={() => setMode('moving')} />
           </View>
-          <Button
-            size="sm"
-            variant="text"
-            icon="people-outline"
-            label="Missed it? Ask classmates"
-            onPress={() => router.push({ pathname: '/classmates/new', params: { courseId: course?.id ?? '' } } as any)}
-          />
+          {FEATURES.classmates && (
+            <Button
+              size="sm"
+              variant="text"
+              icon="people-outline"
+              label="Missed it? Ask classmates"
+              onPress={() => router.push({ pathname: '/classmates/new', params: { courseId: course?.id ?? '' } } as any)}
+            />
+          )}
         </View>
       )}
       {!!error && (

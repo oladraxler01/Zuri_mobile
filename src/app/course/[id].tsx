@@ -6,6 +6,7 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
+import { FEATURES } from '@/constants/features';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useAcademic, type TimetableSlot } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
@@ -377,14 +378,16 @@ export default function CourseDetailScreen() {
 
         {tab === 'lectures' && (
           <>
-            <Pressable
-              style={styles.inlineAction}
-              onPress={() => router.push({ pathname: '/classmates/new', params: { courseId: course.id } } as any)}
-              accessibilityRole="button"
-            >
-              <Ionicons name="people-outline" size={18} color={UI.ink} />
-              <Text style={styles.inlineActionText}>Missed a lecture? Ask classmates</Text>
-            </Pressable>
+            {FEATURES.classmates && (
+              <Pressable
+                style={styles.inlineAction}
+                onPress={() => router.push({ pathname: '/classmates/new', params: { courseId: course.id } } as any)}
+                accessibilityRole="button"
+              >
+                <Ionicons name="people-outline" size={18} color={UI.ink} />
+                <Text style={styles.inlineActionText}>Missed a lecture? Ask classmates</Text>
+              </Pressable>
+            )}
             {courseLectures.length ? (
               <View style={{ gap: 10 }}>
                 {courseLectures.map((l) => (
