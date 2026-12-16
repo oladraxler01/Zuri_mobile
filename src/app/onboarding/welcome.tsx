@@ -6,8 +6,6 @@ import {
   Image,
   Pressable,
   StatusBar,
-  Linking,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -20,6 +18,7 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
+import { AgeAndTermsNote } from '@/components/age-and-terms-note';
 import { makeStyles } from '@/theme';
 
 export default function WelcomeScreen() {
@@ -71,18 +70,6 @@ export default function WelcomeScreen() {
 
   const handleSignIn = () => {
     router.push('/onboarding/sign-in' as Href);
-  };
-
-  const handleTerms = () => {
-    Linking.openURL('https://example.com/terms').catch(() => {
-      Alert.alert('Terms of Service', 'Terms of Service details will be available soon.');
-    });
-  };
-
-  const handlePrivacy = () => {
-    Linking.openURL('https://example.com/privacy').catch(() => {
-      Alert.alert('Privacy Policy', 'Privacy Policy details will be available soon.');
-    });
   };
 
   if (!fontsLoaded) {
@@ -145,19 +132,8 @@ export default function WelcomeScreen() {
             </Pressable>
           </View>
 
-          {/* Legal / Terms */}
-          <View style={styles.legalContainer}>
-            <Text style={styles.legalText}>
-              By continuing, you agree to our{' '}
-              <Text style={styles.legalLink} onPress={handleTerms}>
-                Terms
-              </Text>
-              {' & '}
-              <Text style={styles.legalLink} onPress={handlePrivacy}>
-                Privacy Policy
-              </Text>
-            </Text>
-          </View>
+          {/* Age, Terms and Privacy */}
+          <AgeAndTermsNote />
         </Animated.View>
       </View>
     </SafeAreaView>
@@ -253,20 +229,5 @@ const useStyles = makeStyles((t) => ({
   },
   secondaryButtonText: { ...t.type.subhead, color: t.colors.text,
     letterSpacing: 0.2,
-  },
-
-  // Legal
-  legalContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  legalText: { ...t.type.caption, color: 'rgba(67, 72, 68, 0.75)',
-    textAlign: 'center',
-  },
-  legalLink: {
-    textDecorationLine: 'underline',
-    color: t.colors.text,
-    fontFamily: t.type.subhead.fontFamily,
   },
 }));

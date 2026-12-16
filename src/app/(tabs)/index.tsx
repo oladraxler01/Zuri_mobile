@@ -25,6 +25,7 @@ import { MissingInfoPrompts } from '@/components/academic/missing-info';
 import { FAB_CLEARANCE } from '@/components/record-fab';
 import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
 import { buildDailyRecap } from '@/utils/daily-recap';
+import { FEATURES } from '@/constants/features';
 import { makeStyles, useTheme } from '@/theme';
 
 export default function AcademicHomeScreen() {
@@ -448,15 +449,17 @@ export default function AcademicHomeScreen() {
                 <Text style={styles.quickActionTitle}>Ask Zuri (AI)</Text>
               </Pressable>
 
-              <Pressable
-                style={styles.quickActionCard}
-                onPress={() => router.push('/classmates' as Href)}
-                accessibilityRole="button"
-                accessibilityLabel="Ask classmates for notes"
-              >
-                <Ionicons name="people-outline" size={20} color={colors.text} />
-                <Text style={styles.quickActionTitle}>Ask classmates</Text>
-              </Pressable>
+              {FEATURES.classmates && (
+                <Pressable
+                  style={styles.quickActionCard}
+                  onPress={() => router.push('/classmates' as Href)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Ask classmates for notes"
+                >
+                  <Ionicons name="people-outline" size={20} color={colors.text} />
+                  <Text style={styles.quickActionTitle}>Ask classmates</Text>
+                </Pressable>
+              )}
 
               <Pressable style={styles.quickActionCard} onPress={() => router.push('/materials' as Href)}>
                 <Ionicons name="folder-open-outline" size={20} color={colors.text} />

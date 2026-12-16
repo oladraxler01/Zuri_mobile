@@ -7,8 +7,10 @@ import { UI } from '@/constants/zuri-ui';
 import type { Lecture, LectureConcept, TranscriptSegment } from '@/types/lecture';
 import { formatClock } from '@/utils/time';
 import { searchTranscript } from '@/utils/transcript-search';
+import { ReportAnswer } from '@/components/report-answer';
 import { tabStyles as t } from './tab-styles';
 import { formatDueDate } from '@/utils/daily-recap';
+import { lectureRef } from './lecture-card';
 
 interface Props {
   lecture: Lecture;
@@ -24,6 +26,15 @@ type ChatMsg = { role: 'user' | 'zuri'; text: string; refs?: TranscriptSegment[]
 /** Summary, "what you need to know", knowledge gap and study actions. */
 export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Props) {
   const a = lecture.analysis!;
+  const refId = lectureRef(lecture);
+  // Everything AI-written below the summary, as one report.
+  const keyPoints = [
+    ...(a.todos ?? []).map((td) => td.text),
+    ...a.concepts.map((c) => `${c.title}: ${c.summary}`),
+    a.knowledgeGap ? `${a.knowledgeGap.concept}: ${a.knowledgeGap.reason}\n${a.knowledgeGap.explanation ?? ''}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
   const [concept, setConcept] = useState<LectureConcept | null>(null);
   const [gapOpen, setGapOpen] = useState(false);
   const [cardsOpen, setCardsOpen] = useState(false);
@@ -51,6 +62,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
 
         <Text style={t.sectionHeading}>Summary</Text>
         <Text style={t.body}>{a.summary}</Text>
+        <ReportAnswer text={a.summary} surface="summary" refId={refId} />
 
         {a.todos && a.todos.length > 0 && (
           <>
@@ -109,6 +121,8 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
             </View>
           </View>
         )}
+
+        <ReportAnswer text={keyPoints} surface="notes" refId={refId} />
 
         <Text style={[t.sectionHeading, { marginTop: 28 }]}>Study this lecture</Text>
         <View style={{ gap: 10 }}>
@@ -306,6 +320,7 @@ function FlashcardSheet({
               {flipped ? card.answer : card.question}
             </Text>
           </Pressable>
+          <ReportAnswer key={idx} text={`${card.question}\n${card.answer}`} surface="flashcards" refId={lectureRef(lecture)} />
 
           {flipped && onCard ? (
           <View style={styles.flashNav}>

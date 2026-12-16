@@ -16,7 +16,7 @@ Facts used below:
   - [ ] Backend: a delete-account endpoint that removes the user's data in every service (Phase 7 "export and delete").
   - [ ] App: "Delete account" calls it after a confirmation.
   - [ ] Web: a public page explaining how to delete your account (Google asks for this URL).
-- [ ] **BLOCKER: privacy policy and support pages** live at public HTTPS links, e.g. `https://zurilearn.com/privacy` and `https://zurilearn.com/support`.
+- [ ] **BLOCKER: privacy policy and support pages** live at public HTTPS links, e.g. `https://zurilearn.com/app-privacy` (`/privacy` covers only the waitlist) and `https://zurilearn.com/support`.
   - The policy must say what's collected, why, who processes it, and how to delete it.
   - Data: name, email, school and course info, lecture recordings, timetable photos, uploaded study files, questions to the AI, crash reports, push tokens.
   - Processors: AI (OpenRouter / Google Gemini), push (Firebase / Apple), crash reports (Sentry), hosting (Google Cloud, Cloudflare).
@@ -56,7 +56,7 @@ Facts used below:
   - [ ] Privacy policy URL
   - [ ] App access → "All or some functionality is restricted" → the demo login and how to use it
   - [ ] Ads → No (unless ads are added)
-  - [ ] Target audience → 16–17 and 18+. University students; not for children, so the Families rules don't apply.
+  - [ ] Target audience → 18 and over only (owner's decision, Dec 2026). Don't tick a younger group.
   - [ ] Content rating (IARC questionnaire) → education app, no violence or gambling; user-to-AI chat = yes
   - [ ] **Data safety form**, matching the privacy policy:
     - [ ] Collected: personal info (name, email), audio (recordings), photos (timetable), files (study material), app activity, crash logs, device IDs (push token)

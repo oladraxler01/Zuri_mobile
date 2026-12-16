@@ -69,7 +69,7 @@ export default function PlanScreen() {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {view === 'week' && <WeekView plan={plan} today={today} />}
         {view === 'deadlines' && <DeadlinesView items={assessments} onAdd={addNew} />}
-        {view === 'calendar' && <CalendarView items={assessments} events={calendar} today={today} />}
+        {view === 'calendar' && <CalendarView items={assessments} events={calendar} today={today} onAdd={addNew} />}
       </ScrollView>
     </View>
   );
@@ -240,7 +240,7 @@ function DeadlinesView({ items, onAdd }: { items: Assessment[]; onAdd: () => voi
 
 // ─── Calendar ─────────────────────────────────────────────────────
 
-function CalendarView({ items, events, today }: { items: Assessment[]; events: CalendarEvent[]; today: Date }) {
+function CalendarView({ items, events, today, onAdd }: { items: Assessment[]; events: CalendarEvent[]; today: Date; onAdd: () => void }) {
   const { state } = useAcademic();
   const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(localDateKey(today));
@@ -329,8 +329,12 @@ function CalendarView({ items, events, today }: { items: Assessment[]; events: C
         <View style={styles.legend}>
           <Legend color={UI.amber} label="Due" />
           <Legend color={UI.error} label="Test/exam" />
-          <Legend color="#cfe2bd" label="Break" square />
-          <Legend color="#f6c9c2" label="Exam period" square />
+          {events.length > 0 && (
+            <>
+              <Legend color="#cfe2bd" label="Break" square />
+              <Legend color="#f6c9c2" label="Exam period" square />
+            </>
+          )}
         </View>
       </View>
 
@@ -356,22 +360,31 @@ function CalendarView({ items, events, today }: { items: Assessment[]; events: C
       </View>
 
       <Text style={styles.groupLabel}>ACADEMIC CALENDAR</Text>
-      <View style={styles.calList}>
-        {[...events]
-          .sort((a, b) => a.date.localeCompare(b.date))
-          .map((e) => (
-            <View key={e.id} style={styles.calListRow}>
-              <Text style={styles.calListDate}>
-                {new Date(`${e.date}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}
-                {e.endDate
-                  ? ` – ${new Date(`${e.endDate}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}`
-                  : ''}
-              </Text>
-              <Text style={styles.calListTitle}>{e.title}</Text>
-            </View>
-          ))}
-      </View>
-      <Text style={styles.footnote}>Sample dates. Your university’s official calendar will appear here once it’s connected.</Text>
+      {events.length ? (
+        <View style={styles.calList}>
+          {[...events]
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .map((e) => (
+              <View key={e.id} style={styles.calListRow}>
+                <Text style={styles.calListDate}>
+                  {new Date(`${e.date}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+                  {e.endDate
+                    ? ` – ${new Date(`${e.endDate}T00:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short' })}`
+                    : ''}
+                </Text>
+                <Text style={styles.calListTitle}>{e.title}</Text>
+              </View>
+            ))}
+        </View>
+      ) : (
+        <EmptyState
+          compact
+          icon="calendar-outline"
+          title="No university dates yet"
+          message="Zuri doesn’t have your university’s calendar. Add your own tests, exams and deadlines and they’ll show on the days above."
+          primary={{ label: 'Add a deadline', icon: 'add', onPress: onAdd }}
+        />
+      )}
     </>
   );
 }

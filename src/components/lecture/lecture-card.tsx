@@ -7,6 +7,11 @@ import type { Lecture } from '@/types/lecture';
 import { formatDuration, formatLectureDate } from '@/utils/time';
 import { makeStyles, useTheme } from '@/theme';
 
+/** What a report about this lecture's AI notes points to: its server id where there is one. */
+export function lectureRef(l: Lecture): string {
+  return l.serverId ?? l.classSessionId ?? l.id;
+}
+
 export function lectureTitle(lecture: Lecture): string {
   return lecture.analysis?.title ?? `${lecture.courseCode} lecture`;
 }
