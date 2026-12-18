@@ -53,7 +53,7 @@ export default function LecturerToolsScreen() {
               <ListRow
                 icon="help-circle-outline"
                 title={q.title}
-                subtitle={`${code(q.courseId)} · ${q.questions.length} questions · ${q.source}`}
+                subtitle={`${code(q.courseId)} · ${q.questions.length} questions · ${q.source}${notSynced(q)}`}
                 right={<StatusBadge status={q.status === 'published' ? 'good' : 'warning'} label={q.status === 'published' ? 'Published' : 'Draft'} />}
                 onPress={() => router.push(`/teach/quiz/${q.id}` as Href)}
               />
@@ -68,7 +68,7 @@ export default function LecturerToolsScreen() {
               <ListRow
                 icon="layers-outline"
                 title={p.title}
-                subtitle={`${code(p.courseId)} · ${p.sections.length} sections`}
+                subtitle={`${code(p.courseId)} · ${p.sections.length} sections${notSynced(p)}`}
                 right={<StatusBadge status={p.published ? 'good' : 'warning'} label={p.published ? 'Shared' : 'Draft'} />}
                 onPress={() => router.push(`/teach/revision/${p.id}` as Href)}
               />
@@ -84,7 +84,7 @@ export default function LecturerToolsScreen() {
             .map((a, i) => (
               <View key={a.id}>
                 {i > 0 && <Divider />}
-                <ListRow icon="calendar-outline" title={a.title} subtitle={`${code(a.courseId)} · ${a.kind} · ${formatDue(a.dueAt)}`} />
+                <ListRow icon="calendar-outline" title={a.title} subtitle={`${code(a.courseId)} · ${a.kind} · ${formatDue(a.dueAt)}${notSynced(a)}`} />
               </View>
             ))}
         </Panel>
@@ -100,7 +100,7 @@ export default function LecturerToolsScreen() {
               <ListRow
                 icon={a.important ? 'alert-circle-outline' : 'megaphone-outline'}
                 title={a.title}
-                subtitle={`${code(a.courseId)} · ${formatLectureDate(a.createdAt)}`}
+                subtitle={`${code(a.courseId)} · ${formatLectureDate(a.createdAt)}${notSynced(a)}`}
               />
             </View>
           ))}
@@ -128,3 +128,8 @@ const styles = StyleSheet.create({
   toolTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 17, color: UI.ink },
   toolDesc: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: UI.inkSoft, marginTop: 4 },
 });
+
+/** Shown on anything still waiting to reach the server. */
+function notSynced(x: { synced?: boolean }): string {
+  return x.synced === false ? ' · Not synced yet' : '';
+}

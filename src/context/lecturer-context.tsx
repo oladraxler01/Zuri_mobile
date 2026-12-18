@@ -13,7 +13,13 @@ import {
   listTaughtCourses,
   pushTaughtCourse,
   putLecturerProfile,
+  listItems,
+  createItem,
+  updateItem,
+  deleteItem,
+  type ItemKind,
 } from '@/services/lecturer-api';
+import { ITEM_KINDS, STATE_KEY, itemBody, itemFromDTO } from '@/services/lecturer-items';
 
 export interface LecturerProfile {
   title: string; // Dr., Prof., Mr., Mrs., Engr.
@@ -51,6 +57,8 @@ export interface Announcement {
   body: string;
   createdAt: string;
   important: boolean;
+  /** false: not yet saved to the server */
+  synced?: boolean;
 }
 
 export interface LecturerQuiz {
@@ -62,6 +70,8 @@ export interface LecturerQuiz {
   questions: LectureQuestion[];
   status: 'draft' | 'published';
   createdAt: string;
+  /** false: not yet saved to the server */
+  synced?: boolean;
 }
 
 export interface RevisionPack {
@@ -71,6 +81,8 @@ export interface RevisionPack {
   sections: NoteSection[];
   createdAt: string;
   published: boolean;
+  /** false: not yet saved to the server */
+  synced?: boolean;
 }
 
 export interface PublishedAssessment {
@@ -83,6 +95,8 @@ export interface PublishedAssessment {
   weight?: number;
   instructions?: string;
   createdAt: string;
+  /** false: not yet saved to the server */
+  synced?: boolean;
 }
 
 interface LecturerState {
@@ -94,6 +108,8 @@ interface LecturerState {
   assessments: PublishedAssessment[];
   /** courses removed on this phone that the server still has */
   pendingDeletes?: string[];
+  /** announcements, quizzes, packs and assessments removed on this phone that the server still has */
+  pendingItemDeletes?: { kind: ItemKind; courseId: string; id: string }[];
 }
 
 const initial: LecturerState = {
@@ -199,6 +215,10 @@ export function LecturerProvider({ children }: { children: React.ReactNode }) {
         return { ...x, courses: [...merged, ...extra.map((c) => ({ ...c, synced: false }))] };
       });
 
+      // Then everything the lecturer made in those courses.
+      const localIdOf = new Map(server.map((d) => [d.id, d.client_id || d.id]));
+      for (const kind of ITEM_KINDS) await syncItems(kind, localIdOf);
+
       const prof = await getLecturerProfile();
       setS((x) => ({
         ...x,
@@ -220,6 +240,46 @@ export function LecturerProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  /** One kind of item: send deletes and unsaved changes, then take the server's list. */
+  async function syncItems(kind: ItemKind, localIdOf: Map<string, string>) {
+    const key = STATE_KEY[kind];
+    const snap = latest.current;
+    for (const d of (snap.pendingItemDeletes ?? []).filter((p) => p.kind === kind)) {
+      try {
+        await deleteItem(kind, d.courseId, d.id);
+      } catch (e: any) {
+        if (e?.status !== 404) continue;
+      }
+      setS((x) => ({ ...x, pendingItemDeletes: (x.pendingItemDeletes ?? []).filter((p) => !(p.kind === kind && p.id === d.id)) }));
+    }
+    let server = await listItems(kind);
+    const local = snap[key] as { id: string; courseId: string; synced?: boolean }[];
+    const failed = new Set<string>();
+    for (const it of local.filter((x) => x.synced !== true)) {
+      const there = server.find((d) => d.client_id === it.id || d.id === it.id);
+      try {
+        const body = itemBody(kind, it as never);
+        if (there) await updateItem(kind, it.courseId, there.id, body);
+        else await createItem(kind, it.courseId, body);
+      } catch {
+        failed.add(it.id); // e.g. its course isn't on the server yet: retried next sync
+      }
+    }
+    server = await listItems(kind);
+    const fromServer = server
+      .map((d) => itemFromDTO(kind, d, localIdOf.get(d.lecturer_course_id) ?? d.lecturer_course_id))
+      .filter((x): x is NonNullable<typeof x> => !!x);
+    setS((x) => {
+      const before = new Map(local.map((c) => [c.id, c]));
+      const current = x[key] as { id: string; synced?: boolean }[];
+      const keepLocal = current.filter((c) => c.synced !== true && (failed.has(c.id) || before.get(c.id) !== c));
+      const gone = new Set((x.pendingItemDeletes ?? []).filter((p) => p.kind === kind).map((p) => p.id));
+      const merged = fromServer.filter((f) => !gone.has(f.id)).map((f) => keepLocal.find((k) => k.id === f.id) ?? f);
+      const extra = keepLocal.filter((k) => !merged.some((m) => m.id === k.id)).map((k) => ({ ...k, synced: false }));
+      return { ...x, [key]: [...extra, ...merged] };
+    });
+  }
+
   // Sync when signed in as a lecturer, and shortly after each change.
   const online = hydrated && !!user && role === 'lecturer';
   useEffect(() => {
@@ -230,6 +290,20 @@ export function LecturerProvider({ children }: { children: React.ReactNode }) {
   const changed = () => setDirty((n) => n + 1);
 
   const now = () => new Date().toISOString();
+  /** Remove an item here; if the server has it, delete it there on the next sync. */
+  const removeItem = (kind: ItemKind, id: string) => {
+    setS((x) => {
+      const key = STATE_KEY[kind];
+      const list = x[key] as { id: string; courseId: string; synced?: boolean }[];
+      const it = list.find((k) => k.id === id);
+      return {
+        ...x,
+        [key]: list.filter((k) => k.id !== id),
+        pendingItemDeletes: it?.synced === true ? [...(x.pendingItemDeletes ?? []), { kind, courseId: it.courseId, id }] : x.pendingItemDeletes,
+      };
+    });
+    changed();
+  };
   const value: LecturerContextType = {
     ...s,
     hydrated,
@@ -270,30 +344,38 @@ export function LecturerProvider({ children }: { children: React.ReactNode }) {
       });
       changed();
     },
-    addAnnouncement: (a) => setS((x) => ({ ...x, announcements: [{ ...a, id: uid('an'), createdAt: now() }, ...x.announcements] })),
-    deleteAnnouncement: (id) => setS((x) => ({ ...x, announcements: x.announcements.filter((a) => a.id !== id) })),
+    addAnnouncement: (a) => {
+      setS((x) => ({ ...x, announcements: [{ ...a, id: uid('an'), createdAt: now(), synced: false }, ...x.announcements] }));
+      changed();
+    },
+    deleteAnnouncement: (id) => removeItem('announcement', id),
     saveQuiz: (q) => {
       const id = q.id ?? uid('qz');
       setS((x) => {
         const exists = x.quizzes.some((z) => z.id === id);
-        const item = { ...q, id, createdAt: exists ? x.quizzes.find((z) => z.id === id)!.createdAt : now() };
+        const item = { ...q, id, createdAt: exists ? x.quizzes.find((z) => z.id === id)!.createdAt : now(), synced: false };
         return { ...x, quizzes: exists ? x.quizzes.map((z) => (z.id === id ? item : z)) : [item, ...x.quizzes] };
       });
+      changed();
       return id;
     },
-    deleteQuiz: (id) => setS((x) => ({ ...x, quizzes: x.quizzes.filter((z) => z.id !== id) })),
+    deleteQuiz: (id) => removeItem('quiz', id),
     savePack: (p) => {
       const id = p.id ?? uid('rp');
       setS((x) => {
         const exists = x.packs.some((z) => z.id === id);
-        const item = { ...p, id, createdAt: exists ? x.packs.find((z) => z.id === id)!.createdAt : now() };
+        const item = { ...p, id, createdAt: exists ? x.packs.find((z) => z.id === id)!.createdAt : now(), synced: false };
         return { ...x, packs: exists ? x.packs.map((z) => (z.id === id ? item : z)) : [item, ...x.packs] };
       });
+      changed();
       return id;
     },
-    deletePack: (id) => setS((x) => ({ ...x, packs: x.packs.filter((z) => z.id !== id) })),
-    addAssessment: (a) => setS((x) => ({ ...x, assessments: [...x.assessments, { ...a, id: uid('pa'), createdAt: now() }] })),
-    deleteAssessment: (id) => setS((x) => ({ ...x, assessments: x.assessments.filter((a) => a.id !== id) })),
+    deletePack: (id) => removeItem('revision_pack', id),
+    addAssessment: (a) => {
+      setS((x) => ({ ...x, assessments: [...x.assessments, { ...a, id: uid('pa'), createdAt: now(), synced: false }] }));
+      changed();
+    },
+    deleteAssessment: (id) => removeItem('assessment', id),
   };
 
   return <LecturerContext.Provider value={value}>{children}</LecturerContext.Provider>;
