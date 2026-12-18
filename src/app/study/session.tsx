@@ -287,9 +287,9 @@ function Tutor({
       `I'm revising and got this question wrong.\nQuestion: ${item.q.question}\n` +
       (picked ? `My answer: ${picked}\n` : '') +
       `Correct answer: ${right}\n` +
-      'Explain simply why the correct answer is right' +
+      'In 2-3 short sentences, say why the correct answer is right' +
       (picked ? ' and why mine is wrong' : '') +
-      ', with one short real-world example. Keep it under 150 words.';
+      '. Add a short real-world example only if it helps. No intro, no closing offer.';
     try {
       setAi({ busy: false, text: await askZuri(query, context, []), error: '' });
     } catch (e) {
