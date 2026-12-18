@@ -11,7 +11,7 @@ import { SchoolState } from '@/components/admin/school-state';
 
 /** Institution dashboard: the university at a glance, from the server. */
 export default function InstitutionOverviewScreen() {
-  const { hierarchy, courses, lecturers } = useInstitution();
+  const { hierarchy, courses, lecturers, requests } = useInstitution();
   const faculties = hierarchy?.faculties ?? [];
   const departments = faculties.flatMap((f) => f.departments);
   const enrolled = courses.reduce((n, c) => n + (c.enrolled_count || 0), 0);
@@ -28,8 +28,17 @@ export default function InstitutionOverviewScreen() {
           <StatTile label="Departments" value={`${departments.length}`} icon="business-outline" />
         </Grid>
 
-        {(unowned.length > 0 || pending.length > 0) && (
+        {(unowned.length > 0 || pending.length > 0 || requests.length > 0) && (
           <Panel title="Needs attention">
+            {requests.length > 0 && (
+              <ListRow
+                icon="person-add-outline"
+                title={`${requests.length} ${requests.length === 1 ? 'person wants' : 'people want'} to teach here`}
+                right={<StatusBadge status="warning" label="Review" />}
+                onPress={() => router.push('/admin/lecturers' as Href)}
+              />
+            )}
+            {requests.length > 0 && (pending.length > 0 || unowned.length > 0) && <Divider />}
             {pending.length > 0 && (
               <ListRow
                 icon="id-card-outline"

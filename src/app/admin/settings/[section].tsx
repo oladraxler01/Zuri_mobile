@@ -7,6 +7,8 @@ import { ScreenShell, Panel, ListRow, Divider } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
 import { SETTINGS_SECTIONS } from '@/constants/settings-sections';
+import { SchoolNotices } from '@/components/admin/school-notices';
+import { SchoolAudit } from '@/components/admin/school-audit';
 
 /** One Settings section. Only sections the server supports show data; the rest say so. */
 export default function SettingsSectionScreen() {
@@ -18,6 +20,14 @@ export default function SettingsSectionScreen() {
       {section === 'institution' ? (
         <SchoolState>
           <InstitutionDetails />
+        </SchoolState>
+      ) : section === 'notifications' ? (
+        <SchoolState>
+          <SchoolNotices />
+        </SchoolState>
+      ) : section === 'audit' ? (
+        <SchoolState>
+          <SchoolAudit />
         </SchoolState>
       ) : section === 'staff' ? (
         <EmptyState

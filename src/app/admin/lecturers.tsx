@@ -16,7 +16,7 @@ const BADGE = {
 
 /** The school's active lecturers on Zuri, what they teach, and staff ID checks. */
 export default function LecturerOverviewScreen() {
-  const { lecturers, courses, setVerified } = useInstitution();
+  const { lecturers, courses, setVerified, requests, decideRequest } = useInstitution();
   const [busy, setBusy] = useState<string | null>(null);
   const verified = lecturers.filter((l) => l.verification === 'verified').length;
   const pending = lecturers.filter((l) => l.verification === 'pending').length;
@@ -32,6 +32,17 @@ export default function LecturerOverviewScreen() {
     }
   };
 
+  const decide = async (userId: string, approve: boolean) => {
+    setBusy(userId);
+    try {
+      await decideRequest(userId, approve);
+    } catch (e: any) {
+      Alert.alert('Could not update', e?.message || 'Please try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <ScreenShell back eyebrow="TEACHING STAFF" title="Lecturer overview" edges={['top', 'bottom']}>
       <SchoolState>
@@ -40,6 +51,32 @@ export default function LecturerOverviewScreen() {
           <StatTile label="Verified" value={`${verified}`} icon="checkmark-circle-outline" />
           <StatTile label="Waiting for a check" value={`${pending}`} icon="id-card-outline" />
         </Grid>
+
+        {requests.length > 0 && (
+          <Panel title="Requests to teach here" subtitle="Approve only people you know are staff">
+            {requests.map((r, i) => (
+              <View key={r.user_id}>
+                {i > 0 && <Divider />}
+                <View style={styles.row}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.name}>{[r.title, r.name].filter(Boolean).join(' ') || r.email || 'Someone (no name yet)'}</Text>
+                    <Text style={styles.sub}>
+                      {[r.department, r.staff_id ? `Staff ID ${r.staff_id}` : 'No staff ID', r.email].filter(Boolean).join(' · ')}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.actions}>
+                  <Pressable style={[styles.btnDark, busy === r.user_id && { opacity: 0.5 }]} disabled={busy === r.user_id} onPress={() => decide(r.user_id, true)}>
+                    <Text style={styles.btnDarkText}>Approve</Text>
+                  </Pressable>
+                  <Pressable style={[styles.btn, busy === r.user_id && { opacity: 0.5 }]} disabled={busy === r.user_id} onPress={() => decide(r.user_id, false)}>
+                    <Text style={styles.btnText}>Decline</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+          </Panel>
+        )}
 
         {lecturers.length ? (
           <Panel title="Lecturers" subtitle="Active lecturers at your school on Zuri">
@@ -85,4 +122,7 @@ const styles = StyleSheet.create({
   sub: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
   btn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: UI.border, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, marginBottom: 10 },
   btnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink },
+  actions: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  btnDark: { backgroundColor: UI.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
+  btnDarkText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: '#fff' },
 });
