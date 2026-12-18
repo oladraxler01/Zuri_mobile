@@ -2,12 +2,15 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { useSession } from '@/context/session-context';
 import {
   adminInstitutionId,
+  decideLecturerRequest,
   getHierarchy,
+  getLecturerRequests,
   getSchoolCourses,
   getSchoolLecturers,
   reassignCourse,
   verifyLecturer,
   type InstitutionHierarchyDTO,
+  type LecturerRequestDTO,
   type SchoolCourseDTO,
   type SchoolLecturerDTO,
 } from '@/services/school-api';
@@ -29,6 +32,10 @@ interface InstitutionContextType {
   hierarchy: InstitutionHierarchyDTO | null;
   courses: SchoolCourseDTO[];
   lecturers: SchoolLecturerDTO[];
+  /** people who asked to teach here and are waiting for approval */
+  requests: LecturerRequestDTO[];
+  /** Approve or decline a lecturer request, then reload. */
+  decideRequest: (userId: string, approve: boolean) => Promise<void>;
   reload: () => Promise<void>;
   /** Hand a course to another lecturer at the school. Throws with the server's message on failure. */
   reassign: (courseId: string, lecturerUserId: string) => Promise<void>;
@@ -46,12 +53,14 @@ export function InstitutionProvider({ children }: { children: React.ReactNode })
   const [hierarchy, setHierarchy] = useState<InstitutionHierarchyDTO | null>(null);
   const [courses, setCourses] = useState<SchoolCourseDTO[]>([]);
   const [lecturers, setLecturers] = useState<SchoolLecturerDTO[]>([]);
+  const [requests, setRequests] = useState<LecturerRequestDTO[]>([]);
 
   const clear = useCallback(() => {
     setInstitutionId(null);
     setHierarchy(null);
     setCourses([]);
     setLecturers([]);
+    setRequests([]);
   }, []);
 
   // Older builds kept a made-up school on the phone; drop it.
@@ -71,10 +80,16 @@ export function InstitutionProvider({ children }: { children: React.ReactNode })
         return;
       }
       setInstitutionId(id);
-      const [h, cs, ls] = await Promise.all([getHierarchy(id).catch(() => null), getSchoolCourses(id), getSchoolLecturers(id)]);
+      const [h, cs, ls, rq] = await Promise.all([
+        getHierarchy(id).catch(() => null),
+        getSchoolCourses(id),
+        getSchoolLecturers(id),
+        getLecturerRequests(id).catch(() => []),
+      ]);
       setHierarchy(h);
       setCourses(cs);
       setLecturers(ls);
+      setRequests(rq);
       setStatus('ready');
     } catch (e: any) {
       setError(e?.message || 'Could not load your school.');
@@ -97,6 +112,13 @@ export function InstitutionProvider({ children }: { children: React.ReactNode })
     hierarchy,
     courses,
     lecturers,
+    requests,
+    decideRequest: async (userId, approve) => {
+      if (!institutionId) return;
+      await decideLecturerRequest(institutionId, userId, approve);
+      setRequests((r) => r.filter((x) => x.user_id !== userId));
+      if (approve) setLecturers(await getSchoolLecturers(institutionId));
+    },
     reload,
     reassign: async (courseId, lecturerUserId) => {
       const updated = await reassignCourse(courseId, lecturerUserId);

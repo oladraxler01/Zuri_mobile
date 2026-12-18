@@ -99,3 +99,88 @@ export function lecturerLabel(l: Pick<SchoolLecturerDTO, 'title' | 'full_name'>)
   if (!name) return 'Lecturer (no name yet)';
   return l.title ? `${l.title} ${name}` : name;
 }
+
+// ─── School Board tools (backend migration 054) ──────────────────
+
+export interface SchoolStudentDTO {
+  user_id: string;
+  institution_id: string;
+  name: string | null;
+  email: string | null;
+  matric_number: string | null;
+  courses: number;
+  joined_at: string | null;
+}
+
+export interface LecturerRequestDTO {
+  user_id: string;
+  institution_id: string;
+  name: string | null;
+  title: string | null;
+  department: string | null;
+  staff_id: string | null;
+  email: string | null;
+  requested_at: string | null;
+}
+
+export type NoticeAudience = 'students' | 'staff' | 'everyone';
+
+export interface SchoolNoticeDTO {
+  id: string;
+  institution_id: string;
+  audience: NoticeAudience;
+  title: string;
+  body: string;
+  recipients: number;
+  created_at: string | null;
+}
+
+export interface AuditEntryDTO {
+  id: string;
+  actor_id: string;
+  actor_name: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string;
+  details: Record<string, unknown>;
+  at: string | null;
+}
+
+const q = (institutionId: string) => ({ query: { institution_id: institutionId } });
+
+export async function getSchoolStudents(institutionId: string): Promise<SchoolStudentDTO[]> {
+  return (await apiRequest<{ students: SchoolStudentDTO[] }>('/academic/school/students', q(institutionId))).students ?? [];
+}
+
+export async function getLecturerRequests(institutionId: string): Promise<LecturerRequestDTO[]> {
+  return (await apiRequest<{ requests: LecturerRequestDTO[] }>('/academic/school/lecturer-requests', q(institutionId))).requests ?? [];
+}
+
+export function decideLecturerRequest(institutionId: string, userId: string, approve: boolean): Promise<unknown> {
+  return apiRequest(`/academic/school/lecturer-requests/${enc(userId)}/${approve ? 'approve' : 'decline'}`, { method: 'POST', ...q(institutionId) });
+}
+
+export async function getSchoolNotices(institutionId: string): Promise<SchoolNoticeDTO[]> {
+  return (await apiRequest<{ notices: SchoolNoticeDTO[] }>('/academic/school/notices', q(institutionId))).notices ?? [];
+}
+
+export function sendSchoolNotice(institutionId: string, n: { audience: NoticeAudience; title: string; body: string }): Promise<SchoolNoticeDTO> {
+  return apiRequest<SchoolNoticeDTO>('/academic/school/notices', { method: 'POST', body: { ...n, institution_id: institutionId } });
+}
+
+export async function getSchoolAudit(institutionId: string): Promise<AuditEntryDTO[]> {
+  return (await apiRequest<{ entries: AuditEntryDTO[] }>('/academic/school/audit', q(institutionId))).entries ?? [];
+}
+
+/** Plain words for an audit action. */
+export function auditLabel(action: string): string {
+  const words: Record<string, string> = {
+    lecturer_approved: 'Approved a lecturer',
+    lecturer_declined: 'Declined a lecturer request',
+    lecturer_verified: 'Confirmed a staff ID',
+    lecturer_unverified: 'Removed a staff ID check',
+    course_reassigned: 'Handed a course to another lecturer',
+    notice_sent: 'Sent a notice',
+  };
+  return words[action] ?? action.replace(/_/g, ' ');
+}
