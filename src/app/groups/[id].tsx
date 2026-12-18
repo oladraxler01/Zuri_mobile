@@ -1,0 +1,230 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Share, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Button, Card, ListGroup, ListRow, StateView, Text, TextField, makeStyles, useTheme } from '@/theme';
+import { ScreenShell } from '@/components/dashboard';
+import { useNetwork } from '@/context/network-context';
+import { loadJSON, saveJSON } from '@/utils/storage';
+import { inviteMessage, personLabel } from '@/services/people-api';
+import {
+  courseInviteLink,
+  decideMember,
+  getMembers,
+  groupAction,
+  inviteMembers,
+  removeMember,
+  STATUS_WORD,
+  type GroupCardDTO,
+  type MemberDTO,
+} from '@/services/groups-api';
+
+type Data = { course: GroupCardDTO; members: MemberDTO[] };
+const cacheKey = (id: string) => `zuri.groups.members.${id}.v1`;
+
+/** One course group: who's in it. The lecturer also approves requests, invites people and shares the join code. */
+export default function GroupScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const { isOnline } = useNetwork();
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [who, setWho] = useState('');
+  const [inviteMsg, setInviteMsg] = useState('');
+
+  useEffect(() => {
+    if (id) loadJSON<Data>(cacheKey(id)).then((d) => d && setData((x) => x ?? d));
+  }, [id]);
+
+  const load = useCallback(async () => {
+    if (!id || !isOnline) return;
+    setError('');
+    try {
+      const d = await getMembers(id);
+      setData(d);
+      saveJSON(cacheKey(id), d);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Couldn’t load this course.');
+    }
+  }, [id, isOnline]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
+
+  const act = async (key: string, fn: () => Promise<unknown>) => {
+    setBusy(key);
+    try {
+      await fn();
+      await load();
+    } catch (e) {
+      Alert.alert('That didn’t work', e instanceof Error ? e.message : 'Please try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const course = data?.course;
+  const lecturer = course?.my_role === 'lecturer';
+
+  const sendInvites = async () => {
+    if (!who.trim()) return;
+    setBusy('invite');
+    setInviteMsg('');
+    try {
+      const r = await inviteMembers(id, who);
+      const parts = [];
+      if (r.invited.length) parts.push(`Invited ${r.invited.length}.`);
+      if (r.not_found.length) parts.push(`Not on Zuri yet: ${r.not_found.join(', ')}. Share the join code with them.`);
+      setInviteMsg(parts.join(' ') || 'Everyone is already in.');
+      setWho('');
+      await load();
+    } catch (e) {
+      setInviteMsg(e instanceof Error ? e.message : 'Couldn’t send invites.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const shareCode = async () => {
+    if (!course) return;
+    setBusy('code');
+    try {
+      const inv = await courseInviteLink(id);
+      await Share.share({ message: inviteMessage(inv.code, 'course', course.code) });
+    } catch (e) {
+      Alert.alert('Couldn’t make a code', e instanceof Error ? e.message : 'Please try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmRemove = (m: MemberDTO) =>
+    Alert.alert(`Remove ${personLabel(m)}?`, 'They’ll stop seeing what the class shares.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => act(m.user_id, () => removeMember(id, m.user_id)) },
+    ]);
+
+  const confirmLeave = () =>
+    course &&
+    Alert.alert(`Leave ${course.code}?`, 'You’ll stop seeing what the class shares.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Leave',
+        style: 'destructive',
+        onPress: () => act('leave', () => groupAction(id, 'leave')).then(() => router.back()),
+      },
+    ]);
+
+  const members = data?.members ?? [];
+  const requests = members.filter((m) => m.status === 'requested');
+  const invited = members.filter((m) => m.status === 'invited');
+  const active = members.filter((m) => m.status === 'active');
+
+  return (
+    <ScreenShell back eyebrow={course?.code ?? 'COURSE'} title={course?.title ?? 'Course group'} edges={['top', 'bottom']}>
+      {!isOnline && <StateView kind="offline" body="You’re offline. This is the last saved member list; changes need a connection." />}
+      {!!error && <StateView kind="error" body={error} actionLabel="Try again" onAction={load} />}
+
+      {!data ? (
+        !error && <ActivityIndicator color={colors.text} style={styles.loading} />
+      ) : (
+        <>
+          <Text variant="callout" color="text-muted">
+            {[course?.lecturer_name ? `Taught by ${course.lecturer_name}` : null, `${course?.members ?? 0} ${course?.members === 1 ? 'member' : 'members'}`]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+
+          {lecturer && isOnline && (
+            <Card eyebrow="INVITE STUDENTS">
+              <View style={styles.stack}>
+                <TextField
+                  label="Usernames or emails"
+                  value={who}
+                  onChangeText={setWho}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="@ada, bayo@uni.edu"
+                  help={inviteMsg || 'Separate several with commas. They get a notification to accept.'}
+                  multiline
+                />
+                <Button label="Send invites" icon="mail-outline" onPress={sendInvites} loading={busy === 'invite'} disabled={!who.trim()} />
+                <Button label="Share join code" icon="share-outline" variant="tonal" onPress={shareCode} loading={busy === 'code'} />
+              </View>
+            </Card>
+          )}
+
+          {lecturer && requests.length > 0 && (
+            <Section title={`Asking to join (${requests.length})`}>
+              {requests.map((m) => (
+                <ListRow
+                  key={m.user_id}
+                  icon="person-add-outline"
+                  title={personLabel(m)}
+                  meta={m.username ? `@${m.username}` : undefined}
+                  trailing={
+                    <View style={styles.row}>
+                      <Button label="Approve" size="sm" disabled={!isOnline} loading={busy === m.user_id} onPress={() => act(m.user_id, () => decideMember(id, m.user_id, true))} />
+                      <Button label="Decline" size="sm" variant="secondary" disabled={!isOnline} onPress={() => act(m.user_id, () => decideMember(id, m.user_id, false))} />
+                    </View>
+                  }
+                />
+              ))}
+            </Section>
+          )}
+
+          <Section title="Members">
+            {active.map((m) => (
+              <ListRow
+                key={m.user_id}
+                icon={m.role === 'lecturer' ? 'easel-outline' : 'person-outline'}
+                title={personLabel(m)}
+                meta={m.role === 'lecturer' ? 'Lecturer' : m.username ? `@${m.username}` : STATUS_WORD[m.status]}
+                onPress={lecturer && m.role !== 'lecturer' && isOnline ? () => confirmRemove(m) : undefined}
+              />
+            ))}
+          </Section>
+
+          {lecturer && invited.length > 0 && (
+            <Section title="Invited, not yet accepted">
+              {invited.map((m) => (
+                <ListRow
+                  key={m.user_id}
+                  icon="mail-outline"
+                  title={personLabel(m)}
+                  meta="Invited"
+                  trailing={<Button label="Cancel" size="sm" variant="secondary" disabled={!isOnline} onPress={() => act(m.user_id, () => removeMember(id, m.user_id))} />}
+                />
+              ))}
+            </Section>
+          )}
+
+          {!lecturer && isOnline && <Button label="Leave course" variant="danger" onPress={confirmLeave} loading={busy === 'leave'} />}
+        </>
+      )}
+    </ScreenShell>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.section}>
+      <Text variant="caption" color="text-subtle">
+        {title.toUpperCase()}
+      </Text>
+      <ListGroup>{children}</ListGroup>
+    </View>
+  );
+}
+
+const useStyles = makeStyles(({ space }) => ({
+  stack: { gap: space[3] },
+  row: { flexDirection: 'row', gap: space[2] },
+  section: { gap: space[2] },
+  loading: { marginVertical: space[6] },
+}));

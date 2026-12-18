@@ -41,6 +41,8 @@ export interface GroupCardDTO {
   code: string;
   title: string;
   level: number | null;
+  institution_id?: string | null;
+  lecturer_user_id?: string | null;
   lecturer_name: string | null;
   members: number;
   my_status: 'requested' | 'invited' | 'active' | null;
