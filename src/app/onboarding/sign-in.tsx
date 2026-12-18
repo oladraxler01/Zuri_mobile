@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { login, resendVerification, setPendingSignIn } from '@/services/auth-api';
 import { useSocialSignIn } from '@/hooks/use-social-sign-in';
+import { SocialWait } from '@/components/auth/social-wait';
 import { useAfterSignIn } from '@/hooks/use-after-sign-in';
 import { isValidEmail } from '@/utils/validation';
 import { AgeAndTermsNote } from '@/components/age-and-terms-note';
@@ -258,6 +259,7 @@ export default function SignInScreen() {
           )}
         </KeyboardAwareScrollView>
       </View>
+      <SocialWait provider={social.busy} />
     </SafeAreaView>
   );
 }
