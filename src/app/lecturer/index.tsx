@@ -7,10 +7,11 @@ import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
-import { ScreenShell, Panel, Grid, StatTile, SampleBanner, ListRow, Divider, StatusBadge } from '@/components/dashboard';
+import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
 import { describeStart, upcomingClasses, parseTimeOfDay } from '@/utils/time';
-import { insightsFor, teachingTimetable } from '@/utils/lecturer';
+import { teachingTimetable } from '@/utils/lecturer';
+import { useClassSignals } from '@/hooks/use-class-signals';
 
 /** Lecturer Today: next class, today's teaching, alerts, class signals, top intervention. */
 export default function LecturerTodayScreen() {
@@ -26,18 +27,15 @@ export default function LecturerTodayScreen() {
     .filter((o) => o.start.toDateString() === today.toDateString())
     .sort((a, b) => parseTimeOfDay(a.slot.startTime) - parseTimeOfDay(b.slot.startTime));
 
-  const insights = courses.map((c) => ({ course: c, i: insightsFor(c, lectures) }));
-  const active = insights.reduce((n, x) => n + x.i.activeThisWeek, 0);
-  const cohort = insights.reduce((n, x) => n + x.i.cohortSize, 0);
-  const atRisk = insights.reduce((n, x) => n + (x.i.cohort.find((c) => c.status === 'critical')?.count ?? 0), 0);
-  const avgMastery = insights.length ? Math.round(insights.reduce((n, x) => n + x.i.avgMastery, 0) / insights.length) : 0;
-  const alerts = insights
-    .map(({ course, i }) => ({ course, topic: i.topics[0] }))
-    .filter((a) => a.topic && a.topic.mastery < 55)
-    .sort((a, b) => a.topic.mastery - b.topic.mastery);
-  const worst = [...insights].sort(
-    (a, b) => (b.i.cohort.find((c) => c.status === 'critical')?.count ?? 0) - (a.i.cohort.find((c) => c.status === 'critical')?.count ?? 0)
-  )[0];
+  // Real class signals from the server; no invented figures.
+  const signals = useClassSignals(courses.map((c) => c.code));
+  const students = courses.reduce((n, c) => n + (c.cohortSize || 0), 0);
+  const recorded = lectures.filter((l) => courses.some((c) => c.id === l.courseId)).length;
+  const alerts = courses
+    .map((course) => ({ course, top: signals[course.code]?.[0] }))
+    .filter((a): a is { course: typeof a.course; top: NonNullable<typeof a.top> } => !!a.top && a.top.struggling_percentage >= 30)
+    .sort((a, b) => b.top.struggling_percentage - a.top.struggling_percentage);
+  const worst = alerts[0];
 
   const hour = today.getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -122,30 +120,33 @@ export default function LecturerTodayScreen() {
                 {i > 0 && <Divider />}
                 <ListRow
                   icon="alert-circle-outline"
-                  title={`${a.course.code}: ${a.topic.topic}`}
-                  subtitle={`Only ${a.topic.mastery}% answering correctly`}
+                  title={`${a.course.code}: ${a.top.subtopic || a.top.topic}`}
+                  subtitle={`${a.top.struggling_percentage}% of students struggling (${a.top.struggling_count})`}
                   onPress={() => router.push({ pathname: '/lecturer/insights', params: { courseId: a.course.id } } as any)}
                 />
               </View>
             ))
           ) : (
-            <Text style={styles.muted}>No topics below 55% mastery.</Text>
+            <Text style={styles.muted}>
+              {courses.length ? 'No struggles reported yet. This fills in as your students use Zuri.' : 'Add your courses to see class alerts.'}
+            </Text>
           )}
         </Panel>
       </Grid>
 
-      <Text style={styles.section}>Student learning signals</Text>
+      <Text style={styles.section}>Your teaching</Text>
       <Grid min={150}>
-        <StatTile label="Active this week" value={`${active}`} delta={{ text: `of ${cohort} students`, up: true }} icon="people-outline" />
-        <StatTile label="Average mastery" value={`${avgMastery}%`} icon="school-outline" />
-        <StatTile label="At risk" value={`${atRisk}`} delta={{ text: 'students across courses', up: false }} icon="warning-outline" />
+        <StatTile label="Courses" value={`${courses.length}`} icon="library-outline" />
+        <StatTile label="Students" value={`${students}`} icon="people-outline" />
+        <StatTile label="Lectures recorded" value={`${recorded}`} icon="mic-outline" />
       </Grid>
 
-      {worst && (worst.i.cohort.find((c) => c.status === 'critical')?.count ?? 0) > 0 && (
+      {worst && (
         <Panel title="Important intervention">
           <Text style={styles.body}>
-            {worst.i.cohort.find((c) => c.status === 'critical')?.count} students in {worst.course.code} are at risk, mostly on{' '}
-            <Text style={styles.bold}>{worst.i.topics[0]?.topic}</Text>. A short revision pack before the next class usually helps.
+            {worst.top.struggling_count} students in {worst.course.code} are struggling with{' '}
+            <Text style={styles.bold}>{worst.top.subtopic || worst.top.topic}</Text>.{' '}
+            {worst.top.recommendation || 'A short revision pack before the next class usually helps.'}
           </Text>
           <View style={styles.actionsRow}>
             <Pressable
@@ -163,8 +164,6 @@ export default function LecturerTodayScreen() {
           </View>
         </Panel>
       )}
-
-      <SampleBanner text="Class figures are sample data until your students are connected. Your courses, schedule and recordings are real." />
     </ScreenShell>
   );
 }

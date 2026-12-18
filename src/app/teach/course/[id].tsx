@@ -14,7 +14,8 @@ import { LectureCard } from '@/components/lecture/lecture-card';
 import { MaterialCard } from '@/components/materials/material-card';
 import { EmptyState } from '@/components/states/state-view';
 import { describeStart, upcomingClasses } from '@/utils/time';
-import { insightsFor, teachingTimetable } from '@/utils/lecturer';
+import { teachingTimetable } from '@/utils/lecturer';
+import { useClassSignals } from '@/hooks/use-class-signals';
 import { pickAndUploadMaterial } from '@/utils/pick-material';
 
 type Tab = 'overview' | 'lectures' | 'materials' | 'schedule';
@@ -36,7 +37,6 @@ export default function TeachCourseScreen() {
     );
   }
 
-  const i = insightsFor(course, lectures);
   const next = upcomingClasses(teachingTimetable([course]))[0];
   const courseLectures = lectures.filter((l) => l.courseId === course.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const courseMaterials = materials.filter((m) => m.courseId === course.id);
@@ -59,9 +59,8 @@ export default function TeachCourseScreen() {
       {tab === 'overview' && (
         <>
           <Grid min={150}>
-            <StatTile label="Students" value={`${i.cohortSize}`} icon="people-outline" />
+            <StatTile label="Students" value={`${course.cohortSize}`} icon="people-outline" />
             <StatTile label="Lectures recorded" value={`${courseLectures.length}`} icon="mic-outline" />
-            <StatTile label="Average mastery" value={`${i.avgMastery}%`} icon="school-outline" />
           </Grid>
           {next && (
             <Panel title="Next lecture">
@@ -76,10 +75,7 @@ export default function TeachCourseScreen() {
             </Panel>
           )}
           <Panel title="Course intelligence" action={{ label: 'Full insights', onPress: () => router.push({ pathname: '/lecturer/insights', params: { courseId: course.id } } as any) }}>
-            <Text style={styles.body}>{i.trend}</Text>
-            <Text style={[styles.muted, { marginTop: 8 }]}>
-              Weakest topics: {i.topics.slice(0, 3).map((t) => `${t.topic} (${t.mastery}%)`).join(', ')}
-            </Text>
+            <CourseSignalsSummary code={course.code} />
           </Panel>
           <Panel title="Quick actions">
             <ListRow icon="help-circle-outline" title="Generate a quiz" subtitle="From a lecture or material in this course" onPress={() => router.push({ pathname: '/teach/quiz/new', params: { courseId: course.id } } as any)} />
@@ -174,3 +170,21 @@ const styles = StyleSheet.create({
   },
   inlineText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink },
 });
+
+/** One line from the real class signals, or an honest "nothing yet". */
+function CourseSignalsSummary({ code }: { code: string }) {
+  const signals = useClassSignals([code])[code];
+  if (signals === undefined) return <Text style={styles.muted}>Loading class data…</Text>;
+  if (signals === null) return <Text style={styles.muted}>Class data isn't available for this course yet.</Text>;
+  if (!signals.length) return <Text style={styles.muted}>No struggles reported yet. This fills in as your students use Zuri.</Text>;
+  return (
+    <Text style={styles.body}>
+      Students struggle most with{' '}
+      {signals
+        .slice(0, 3)
+        .map((s) => `${s.subtopic || s.topic} (${s.struggling_percentage}%)`)
+        .join(', ')}
+      .
+    </Text>
+  );
+}

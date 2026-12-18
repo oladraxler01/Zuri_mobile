@@ -20,7 +20,6 @@ import { AudioPlayerBar } from '@/components/lecture/audio-player-bar';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { useProgress } from '@/context/progress-context';
 import { useSession } from '@/context/session-context';
-import { useLecturer } from '@/context/lecturer-context';
 import { ClassTab } from '@/components/lecture/class-tab';
 import { conceptForQuestion } from '@/utils/mastery';
 import { useAcademic } from '@/context/academic-context';
@@ -42,7 +41,6 @@ export default function LectureScreen() {
   const lecture = getLecture(params.id);
 
   const { role } = useSession();
-  const lecturer = useLecturer();
   const isLecturer = role === 'lecturer';
   const tabs: { key: TabKey; label: string }[] = isLecturer ? [...TABS, { key: 'class', label: 'Class' }] : [...TABS];
   const initialTab = tabs.some((t) => t.key === params.tab) ? (params.tab as TabKey) : 'overview';
@@ -278,11 +276,7 @@ export default function LectureScreen() {
             )}
             {tab === 'notes' && <NotesTab notes={lecture.analysis.notes} refId={lectureRef(lecture)} />}
             {tab === 'class' && isLecturer && (
-              <ClassTab
-                lecture={lecture}
-                courseId={lecture.courseId}
-                cohortSize={lecturer.courses.find((c) => c.id === lecture.courseId)?.cohortSize || 60}
-              />
+              <ClassTab lecture={lecture} courseId={lecture.courseId} />
             )}
             {tab === 'questions' && (
               <QuizTab

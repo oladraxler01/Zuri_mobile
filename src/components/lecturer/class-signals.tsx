@@ -9,7 +9,7 @@ import { getLecturerSignals, type LecturerClassSignalDTO } from '@/services/acad
  * Lecturer → Insights: real class data from Zuri's academic service
  * (GET /academic/courses/:code/lecturer-signals): the subtopics where the most
  * students are struggling, with the share of the class and Zuri's suggestion.
- * Shown above the sample figures; hidden when the course isn't on the server.
+ * When the server can't report on the course, says so instead of guessing.
  */
 export function ClassSignals({ courseCode }: { courseCode: string }) {
   const styles = useStyles();
@@ -25,7 +25,14 @@ export function ClassSignals({ courseCode }: { courseCode: string }) {
       .catch(() => setSignals(null));
   }, [user, courseCode]);
 
-  if (signals === null) return null;
+  if (signals === null)
+    return (
+      <Card eyebrow="FROM YOUR STUDENTS ON ZURI" style={styles.card}>
+        <Text variant="footnote" color="text-muted">
+          Class data isn't available for {courseCode} yet. It appears once the course is on Zuri and your students use it.
+        </Text>
+      </Card>
+    );
   if (signals === undefined) return <ActivityIndicator color={colors.text} style={styles.loading} />;
 
   return (

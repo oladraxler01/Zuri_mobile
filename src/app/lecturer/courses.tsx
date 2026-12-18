@@ -10,7 +10,6 @@ import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { ScreenShell, Grid } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
-import { insightsFor } from '@/utils/lecturer';
 
 /** Courses the lecturer teaches. */
 export default function LecturerCoursesScreen() {
@@ -39,7 +38,6 @@ export default function LecturerCoursesScreen() {
       ) : (
         <Grid min={300}>
           {courses.map((c) => {
-            const i = insightsFor(c, lectures);
             const recorded = lectures.filter((l) => l.courseId === c.id).length;
             const mats = materials.filter((m) => m.courseId === c.id).length;
             return (
@@ -56,14 +54,14 @@ export default function LecturerCoursesScreen() {
                   <Ionicons name="chevron-forward" size={18} color={UI.muted} />
                 </View>
                 <Text style={styles.title}>{c.title}</Text>
+                {c.synced === false && <Text style={styles.unsynced}>Not saved to your account yet</Text>}
                 <Text style={styles.meta}>
                   {c.slots.length ? c.slots.map((s) => `${s.day} ${s.startTime} · ${s.venue}`).join('  |  ') : 'No weekly time set'}
                 </Text>
                 <View style={styles.stats}>
-                  <Stat value={`${i.cohortSize}`} label="students" />
+                  <Stat value={`${c.cohortSize}`} label="students" />
                   <Stat value={`${recorded}`} label="lectures" />
                   <Stat value={`${mats}`} label="materials" />
-                  <Stat value={`${i.avgMastery}%`} label="mastery" />
                 </View>
               </Pressable>
             );
@@ -90,6 +88,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   code: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, letterSpacing: 1, color: UI.amber },
   title: { fontFamily: ZuriFonts.headlineMd, fontSize: 19, lineHeight: 25, color: UI.ink, marginTop: 4 },
+  unsynced: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, color: UI.amber, marginTop: 2 },
   meta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 4 },
   stats: { flexDirection: 'row', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: UI.borderSoft },
   statValue: { fontFamily: ZuriFonts.headlineMd, fontSize: 18, color: UI.ink },

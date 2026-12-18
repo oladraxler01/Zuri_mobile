@@ -10,7 +10,8 @@ import type { Paper } from '@/types/research';
 
 /** Institutional research search: papers by the university's own authors (OpenAlex). */
 export default function InstitutionResearchScreen() {
-  const { settings } = useInstitution();
+  const { hierarchy, status } = useInstitution();
+  const schoolName = hierarchy?.name ?? '';
   const [inst, setInst] = useState<InstitutionInfo | null | undefined>(undefined);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<PaperSort>('cited');
@@ -20,13 +21,19 @@ export default function InstitutionResearchScreen() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    findInstitution(settings.name)
+    if (status === 'loading') return;
+    if (!schoolName) {
+      setInst(null);
+      return;
+    }
+    setInst(undefined);
+    findInstitution(schoolName)
       .then((i) => setInst(i ?? null))
       .catch((e) => {
         setInst(null);
         setError(e.message);
       });
-  }, [settings.name]);
+  }, [schoolName, status]);
 
   const run = async (q = query) => {
     if (!inst) return;
@@ -51,7 +58,7 @@ export default function InstitutionResearchScreen() {
     <EdPage edges={['top', 'bottom']}>
       <Masthead
         kicker="INSTITUTIONAL RESEARCH"
-        title={inst?.name ?? settings.name}
+        title={inst?.name ?? (schoolName || 'Your university')}
         dek={inst ? `${inst.worksCount.toLocaleString()} publications by authors at this institution, from OpenAlex.` : 'Research published by your university’s staff and students.'}
       />
       <Rule heavy />
@@ -61,7 +68,9 @@ export default function InstitutionResearchScreen() {
         error ? (
           <ErrorState kind="network" message={error} compact />
         ) : (
-          <Text style={edStyles.body}>“{settings.name}” wasn’t found in the OpenAlex catalogue. Check the institution name in Settings.</Text>
+          <Text style={edStyles.body}>
+            {schoolName ? `“${schoolName}” wasn’t found in the OpenAlex catalogue.` : 'No school is linked to this account yet.'}
+          </Text>
         )
       ) : (
         <>

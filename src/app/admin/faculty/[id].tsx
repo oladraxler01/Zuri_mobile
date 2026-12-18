@@ -1,61 +1,54 @@
 import React from 'react';
 import { View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import type { Href } from 'expo-router';
-import { ScreenShell, Panel, Grid, StatTile, HBarList, ListRow, Divider, SampleBanner } from '@/components/dashboard';
+import { useLocalSearchParams } from 'expo-router';
+import { useInstitution } from '@/context/institution-context';
+import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
-import { FACULTIES } from '@/data/sample-institution';
+import { SchoolState } from '@/components/admin/school-state';
 
-/** Faculty overview: its departments, their performance and courses. */
+/** One faculty from the school's structure on the server: departments and programmes. */
 export default function FacultyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const f = FACULTIES.find((x) => x.id === id);
-  if (!f) {
-    return (
-      <ScreenShell back title="Faculty">
-        <EmptyState icon="business-outline" title="Faculty not found" />
-      </ScreenShell>
-    );
-  }
-  const courses = f.departments.flatMap((d) => d.courses);
-  const students = f.departments.reduce((n, d) => n + d.students, 0);
-  const avg = (xs: number[]) => Math.round(xs.reduce((n, x) => n + x, 0) / Math.max(1, xs.length));
+  const { hierarchy } = useInstitution();
+  const f = hierarchy?.faculties.find((x) => x.id === id);
+  const programmes = f?.departments.flatMap((d) => d.programs ?? []) ?? [];
 
   return (
-    <ScreenShell back eyebrow={`DEAN: ${f.dean.toUpperCase()}`} title={f.name} edges={['top', 'bottom']}>
-      <Grid min={150}>
-        <StatTile label="Departments" value={`${f.departments.length}`} icon="git-branch-outline" />
-        <StatTile label="Students" value={students.toLocaleString()} icon="people-outline" />
-        <StatTile label="Average mastery" value={`${avg(courses.map((c) => c.mastery))}%`} icon="school-outline" />
-        <StatTile label="Engagement" value={`${avg(courses.map((c) => c.engagement))}%`} icon="pulse-outline" />
-      </Grid>
-
-      <Panel title="Department overview" subtitle="Average mastery">
-        <HBarList
-          rows={f.departments.map((d) => ({
-            label: d.name,
-            value: avg(d.courses.map((c) => c.mastery)),
-            sub: `Head: ${d.head} · ${d.students} students · ${d.lecturers} lecturers`,
-          }))}
-          warnBelow={55}
-        />
-      </Panel>
-
-      {f.departments.map((d) => (
-        <Panel key={d.id} title={d.name} subtitle={`${d.courses.length} courses`}>
-          {d.courses.map((c, i) => (
-            <View key={c.id}>
-              {i > 0 && <Divider />}
-              <ListRow
-                title={`${c.code} · ${c.title}`}
-                subtitle={`${c.lecturer} · ${c.enrolled} enrolled · ${c.mastery}% mastery · ${c.engagement}% active`}
-                onPress={() => router.push(`/admin/course/${c.id}` as Href)}
-              />
-            </View>
-          ))}
-        </Panel>
-      ))}
-      <SampleBanner />
+    <ScreenShell back eyebrow={f?.code?.toUpperCase() || 'FACULTY'} title={f?.name || 'Faculty'} edges={['top', 'bottom']}>
+      <SchoolState>
+        {!f ? (
+          <EmptyState icon="business-outline" title="Faculty not found" message="It may have been removed from your school's structure." />
+        ) : (
+          <>
+            <Grid min={150}>
+              <StatTile label="Departments" value={`${f.departments.length}`} icon="git-branch-outline" />
+              <StatTile label="Programmes" value={`${programmes.length}`} icon="school-outline" />
+            </Grid>
+            {f.departments.length ? (
+              f.departments.map((d) => (
+                <Panel key={d.id} title={d.name} subtitle={d.code || undefined}>
+                  {(d.programs ?? []).length ? (
+                    d.programs.map((p, i) => (
+                      <View key={p.id}>
+                        {i > 0 && <Divider />}
+                        <ListRow
+                          icon="school-outline"
+                          title={p.name}
+                          subtitle={[p.degree_type, p.duration_years ? `${p.duration_years} years` : null].filter(Boolean).join(' · ') || undefined}
+                        />
+                      </View>
+                    ))
+                  ) : (
+                    <EmptyState compact icon="school-outline" title="No programmes listed" />
+                  )}
+                </Panel>
+              ))
+            ) : (
+              <EmptyState compact icon="git-branch-outline" title="No departments yet" />
+            )}
+          </>
+        )}
+      </SchoolState>
     </ScreenShell>
   );
 }

@@ -17,7 +17,7 @@ export default function InstitutionTabsLayout() {
       <Tabs
         tabBar={(props) => (
           <>
-            <PreviewBanner edge="top" message="Sample school data. Admin accounts come later." />
+            <PreviewBanner edge="top" message="Preview. Some School Board tools aren’t available yet." />
             <ZuriBottomTabBar {...props} icons={ICONS} />
           </>
         )}

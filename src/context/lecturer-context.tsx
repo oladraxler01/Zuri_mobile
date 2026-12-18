@@ -1,16 +1,26 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { TimetableSlot } from '@/context/academic-context';
 import type { LectureQuestion, NoteSection } from '@/types/lecture';
 import type { AssessmentKind } from '@/types/planner';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
+import { useSession } from '@/context/session-context';
+import {
+  courseFromDTO,
+  createTaughtCourse,
+  deleteTaughtCourse,
+  getLecturerProfile,
+  listTaughtCourses,
+  pushTaughtCourse,
+  putLecturerProfile,
+} from '@/services/lecturer-api';
 
 export interface LecturerProfile {
   title: string; // Dr., Prof., Mr., Mrs., Engr.
   fullName: string;
   staffId: string;
   department: string;
-  /** staff ID checked by the university (needs backend) */
+  /** staff ID confirmed by a school admin (from the server) */
   verified: boolean;
   onboarded: boolean;
 }
@@ -30,6 +40,8 @@ export interface TaughtCourse {
   level: string;
   cohortSize: number;
   slots: TeachingSlot[];
+  /** false: changed on this phone and not yet saved to the server */
+  synced?: boolean;
 }
 
 export interface Announcement {
@@ -80,31 +92,13 @@ interface LecturerState {
   quizzes: LecturerQuiz[];
   packs: RevisionPack[];
   assessments: PublishedAssessment[];
+  /** courses removed on this phone that the server still has */
+  pendingDeletes?: string[];
 }
 
 const initial: LecturerState = {
-  profile: { title: 'Dr.', fullName: '', staffId: '', department: 'Computer Science', verified: false, onboarded: false },
-  courses: [
-    {
-      id: 'lc1',
-      code: 'CSC 201',
-      title: 'Data Structures & Algorithms',
-      level: '200L',
-      cohortSize: 186,
-      slots: [
-        { id: 't1', day: 'Mon', startTime: '09:00 AM', endTime: '11:00 AM', venue: 'Faculty Lab 2' },
-        { id: 't2', day: 'Thu', startTime: '02:00 PM', endTime: '04:00 PM', venue: 'Faculty Lab 2' },
-      ],
-    },
-    {
-      id: 'lc2',
-      code: 'CSC 301',
-      title: 'Design & Analysis of Algorithms',
-      level: '300L',
-      cohortSize: 154,
-      slots: [{ id: 't3', day: 'Wed', startTime: '10:00 AM', endTime: '12:00 PM', venue: 'LT B' }],
-    },
-  ],
+  profile: { title: 'Dr.', fullName: '', staffId: '', department: '', verified: false, onboarded: false },
+  courses: [],
   announcements: [],
   quizzes: [],
   packs: [],
@@ -115,6 +109,8 @@ const uid = (p: string) => `${p}_${Date.now().toString(36)}${Math.random().toStr
 
 interface LecturerContextType extends LecturerState {
   hydrated: boolean;
+  /** true while the teaching list is being saved to or read from the server */
+  syncing: boolean;
   updateProfile: (p: Partial<LecturerProfile>) => void;
   setCourses: (courses: TaughtCourse[]) => void;
   addCourse: (c: Omit<TaughtCourse, 'id'>) => string;
@@ -132,16 +128,33 @@ interface LecturerContextType extends LecturerState {
 
 const LecturerContext = createContext<LecturerContextType | undefined>(undefined);
 
+/** The two courses older builds seeded as examples; never real, so dropped on load. */
+function isOldExample(c: TaughtCourse): boolean {
+  return (c.id === 'lc1' && c.code === 'CSC 201' && c.cohortSize === 186) || (c.id === 'lc2' && c.code === 'CSC 301' && c.cohortSize === 154);
+}
+
 export function LecturerProvider({ children }: { children: React.ReactNode }) {
+  const { user, role } = useSession();
   const [s, setS] = useState<LecturerState>(initial);
   const [hydrated, setHydrated] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [dirty, setDirty] = useState(0);
+  const latest = useRef(s);
+  latest.current = s;
+  const running = useRef(false);
 
   // "Delete all my data" empties this store.
   useEffect(() => onReset(() => setS(initial)), []);
 
   useEffect(() => {
     loadJSON<LecturerState>(STORAGE_KEYS.lecturer).then((saved) => {
-      if (saved) setS({ ...initial, ...saved, profile: { ...initial.profile, ...saved.profile } });
+      if (saved)
+        setS({
+          ...initial,
+          ...saved,
+          profile: { ...initial.profile, ...saved.profile },
+          courses: (saved.courses ?? []).filter((c) => !isOldExample(c)),
+        });
       setHydrated(true);
     });
   }, []);
@@ -149,19 +162,114 @@ export function LecturerProvider({ children }: { children: React.ReactNode }) {
     if (hydrated) saveJSON(STORAGE_KEYS.lecturer, s);
   }, [s, hydrated]);
 
+  /** Save local changes to the server, then take the server's list as the truth. */
+  const sync = useCallback(async () => {
+    if (running.current) return;
+    running.current = true;
+    setSyncing(true);
+    try {
+      const local = latest.current;
+      for (const ref of local.pendingDeletes ?? []) {
+        await deleteTaughtCourse(ref).catch((e) => {
+          if (e?.status !== 404) throw e;
+        });
+        setS((x) => ({ ...x, pendingDeletes: (x.pendingDeletes ?? []).filter((r) => r !== ref) }));
+      }
+      let server = await listTaughtCourses();
+      const failed = new Set<string>();
+      for (const c of local.courses.filter((x) => x.synced !== true)) {
+        const there = server.find((d) => d.client_id === c.id || d.id === c.id);
+        try {
+          if (there) await pushTaughtCourse(c, there);
+          else await createTaughtCourse(c);
+        } catch {
+          failed.add(c.id); // e.g. lecturer access still pending: stays on this phone, marked not synced
+        }
+      }
+      server = await listTaughtCourses();
+      const fromServer = server.map(courseFromDTO);
+      setS((x) => {
+        // Keep anything changed on the phone since this sync started, or that failed to save.
+        const before = new Map(local.courses.map((c) => [c.id, c]));
+        const keepLocal = x.courses.filter((c) => c.synced !== true && (failed.has(c.id) || before.get(c.id) !== c));
+        const merged = fromServer
+          .filter((f) => !(x.pendingDeletes ?? []).includes(f.id))
+          .map((f) => keepLocal.find((k) => k.id === f.id) ?? f);
+        const extra = keepLocal.filter((k) => !merged.some((m) => m.id === k.id));
+        return { ...x, courses: [...merged, ...extra.map((c) => ({ ...c, synced: false }))] };
+      });
+
+      const prof = await getLecturerProfile();
+      setS((x) => ({
+        ...x,
+        profile: {
+          ...x.profile,
+          title: prof.title || x.profile.title,
+          fullName: prof.full_name || x.profile.fullName,
+          staffId: prof.staff_id ?? x.profile.staffId,
+          department: prof.department || x.profile.department,
+          verified: prof.verification === 'verified',
+          onboarded: x.profile.onboarded || !!prof.onboarded_at,
+        },
+      }));
+    } catch {
+      // Offline or server trouble: the phone's copy stays, unsynced courses are retried next time.
+    } finally {
+      running.current = false;
+      setSyncing(false);
+    }
+  }, []);
+
+  // Sync when signed in as a lecturer, and shortly after each change.
+  const online = hydrated && !!user && role === 'lecturer';
+  useEffect(() => {
+    if (!online) return;
+    const t = setTimeout(sync, dirty ? 800 : 0);
+    return () => clearTimeout(t);
+  }, [online, dirty, sync]);
+  const changed = () => setDirty((n) => n + 1);
+
   const now = () => new Date().toISOString();
   const value: LecturerContextType = {
     ...s,
     hydrated,
-    updateProfile: (p) => setS((x) => ({ ...x, profile: { ...x.profile, ...p } })),
-    setCourses: (courses) => setS((x) => ({ ...x, courses })),
+    syncing,
+    updateProfile: (p) => {
+      setS((x) => ({ ...x, profile: { ...x.profile, ...p } }));
+      if (online) putLecturerProfile(p).catch(() => {});
+    },
+    setCourses: (courses) => {
+      setS((x) => {
+        const gone = x.courses.filter((c) => c.synced === true && !courses.some((n) => n.id === c.id)).map((c) => c.id);
+        return {
+          ...x,
+          courses: courses.map((c) => ({ ...c, synced: false })),
+          pendingDeletes: [...(x.pendingDeletes ?? []), ...gone],
+        };
+      });
+      changed();
+    },
     addCourse: (c) => {
       const id = uid('lc');
-      setS((x) => ({ ...x, courses: [...x.courses, { ...c, id }] }));
+      setS((x) => ({ ...x, courses: [...x.courses, { ...c, id, synced: false }] }));
+      changed();
       return id;
     },
-    updateCourse: (id, patch) => setS((x) => ({ ...x, courses: x.courses.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
-    removeCourse: (id) => setS((x) => ({ ...x, courses: x.courses.filter((c) => c.id !== id) })),
+    updateCourse: (id, patch) => {
+      setS((x) => ({ ...x, courses: x.courses.map((c) => (c.id === id ? { ...c, ...patch, synced: false } : c)) }));
+      changed();
+    },
+    removeCourse: (id) => {
+      setS((x) => {
+        const c = x.courses.find((k) => k.id === id);
+        return {
+          ...x,
+          courses: x.courses.filter((k) => k.id !== id),
+          pendingDeletes: c?.synced === true ? [...(x.pendingDeletes ?? []), id] : x.pendingDeletes,
+        };
+      });
+      changed();
+    },
     addAnnouncement: (a) => setS((x) => ({ ...x, announcements: [{ ...a, id: uid('an'), createdAt: now() }, ...x.announcements] })),
     deleteAnnouncement: (id) => setS((x) => ({ ...x, announcements: x.announcements.filter((a) => a.id !== id) })),
     saveQuiz: (q) => {
