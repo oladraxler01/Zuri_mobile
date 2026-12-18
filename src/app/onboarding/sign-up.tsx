@@ -17,6 +17,7 @@ import {
 } from '@/services/auth-api';
 import { isValidEmail } from '@/utils/validation';
 import { useSocialSignIn } from '@/hooks/use-social-sign-in';
+import { SocialWait } from '@/components/auth/social-wait';
 import { AgeAndTermsNote } from '@/components/age-and-terms-note';
 import { makeStyles, useTheme } from '@/theme';
 
@@ -301,6 +302,7 @@ export default function SignUpScreen() {
           )}
         </KeyboardAwareScrollView>
       </View>
+      <SocialWait provider={social.busy} />
     </SafeAreaView>
   );
 }
