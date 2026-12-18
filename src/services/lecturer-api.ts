@@ -167,3 +167,68 @@ export function putLecturerProfile(p: Partial<LecturerProfile>): Promise<Lecture
   if (p.onboarded) body.onboarded_at = new Date().toISOString();
   return apiRequest<LecturerProfileDTO>('/academic/lecturer/profile', { method: 'PUT', body });
 }
+
+// ─── items: announcements, quizzes, revision packs, assessments ──
+
+export type ItemKind = 'announcement' | 'quiz' | 'revision_pack' | 'assessment';
+
+/** URL segment per kind (/academic/lecturer/courses/:id/<segment>). */
+export const ITEM_PATH: Record<ItemKind, string> = {
+  announcement: 'announcements',
+  quiz: 'quizzes',
+  revision_pack: 'revision-packs',
+  assessment: 'assessments',
+};
+
+export interface LecturerItemDTO {
+  id: string;
+  client_id: string | null;
+  kind: ItemKind;
+  lecturer_course_id: string;
+  title: string;
+  status: 'draft' | 'published';
+  published: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+  // announcement
+  body?: string | null;
+  important?: boolean;
+  // quiz
+  source?: string | null;
+  questions?: { id: string; prompt: string; options: string[]; answer_index: number; explanation?: string }[];
+  // revision pack
+  sections?: { heading: string; points: string[] }[];
+  // assessment
+  assessment_kind?: string | null;
+  due_at?: string | null;
+  venue?: string | null;
+  weight?: number | null;
+  instructions?: string | null;
+}
+
+export async function listItems(kind: ItemKind): Promise<LecturerItemDTO[]> {
+  const out: LecturerItemDTO[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const res = await apiRequest<{ items: LecturerItemDTO[]; next_cursor: string | null }>(`/academic/lecturer/${ITEM_PATH[kind]}`, {
+      query: { cursor, limit: '100' },
+    });
+    out.push(...(res.items ?? []));
+    if (!res.next_cursor) break;
+    cursor = res.next_cursor;
+  }
+  return out;
+}
+
+export function createItem(kind: ItemKind, courseRef: string, body: Record<string, unknown>): Promise<LecturerItemDTO> {
+  return apiRequest<LecturerItemDTO>(`/academic/lecturer/courses/${enc(courseRef)}/${ITEM_PATH[kind]}`, { method: 'POST', body });
+}
+
+export function updateItem(kind: ItemKind, courseRef: string, ref: string, body: Record<string, unknown>): Promise<LecturerItemDTO> {
+  const { client_id: _unused, ...patch } = body;
+  return apiRequest<LecturerItemDTO>(`/academic/lecturer/courses/${enc(courseRef)}/${ITEM_PATH[kind]}/${enc(ref)}`, { method: 'PATCH', body: patch });
+}
+
+export function deleteItem(kind: ItemKind, courseRef: string, ref: string): Promise<unknown> {
+  return apiRequest(`/academic/lecturer/courses/${enc(courseRef)}/${ITEM_PATH[kind]}/${enc(ref)}`, { method: 'DELETE' });
+}
