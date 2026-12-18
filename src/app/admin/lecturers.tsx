@@ -1,72 +1,88 @@
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { router } from 'expo-router';
-import type { Href } from 'expo-router';
+import React, { useState } from 'react';
+import { View, Text, Pressable, Alert, StyleSheet } from 'react-native';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
 import { useInstitution } from '@/context/institution-context';
-import { ScreenShell, Panel, Grid, StatTile, Divider, SampleBanner, StatusBadge } from '@/components/dashboard';
-import { Pressable } from 'react-native';
+import { ScreenShell, Panel, Grid, StatTile, Divider, StatusBadge } from '@/components/dashboard';
+import { EmptyState } from '@/components/states/state-view';
+import { SchoolState } from '@/components/admin/school-state';
+import { lecturerLabel } from '@/services/school-api';
 
-/** Lecturer overview: who teaches what, lecture capture, and how their classes are doing. */
+const BADGE = {
+  verified: { status: 'good', label: 'Verified' },
+  pending: { status: 'warning', label: 'Staff ID to check' },
+  unverified: { status: 'critical', label: 'No staff ID' },
+} as const;
+
+/** The school's active lecturers on Zuri, what they teach, and staff ID checks. */
 export default function LecturerOverviewScreen() {
-  const { courses, staff } = useInstitution();
-  const live = courses.filter((c) => !c.archived);
-  const byLecturer = new Map<string, typeof live>();
-  live.forEach((c) => byLecturer.set(c.lecturer, [...(byLecturer.get(c.lecturer) ?? []), c]));
-  const rows = [...byLecturer.entries()]
-    .map(([name, list]) => ({
-      name,
-      list,
-      captured: list.reduce((n, c) => n + c.lecturesCaptured, 0),
-      students: list.reduce((n, c) => n + c.enrolled, 0),
-      mastery: Math.round(list.reduce((n, c) => n + c.mastery, 0) / list.length),
-      engagement: Math.round(list.reduce((n, c) => n + c.engagement, 0) / list.length),
-      onZuri: staff.some((s) => s.name.toLowerCase().includes(name.split(' ').slice(-1)[0].toLowerCase()) && s.status === 'active'),
-    }))
-    .sort((a, b) => b.captured - a.captured);
+  const { lecturers, courses, setVerified } = useInstitution();
+  const [busy, setBusy] = useState<string | null>(null);
+  const verified = lecturers.filter((l) => l.verification === 'verified').length;
+  const pending = lecturers.filter((l) => l.verification === 'pending').length;
+
+  const verify = async (userId: string, on: boolean) => {
+    setBusy(userId);
+    try {
+      await setVerified(userId, on);
+    } catch (e: any) {
+      Alert.alert('Could not update', e?.message || 'Please try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
-    <ScreenShell back eyebrow="INSTITUTION" title="Lecturers" edges={['top', 'bottom']}>
-      <Grid min={150}>
-        <StatTile label="Teaching" value={`${rows.length}`} icon="person-outline" />
-        <StatTile label="Lectures captured" value={`${rows.reduce((n, r) => n + r.captured, 0)}`} icon="mic-outline" />
-        <StatTile label="Using Zuri" value={`${rows.filter((r) => r.onZuri).length}`} icon="checkmark-circle-outline" />
-      </Grid>
-      <Panel title="By lecturer" subtitle="Most lectures captured first">
-        {rows.map((r, i) => (
-          <View key={r.name}>
-            {i > 0 && <Divider />}
-            <View style={styles.row}>
-              <View style={styles.head}>
-                <Text style={styles.name}>{r.name}</Text>
-                <StatusBadge status={r.onZuri ? 'good' : 'warning'} label={r.onZuri ? 'On Zuri' : 'Not invited'} />
-              </View>
-              <Text style={styles.meta}>
-                {r.captured} lectures captured · {r.students} students · {r.mastery}% mastery · {r.engagement}% active
-              </Text>
-              <View style={styles.courses}>
-                {r.list.map((c) => (
-                  <Pressable key={c.id} style={styles.pill} onPress={() => router.push(`/admin/course/${c.id}` as Href)}>
-                    <Text style={styles.pillText}>{c.code}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-          </View>
-        ))}
-      </Panel>
-      <SampleBanner text="Sample teaching data. Invite lecturers from Settings → Staff management." />
+    <ScreenShell back eyebrow="TEACHING STAFF" title="Lecturer overview" edges={['top', 'bottom']}>
+      <SchoolState>
+        <Grid min={150}>
+          <StatTile label="Lecturers" value={`${lecturers.length}`} icon="person-outline" />
+          <StatTile label="Verified" value={`${verified}`} icon="checkmark-circle-outline" />
+          <StatTile label="Waiting for a check" value={`${pending}`} icon="id-card-outline" />
+        </Grid>
+
+        {lecturers.length ? (
+          <Panel title="Lecturers" subtitle="Active lecturers at your school on Zuri">
+            {lecturers.map((l, i) => {
+              const teaching = courses.filter((c) => c.lecturer_user_id === l.user_id);
+              const b = BADGE[l.verification] ?? BADGE.unverified;
+              return (
+                <View key={l.user_id}>
+                  {i > 0 && <Divider />}
+                  <View style={styles.row}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.name}>{lecturerLabel(l)}</Text>
+                      <Text style={styles.sub}>
+                        {[l.department, teaching.length ? teaching.map((c) => c.code).join(', ') : 'No courses yet'].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                    <StatusBadge status={b.status} label={b.label} />
+                  </View>
+                  {l.verification !== 'unverified' && (
+                    <Pressable
+                      style={[styles.btn, busy === l.user_id && { opacity: 0.5 }]}
+                      disabled={busy === l.user_id}
+                      onPress={() => verify(l.user_id, l.verification !== 'verified')}
+                    >
+                      <Text style={styles.btnText}>{l.verification === 'verified' ? 'Undo verification' : 'Confirm staff ID'}</Text>
+                    </Pressable>
+                  )}
+                </View>
+              );
+            })}
+          </Panel>
+        ) : (
+          <EmptyState compact icon="person-outline" title="No lecturers yet" message="Lecturers appear here once they join your school on Zuri and you approve them." />
+        )}
+      </SchoolState>
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 12, gap: 4 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  name: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  meta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted },
-  courses: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  pill: { backgroundColor: UI.cardMuted, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  pillText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, color: UI.ink },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  name: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
+  sub: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
+  btn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: UI.border, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, marginBottom: 10 },
+  btnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink },
 });

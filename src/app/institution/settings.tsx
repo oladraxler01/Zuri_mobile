@@ -12,12 +12,11 @@ import { SETTINGS_SECTIONS } from '@/constants/settings-sections';
 
 /** Institution settings hub. */
 export default function InstitutionSettingsScreen() {
-  const { settings, staff, integrations } = useInstitution();
+  const { hierarchy, lecturers } = useInstitution();
   const { signOut } = useSession();
   const detail: Record<string, string> = {
-    institution: `${settings.name} · ${settings.academicYear}`,
-    staff: `${staff.length} staff · ${staff.filter((s) => s.status === 'invited').length} invited`,
-    integrations: `${integrations.filter((i) => i.connected).length} of ${integrations.length} connected`,
+    ...(hierarchy ? { institution: hierarchy.name } : {}),
+    staff: `${lecturers.length} ${lecturers.length === 1 ? 'lecturer' : 'lecturers'}`,
   };
 
   return (

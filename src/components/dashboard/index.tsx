@@ -109,13 +109,12 @@ export function Panel({
   );
 }
 
-export function SampleBanner({ text }: { text?: string }) {
+/** A short honest note, e.g. what Zuri can't show yet. */
+export function InfoNote({ text }: { text: string }) {
   return (
     <View style={styles.banner}>
       <Ionicons name="information-circle-outline" size={18} color={UI.amber} />
-      <Text style={styles.bannerText}>
-        {text ?? 'Sample data. Live figures appear once students and staff are connected through the backend.'}
-      </Text>
+      <Text style={styles.bannerText}>{text}</Text>
     </View>
   );
 }

@@ -10,7 +10,7 @@ import { ScreenShell, Panel, StatusBadge } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/states/state-view';
-import { insightsFor } from '@/utils/lecturer';
+import { useClassSignals } from '@/hooks/use-class-signals';
 import type { NoteSection } from '@/types/lecture';
 
 /**
@@ -24,27 +24,25 @@ export default function RevisionPackScreen() {
   const existing = params.id !== 'new' ? packs.find((p) => p.id === params.id) : undefined;
   const [courseId, setCourseId] = useState(existing?.courseId ?? params.courseId ?? courses[0]?.id);
   const course = courses.find((c) => c.id === courseId);
+  const struggles = useClassSignals(course ? [course.code] : [])[course?.code ?? ''];
 
   const generated = useMemo<NoteSection[]>(() => {
     if (!course) return [];
     const ready = lectures.filter((l) => l.courseId === course.id && l.analysis);
-    const i = insightsFor(course, lectures);
     const sections: NoteSection[] = [];
     if (ready.length)
       sections.push({ heading: 'Key ideas from recent lectures', points: ready.slice(0, 4).map((l) => `${l.analysis!.title}: ${l.analysis!.summary}`) });
     const concepts = ready.flatMap((l) => l.analysis!.concepts).slice(0, 6);
     if (concepts.length) sections.push({ heading: 'Concepts to know', points: concepts.map((c) => `${c.title}: ${c.summary}`) });
-    sections.push({
-      heading: 'Focus areas for this class',
-      points: i.topics.slice(0, 3).map((t) => {
-        const m = i.misconceptions.find((x) => x.topic === t.topic);
-        return `${t.topic} (${t.mastery}% mastery)${m ? `: watch out, many students ${m.statement.charAt(0).toLowerCase() + m.statement.slice(1)}` : ''}.`;
-      }),
-    });
+    if (struggles?.length)
+      sections.push({
+        heading: 'Focus areas for this class',
+        points: struggles.slice(0, 3).map((t) => `${t.subtopic || t.topic}: ${t.struggling_percentage}% of the class is struggling.${t.recommendation ? ` ${t.recommendation}` : ''}`),
+      });
     const cards = ready.flatMap((l) => l.analysis!.flashcards).slice(0, 6);
     if (cards.length) sections.push({ heading: 'Practice questions', points: cards.map((f) => `${f.question} Answer: ${f.answer.replace(/\n/g, ' ')}`) });
     return sections;
-  }, [course, lectures]);
+  }, [course, lectures, struggles]);
 
   const [title, setTitle] = useState(existing?.title ?? '');
   const [removed, setRemoved] = useState<Set<number>>(new Set());
