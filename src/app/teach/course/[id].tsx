@@ -82,6 +82,7 @@ export default function TeachCourseScreen() {
             <Divider />
             <ListRow icon="layers-outline" title="Create revision material" onPress={() => router.push({ pathname: '/teach/revision/[id]', params: { id: 'new', courseId: course.id } } as any)} />
             <Divider />
+            <ListRow icon="people-outline" title="Students and invites" subtitle="Approve requests, invite students, share the join code" onPress={() => router.push('/groups' as any)} />
             <ListRow icon="megaphone-outline" title="Post an announcement" onPress={() => router.push({ pathname: '/teach/announcement', params: { courseId: course.id } } as any)} />
           </Panel>
         </>
