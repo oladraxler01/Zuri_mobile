@@ -4,6 +4,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
+import { ShareSheet } from '@/components/sharing/share-sheet';
 import { Ionicons } from '@expo/vector-icons';
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -37,6 +38,7 @@ export default function MaterialScreen() {
     ['summary', 'concepts', 'questions', 'passages'].includes(params.tab ?? '') ? (params.tab as Tab) : 'summary'
   );
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [openError, setOpenError] = useState('');
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [summaryError, setSummaryError] = useState('');
@@ -100,6 +102,11 @@ export default function MaterialScreen() {
           >
             <Ionicons name={m.pinned ? 'bookmark' : 'bookmark-outline'} size={21} color={m.pinned ? UI.amber : UI.inkSoft} />
           </Pressable>
+          {!!m.serverId && m.uploaded !== false && (
+            <Pressable onPress={() => setSharing(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share this file">
+              <Ionicons name="share-outline" size={20} color={UI.inkSoft} />
+            </Pressable>
+          )}
           <Pressable onPress={() => setConfirmDelete(true)} hitSlop={10} accessibilityLabel="Delete material">
             <Ionicons name="trash-outline" size={20} color={UI.inkSoft} />
           </Pressable>
@@ -332,6 +339,7 @@ export default function MaterialScreen() {
           deleteMaterial(id);
         }}
       />
+      <ShareSheet visible={sharing} onDismiss={() => setSharing(false)} source={{ type: 'material', material: m }} />
     </SafeAreaView>
   );
 }

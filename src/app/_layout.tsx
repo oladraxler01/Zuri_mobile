@@ -8,6 +8,7 @@ import { AcademicProvider, useAcademic } from '@/context/academic-context';
 import { SessionProvider, useSession } from '@/context/session-context';
 import { LecturesProvider } from '@/context/lectures-context';
 import { NetworkProvider } from '@/context/network-context';
+import { ShareQueueSync } from '@/components/sharing/share-queue-sync';
 import { MaterialsProvider } from '@/context/materials-context';
 import { PlannerProvider } from '@/context/planner-context';
 import { FeedProvider } from '@/context/feed-context';
@@ -92,6 +93,7 @@ function AppShell() {
 
   return (
     <View style={styles.root}>
+      <ShareQueueSync />
       <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.bg } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
@@ -119,6 +121,8 @@ function AppShell() {
         <Stack.Screen name="people/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="groups/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="groups/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="library" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="shared/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="i/[code]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="search" options={{ animation: 'fade' }} />
         <Stack.Screen name="ask-history" options={{ animation: 'slide_from_right' }} />

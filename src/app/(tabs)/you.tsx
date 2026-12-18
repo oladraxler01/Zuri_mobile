@@ -47,6 +47,7 @@ export default function YouScreen() {
     { icon: 'flag-outline', title: 'Goals', subtitle: `Target ${p.targetGpa} · ${state.goals.filter((g) => !g.done).length} open goals`, href: '/profile/goals' },
     { icon: 'server-outline', title: 'Knowledge & memory', subtitle: 'What Zuri keeps about your learning', href: '/profile/knowledge' },
     { icon: 'school-outline', title: 'Course groups', subtitle: 'Join your lecturers’ courses and see who’s in them', href: '/groups' },
+    { icon: 'library-outline', title: 'Shared with you', subtitle: 'Notes, flashcards, quizzes and files from your courses and contacts', href: '/library' },
     { icon: 'people-outline', title: 'People', subtitle: 'Your username, contacts and invite code', href: '/people' },
   ];
   const prefs: Row[] = [

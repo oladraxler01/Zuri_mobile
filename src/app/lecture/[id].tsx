@@ -24,6 +24,7 @@ import { ClassTab } from '@/components/lecture/class-tab';
 import { conceptForQuestion } from '@/utils/mastery';
 import { useAcademic } from '@/context/academic-context';
 import { CoursePickerSheet } from '@/components/lecture/course-picker-sheet';
+import { ShareSheet } from '@/components/sharing/share-sheet';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -47,6 +48,7 @@ export default function LectureScreen() {
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pickCourse, setPickCourse] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const { state: academic } = useAcademic();
   const progress = useProgress();
 
@@ -162,14 +164,21 @@ export default function LectureScreen() {
           <Text style={styles.topCourse}>{sorted ? lecture.courseCode : 'UNSORTED'}</Text>
           {!isLecturer && <Ionicons name="chevron-down" size={16} color={UI.inkSoft} />}
         </Pressable>
-        <Pressable
-          onPress={() => setConfirmDelete(true)}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Delete lecture"
-        >
-          <Ionicons name="trash-outline" size={20} color={UI.inkSoft} />
-        </Pressable>
+        <View style={styles.topActions}>
+          {!!lecture.analysis && (
+            <Pressable onPress={() => setSharing(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share notes, flashcards or quiz">
+              <Ionicons name="share-outline" size={20} color={UI.inkSoft} />
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => setConfirmDelete(true)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Delete lecture"
+          >
+            <Ionicons name="trash-outline" size={20} color={UI.inkSoft} />
+          </Pressable>
+        </View>
       </View>
 
       {!sorted && !isLecturer && (
@@ -314,6 +323,7 @@ export default function LectureScreen() {
         </>
       )}
 
+      <ShareSheet visible={sharing} onDismiss={() => setSharing(false)} source={{ type: 'lecture', lecture }} />
       <CoursePickerSheet
         visible={pickCourse}
         courses={academic.courses}
@@ -381,6 +391,7 @@ const styles = StyleSheet.create({
     fontFamily: ZuriFonts.labelSmBold,
     color: UI.ink,
   },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   topBar: {
     height: 52,
     flexDirection: 'row',
