@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Share, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Button, Card, ListGroup, ListRow, StateView, Text, TextField, makeStyles, useTheme } from '@/theme';
+import { Button, Card, Chip, ListGroup, ListRow, StateView, Text, TextField, makeStyles, useTheme } from '@/theme';
+import { GroupFeed } from '@/components/sharing/group-feed';
+import { ShareSheet } from '@/components/sharing/share-sheet';
 import { ScreenShell } from '@/components/dashboard';
 import { useNetwork } from '@/context/network-context';
 import { loadJSON, saveJSON } from '@/utils/storage';
@@ -32,6 +34,8 @@ export default function GroupScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [who, setWho] = useState('');
   const [inviteMsg, setInviteMsg] = useState('');
+  const [tab, setTab] = useState<'feed' | 'members'>('feed');
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     if (id) loadJSON<Data>(cacheKey(id)).then((d) => d && setData((x) => x ?? d));
@@ -52,7 +56,7 @@ export default function GroupScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+    }, [load]),
   );
 
   const act = async (key: string, fn: () => Promise<unknown>) => {
@@ -94,7 +98,9 @@ export default function GroupScreen() {
     setBusy('code');
     try {
       const inv = await courseInviteLink(id);
-      await Share.share({ message: inviteMessage(inv.code, 'course', course.code) });
+      await Share.share({
+        message: inviteMessage(inv.code, 'course', course.code),
+      });
     } catch (e) {
       Alert.alert('Couldn’t make a code', e instanceof Error ? e.message : 'Please try again.');
     } finally {
@@ -105,7 +111,11 @@ export default function GroupScreen() {
   const confirmRemove = (m: MemberDTO) =>
     Alert.alert(`Remove ${personLabel(m)}?`, 'They’ll stop seeing what the class shares.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => act(m.user_id, () => removeMember(id, m.user_id)) },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => act(m.user_id, () => removeMember(id, m.user_id)),
+      },
     ]);
 
   const confirmLeave = () =>
@@ -139,7 +149,19 @@ export default function GroupScreen() {
               .join(' · ')}
           </Text>
 
-          {lecturer && isOnline && (
+          <View style={styles.row} accessibilityRole="tablist">
+            <Chip label="Feed" role="radio" selected={tab === 'feed'} onPress={() => setTab('feed')} />
+            <Chip
+              label={lecturer && requests.length ? `Members · ${requests.length} waiting` : 'Members'}
+              role="radio"
+              selected={tab === 'members'}
+              onPress={() => setTab('members')}
+            />
+          </View>
+
+          {tab === 'feed' && <GroupFeed courseId={id} lecturer={!!lecturer} onShare={() => setSharing(true)} />}
+
+          {tab === 'members' && lecturer && isOnline && (
             <Card eyebrow="INVITE STUDENTS">
               <View style={styles.stack}>
                 <TextField
@@ -158,7 +180,7 @@ export default function GroupScreen() {
             </Card>
           )}
 
-          {lecturer && requests.length > 0 && (
+          {tab === 'members' && lecturer && requests.length > 0 && (
             <Section title={`Asking to join (${requests.length})`}>
               {requests.map((m) => (
                 <ListRow
@@ -168,8 +190,20 @@ export default function GroupScreen() {
                   meta={m.username ? `@${m.username}` : undefined}
                   trailing={
                     <View style={styles.row}>
-                      <Button label="Approve" size="sm" disabled={!isOnline} loading={busy === m.user_id} onPress={() => act(m.user_id, () => decideMember(id, m.user_id, true))} />
-                      <Button label="Decline" size="sm" variant="secondary" disabled={!isOnline} onPress={() => act(m.user_id, () => decideMember(id, m.user_id, false))} />
+                      <Button
+                        label="Approve"
+                        size="sm"
+                        disabled={!isOnline}
+                        loading={busy === m.user_id}
+                        onPress={() => act(m.user_id, () => decideMember(id, m.user_id, true))}
+                      />
+                      <Button
+                        label="Decline"
+                        size="sm"
+                        variant="secondary"
+                        disabled={!isOnline}
+                        onPress={() => act(m.user_id, () => decideMember(id, m.user_id, false))}
+                      />
                     </View>
                   }
                 />
@@ -177,19 +211,21 @@ export default function GroupScreen() {
             </Section>
           )}
 
-          <Section title="Members">
-            {active.map((m) => (
-              <ListRow
-                key={m.user_id}
-                icon={m.role === 'lecturer' ? 'easel-outline' : 'person-outline'}
-                title={personLabel(m)}
-                meta={m.role === 'lecturer' ? 'Lecturer' : m.username ? `@${m.username}` : STATUS_WORD[m.status]}
-                onPress={lecturer && m.role !== 'lecturer' && isOnline ? () => confirmRemove(m) : undefined}
-              />
-            ))}
-          </Section>
+          {tab === 'members' && (
+            <Section title="Members">
+              {active.map((m) => (
+                <ListRow
+                  key={m.user_id}
+                  icon={m.role === 'lecturer' ? 'easel-outline' : 'person-outline'}
+                  title={personLabel(m)}
+                  meta={m.role === 'lecturer' ? 'Lecturer' : m.username ? `@${m.username}` : STATUS_WORD[m.status]}
+                  onPress={lecturer && m.role !== 'lecturer' && isOnline ? () => confirmRemove(m) : undefined}
+                />
+              ))}
+            </Section>
+          )}
 
-          {lecturer && invited.length > 0 && (
+          {tab === 'members' && lecturer && invited.length > 0 && (
             <Section title="Invited, not yet accepted">
               {invited.map((m) => (
                 <ListRow
@@ -197,15 +233,29 @@ export default function GroupScreen() {
                   icon="mail-outline"
                   title={personLabel(m)}
                   meta="Invited"
-                  trailing={<Button label="Cancel" size="sm" variant="secondary" disabled={!isOnline} onPress={() => act(m.user_id, () => removeMember(id, m.user_id))} />}
+                  trailing={
+                    <Button
+                      label="Cancel"
+                      size="sm"
+                      variant="secondary"
+                      disabled={!isOnline}
+                      onPress={() => act(m.user_id, () => removeMember(id, m.user_id))}
+                    />
+                  }
                 />
               ))}
             </Section>
           )}
 
-          {!lecturer && isOnline && <Button label="Leave course" variant="danger" onPress={confirmLeave} loading={busy === 'leave'} />}
+          {tab === 'members' && !lecturer && isOnline && <Button label="Leave course" variant="danger" onPress={confirmLeave} loading={busy === 'leave'} />}
         </>
       )}
+      <ShareSheet
+        visible={sharing}
+        onDismiss={() => setSharing(false)}
+        courseId={id}
+        onShared={(queued) => queued && Alert.alert('Saved to share', 'It’ll be shared when you’re back online.')}
+      />
     </ScreenShell>
   );
 }
