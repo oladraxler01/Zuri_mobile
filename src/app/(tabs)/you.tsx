@@ -46,6 +46,7 @@ export default function YouScreen() {
     { icon: 'analytics-outline', title: 'Learning profile', subtitle: 'Strengths, growth areas and study habits', href: '/profile/learning' },
     { icon: 'flag-outline', title: 'Goals', subtitle: `Target ${p.targetGpa} · ${state.goals.filter((g) => !g.done).length} open goals`, href: '/profile/goals' },
     { icon: 'server-outline', title: 'Knowledge & memory', subtitle: 'What Zuri keeps about your learning', href: '/profile/knowledge' },
+    { icon: 'people-outline', title: 'People', subtitle: 'Your username, contacts and invite code', href: '/people' },
   ];
   const prefs: Row[] = [
     { icon: 'book-outline', title: 'Study preferences', subtitle: `${p.weeklyStudyHours} h a week · ${p.sessionSize}-item sessions`, href: '/settings/study' },

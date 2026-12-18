@@ -116,6 +116,8 @@ function AppShell() {
         <Stack.Screen name="ask" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="assistant" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="people/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="i/[code]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="search" options={{ animation: 'fade' }} />
         <Stack.Screen name="ask-history" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="study/index" options={{ animation: 'slide_from_right' }} />
