@@ -90,6 +90,17 @@ function deleteAudio(uri?: string) {
   }
 }
 
+/** Zuri can't turn an audio file into notes yet; only live transcription gives them. */
+const NO_TRANSCRIPT = 'Zuri can’t transcribe this recording yet, so it has no notes.';
+
+/**
+ * RecordingSync already keeps this recording on Zuri (for 30 days), so it isn't sent a second
+ * time as a study file. One that was sent before this keeps being followed as it was.
+ */
+export function keptAsRecording(lecture: Lecture): boolean {
+  return Platform.OS !== 'web' && isOn('recording') && !lecture.uploaded;
+}
+
 export function LecturesProvider({ children }: { children: React.ReactNode }) {
   const [lectures, setLectures] = useState<Lecture[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -226,6 +237,12 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       running.current.add(lecture.id);
+      await loadFlags();
+      if (keptAsRecording(lecture)) {
+        running.current.delete(lecture.id);
+        updateLecture(lecture.id, { status: 'failed', progress: 0, error: NO_TRANSCRIPT });
+        return;
+      }
       updateLecture(lecture.id, { status: lecture.uploaded ? 'processing' : 'uploading', progress: 0, error: undefined });
       try {
         const analysis = await processLecture(
