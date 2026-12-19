@@ -27,8 +27,19 @@ import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
 import { buildDailyRecap } from '@/utils/daily-recap';
 import { FEATURES } from '@/constants/features';
 import { makeStyles, useTheme } from '@/theme';
+import { useFlag } from '@/services/feature-flags';
+import { BentoHomeScreen } from '@/components/home/bento-home-screen';
 
-export default function AcademicHomeScreen() {
+/**
+ * Home tab. The Bento home is behind the server flag `home_bento` (on for the
+ * test institution first); everyone else keeps the current home.
+ */
+export default function HomeTab() {
+  const bento = useFlag('home_bento');
+  return bento ? <BentoHomeScreen /> : <AcademicHomeScreen />;
+}
+
+function AcademicHomeScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
