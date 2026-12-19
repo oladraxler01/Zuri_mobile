@@ -98,38 +98,51 @@ function Pair({ children }: { children: React.ReactNode[] }) {
 }
 
 /**
- * A tile with no data yet: says what will show here and gives the one step
- * that fills it. Never shows a number.
+ * A tile with no data yet: one icon and a two- or three-word step that fills
+ * it. The whole tile is the button. Never shows a number.
  */
 function Starter({
   index,
-  eyebrow,
-  title,
-  body,
-  action,
+  icon,
+  label,
   onPress,
   half,
 }: {
   index: number;
-  eyebrow: string;
-  title: string;
-  body: string;
-  action: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
   onPress: () => void;
   half?: boolean;
 }) {
   const styles = useStyles();
+  const { colors, size } = useTheme();
+  const arrow = <Ionicons name="arrow-forward" size={size['icon-sm']} color={colors['accent-text']} />;
+  const well = (
+    <View style={styles.iconWell}>
+      <Ionicons name={icon} size={size['icon-md']} color={colors['on-tint']} />
+    </View>
+  );
   return (
-    <Tile index={index} style={half ? styles.half : undefined}>
-      <Text variant="eyebrow" color="text-subtle">
-        {eyebrow}
-      </Text>
-      <Text variant="headline">{title}</Text>
-      <Text variant="caption" color="text-subtle">
-        {body}
-      </Text>
-      <View style={{ flex: 1 }} />
-      <Button label={action} variant="tonal" size="sm" block onPress={onPress} />
+    <Tile index={index} style={half ? styles.half : undefined} onPress={onPress} accessibilityLabel={label}>
+      {half ? (
+        <View style={styles.starterHalf}>
+          {well}
+          <View style={styles.starterFoot}>
+            <Text variant="headline" style={{ flex: 1 }}>
+              {label}
+            </Text>
+            {arrow}
+          </View>
+        </View>
+      ) : (
+        <View style={styles.starterRow}>
+          {well}
+          <Text variant="headline" style={{ flex: 1 }}>
+            {label}
+          </Text>
+          {arrow}
+        </View>
+      )}
     </Tile>
   );
 }
@@ -282,10 +295,8 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
                 key="ready"
                 index={i++}
                 half
-                eyebrow="EXAM READY"
-                title="See how ready you are"
-                body="Upload notes or past questions, then take a quiz."
-                action="Upload notes"
+                icon="cloud-upload-outline"
+                label="Upload notes"
                 onPress={actions.uploadNotes}
               />
             ),
@@ -295,8 +306,12 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
               tone="tint"
               style={styles.half}
               // With no study time yet the tile holds a button instead, so it isn't tappable itself.
-              onPress={week.minutes > 0 ? actions.openStudyHistory : undefined}
-              accessibilityLabel={`This week ${formatMinutes(week.minutes)} studied, ${week.streak}-day streak. Open study history`}
+              onPress={week.minutes > 0 ? actions.openStudyHistory : actions.openStudy}
+              accessibilityLabel={
+                week.minutes > 0
+                  ? `This week ${formatMinutes(week.minutes)} studied, ${week.streak}-day streak. Open study history`
+                  : 'Start studying'
+              }
             >
               <Text variant="eyebrow" color="on-tint">
                 THIS WEEK
@@ -316,10 +331,12 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
                 </View>
               )}
               {week.minutes === 0 && (
-                <>
-                  <View style={{ flex: 1 }} />
-                  <Button label="Start studying" size="sm" block onPress={actions.openStudy} />
-                </>
+                <View style={[styles.inline, { marginTop: 'auto' }]}>
+                  <Text variant="subhead" color="on-tint">
+                    Start studying
+                  </Text>
+                  <Ionicons name="arrow-forward" size={size['icon-sm']} color={colors['on-tint']} />
+                </View>
               )}
             </Tile>,
           ]}
@@ -328,10 +345,8 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
         {due.length === 0 && (
           <Starter
             index={i++}
-            eyebrow="DUE SOON"
-            title="Nothing due yet"
-            body="Add your tests and assignments so Zuri can plan your revision and remind you."
-            action="Add a deadline"
+            icon="calendar-outline"
+            label="Add a deadline"
             onPress={actions.addDeadline}
           />
         )}
@@ -409,10 +424,8 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
                 key="weak"
                 index={i++}
                 half
-                eyebrow="WEAK TOPIC"
-                title="Find your weak spots"
-                body="Practise once and the topic you find hardest shows here."
-                action="Practise"
+                icon="flash-outline"
+                label="Practise"
                 onPress={actions.openStudy}
               />
             ),
@@ -436,10 +449,8 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
                 key="today"
                 index={i++}
                 half
-                eyebrow="TODAY IN CLASS"
-                title="No notes yet today"
-                body="Record your class and your notes, quiz and flashcards show here."
-                action="Record a class"
+                icon="mic-outline"
+                label="Record class"
                 onPress={actions.record}
               />
             ),
@@ -564,6 +575,9 @@ const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
     backgroundColor: t.colors.tint,
   },
+  starterHalf: { flex: 1, minHeight: 104, justifyContent: 'space-between', gap: t.space[4] },
+  starterFoot: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+  starterRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], marginTop: t.space[1] },
   secHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dueRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size['touch-target'] },

@@ -75,15 +75,15 @@ describe('BentoHomeView', () => {
     expect(screen.queryByText(/%/)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Add your timetable'));
     expect(a.addTimetable).toHaveBeenCalled();
-    await fireEvent.press(screen.getByText('Upload notes'));
+    await fireEvent.press(screen.getByLabelText('Upload notes'));
     expect(a.uploadNotes).toHaveBeenCalled();
-    await fireEvent.press(screen.getByText('Start studying'));
+    await fireEvent.press(screen.getByLabelText('Start studying'));
     expect(a.openStudy).toHaveBeenCalled();
-    await fireEvent.press(screen.getByText('Add a deadline'));
+    await fireEvent.press(screen.getByLabelText('Add a deadline'));
     expect(a.addDeadline).toHaveBeenCalled();
-    await fireEvent.press(screen.getByText('Practise'));
+    await fireEvent.press(screen.getByLabelText('Practise'));
     expect(a.openStudy).toHaveBeenCalledTimes(2);
-    await fireEvent.press(screen.getByText('Record a class'));
+    await fireEvent.press(screen.getByLabelText('Record class'));
     expect(a.record).toHaveBeenCalled();
   });
 
