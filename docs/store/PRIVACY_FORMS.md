@@ -18,7 +18,7 @@ Checked against the app, the server code and the live pages on 16 Dec 2026; upda
 | Personal info → User IDs | Required | App functionality, Account management | Zuri ID, the username if they set one, and the Google / Apple / Clerk account ID if they sign in that way. |
 | Personal info → Other info | Required | App functionality, Personalisation | School, department and level. |
 | Financial info → Purchase history | Optional | App functionality, Account management | Declare it once Zuri Plus is on sale. The server keeps Google Play purchase records. Card details never reach Zuri. |
-| Audio → Voice or sound recordings | Optional | App functionality | Only when the user taps record. With the `recording` flag on, each recording is uploaded to Zuri by itself and kept for 30 days; the user can share it with a course or a contact. |
+| Audio → Voice or sound recordings | Optional | App functionality | Only when the user taps record. With the `recording` flag on, each recording is uploaded to Zuri by itself and kept for 10 days on the free plan, 150 days for a paying student, and until deleted for a paying lecturer; the user can share it with a course or a contact. |
 | Photos and videos → Photos | Optional | App functionality | Timetable photos. Do **not** mark "processed ephemerally": they go to an AI company and how long it keeps them is UNKNOWN. |
 | Files and docs → Files and docs | Optional | App functionality | Uploaded PDF and text files, and the ones they share. |
 | Contacts → Contacts | Optional | App functionality | The people they add **inside Zuri** (requests, contacts, who they blocked) and the course groups they join. Google counts this "social graph" as Contacts. The app never reads the phone's address book. |
