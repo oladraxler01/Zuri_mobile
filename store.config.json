@@ -31,7 +31,11 @@
       "gambling": false,
       "unrestrictedWebAccess": false,
       "kidsAgeBand": null,
-      "seventeenPlus": false
+      "userGeneratedContent": true,
+      "messagingAndChat": true,
+      "advertising": false,
+      "ageRatingOverride": "NONE",
+      "koreaAgeRatingOverride": "NONE"
     },
     "review": {
       "firstName": "FILL_IN",

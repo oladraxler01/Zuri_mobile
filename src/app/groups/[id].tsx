@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Share, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Button, Card, Chip, ListGroup, ListRow, StateView, Text, TextField, makeStyles, useTheme } from '@/theme';
 import { GroupFeed } from '@/components/sharing/group-feed';
+import { PersonSheet } from '@/components/sharing/person-sheet';
 import { ShareSheet } from '@/components/sharing/share-sheet';
 import { ScreenShell } from '@/components/dashboard';
 import { useNetwork } from '@/context/network-context';
 import { loadJSON, saveJSON } from '@/utils/storage';
-import { inviteMessage, personLabel } from '@/services/people-api';
+import { currentUser } from '@/services/api-client';
+import { inviteMessage, listContacts, personLabel } from '@/services/people-api';
 import {
   courseInviteLink,
   decideMember,
@@ -36,6 +38,8 @@ export default function GroupScreen() {
   const [inviteMsg, setInviteMsg] = useState('');
   const [tab, setTab] = useState<'feed' | 'members'>('feed');
   const [sharing, setSharing] = useState(false);
+  const [managing, setManaging] = useState<MemberDTO | null>(null);
+  const [blocked, setBlocked] = useState<string[]>([]);
 
   useEffect(() => {
     if (id) loadJSON<Data>(cacheKey(id)).then((d) => d && setData((x) => x ?? d));
@@ -45,7 +49,8 @@ export default function GroupScreen() {
     if (!id || !isOnline) return;
     setError('');
     try {
-      const d = await getMembers(id);
+      const [d, contacts] = await Promise.all([getMembers(id), listContacts().catch(() => null)]);
+      if (contacts) setBlocked(contacts.filter((c) => c.status === 'blocked').map((c) => c.user_id));
       setData(d);
       saveJSON(cacheKey(id), d);
     } catch (e) {
@@ -128,6 +133,11 @@ export default function GroupScreen() {
         onPress: () => act('leave', () => groupAction(id, 'leave')).then(() => router.back()),
       },
     ]);
+
+  const target = useMemo(
+    () => (managing ? { person: managing, blocked: blocked.includes(managing.user_id), lecturer: managing.role === 'lecturer' } : null),
+    [managing, blocked],
+  );
 
   const members = data?.members ?? [];
   const requests = members.filter((m) => m.status === 'requested');
@@ -218,8 +228,10 @@ export default function GroupScreen() {
                   key={m.user_id}
                   icon={m.role === 'lecturer' ? 'easel-outline' : 'person-outline'}
                   title={personLabel(m)}
-                  meta={m.role === 'lecturer' ? 'Lecturer' : m.username ? `@${m.username}` : STATUS_WORD[m.status]}
-                  onPress={lecturer && m.role !== 'lecturer' && isOnline ? () => confirmRemove(m) : undefined}
+                  meta={[m.role === 'lecturer' ? 'Lecturer' : m.username ? `@${m.username}` : STATUS_WORD[m.status], blocked.includes(m.user_id) ? 'Blocked' : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  onPress={isOnline && m.user_id !== currentUser()?.id ? () => setManaging(m) : undefined}
                 />
               ))}
             </Section>
@@ -250,6 +262,12 @@ export default function GroupScreen() {
           {tab === 'members' && !lecturer && isOnline && <Button label="Leave course" variant="danger" onPress={confirmLeave} loading={busy === 'leave'} />}
         </>
       )}
+      <PersonSheet
+        target={target}
+        onClose={() => setManaging(null)}
+        onChanged={load}
+        extra={lecturer && managing ? { label: 'Remove from course', onPress: () => confirmRemove(managing) } : undefined}
+      />
       <ShareSheet
         visible={sharing}
         onDismiss={() => setSharing(false)}

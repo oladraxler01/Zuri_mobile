@@ -6,6 +6,7 @@ import { Button, Card, ListGroup, ListRow, StateView, Text, TextField, makeStyle
 import { ScreenShell } from '@/components/dashboard';
 import { useSession } from '@/context/session-context';
 import { useNetwork } from '@/context/network-context';
+import { PersonSheet } from '@/components/sharing/person-sheet';
 import { loadJSON, saveJSON } from '@/utils/storage';
 import {
   addContact,
@@ -128,15 +129,14 @@ export default function PeopleScreen() {
     Share.share({ message: inviteMessage(inv.code) }).catch(() => {});
   };
 
-  const manage = (c: ContactDTO) =>
-    Alert.alert(personLabel(c), c.username ? `@${c.username}` : undefined, [
-      { text: 'Remove contact', onPress: () => act(c.user_id, () => removeContact(c.user_id)) },
-      {
-        text: 'Block',
-        style: 'destructive',
-        onPress: () => act(c.user_id, () => contactAction(c.user_id, 'block')),
-      },
+  const [managing, setManaging] = useState<{ person: ContactDTO } | null>(null);
+
+  // Someone who keeps asking can be blocked straight from their request.
+  const turnDown = (c: ContactDTO) =>
+    Alert.alert(`Decline ${personLabel(c)}?`, 'Block them too if you don’t want them to ask again.', [
       { text: 'Cancel', style: 'cancel' },
+      { text: 'Decline and block', style: 'destructive', onPress: () => act(c.user_id, () => contactAction(c.user_id, 'block')) },
+      { text: 'Decline', onPress: () => act(c.user_id, () => contactAction(c.user_id, 'decline')) },
     ]);
 
   const incoming = (contacts ?? []).filter((c) => c.status === 'incoming');
@@ -246,7 +246,7 @@ export default function PeopleScreen() {
                       trailing={
                         <View style={styles.row}>
                           <Button label="Accept" size="sm" disabled={!isOnline} loading={busy === c.user_id} onPress={() => act(c.user_id, () => contactAction(c.user_id, 'accept'))} />
-                          <Button label="Decline" size="sm" variant="secondary" disabled={!isOnline} onPress={() => act(c.user_id, () => contactAction(c.user_id, 'decline'))} />
+                          <Button label="Decline" size="sm" variant="secondary" disabled={!isOnline} onPress={() => turnDown(c)} />
                         </View>
                       }
                     />
@@ -262,7 +262,7 @@ export default function PeopleScreen() {
                       icon="person-outline"
                       title={personLabel(c)}
                       meta={c.username ? `@${c.username}` : undefined}
-                      onPress={isOnline ? () => manage(c) : undefined}
+                      onPress={isOnline ? () => setManaging({ person: c }) : undefined}
                     />
                   ))
                 ) : (
@@ -300,6 +300,12 @@ export default function PeopleScreen() {
           )}
         </>
       )}
+      <PersonSheet
+        target={managing}
+        onClose={() => setManaging(null)}
+        onChanged={load}
+        extra={managing ? { label: 'Remove contact', onPress: () => act(managing.person.user_id, () => removeContact(managing.person.user_id)) } : undefined}
+      />
     </ScreenShell>
   );
 }

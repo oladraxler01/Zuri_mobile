@@ -57,12 +57,13 @@ Facts used below:
   - [ ] App access → "All or some functionality is restricted" → the demo login and how to use it
   - [ ] Ads → No (unless ads are added)
   - [ ] Target audience → 18 and over only (owner's decision, Dec 2026). Don't tick a younger group.
-  - [ ] Content rating (IARC questionnaire) → education app, no violence or gambling; user-to-AI chat = yes
+  - [ ] Content rating (IARC questionnaire) → education app, no violence or gambling; user-to-AI chat = yes; users interact and share content = yes
   - [ ] **Data safety form**, matching the privacy policy:
-    - [ ] Collected: personal info (name, email), audio (recordings), photos (timetable), files (study material), app activity, crash logs, device IDs (push token)
+    - [ ] Collected: personal info (name, email), audio (recordings), photos (timetable), files (study material), app activity, crash logs, device IDs (push token), people added in Zuri, notes sent to a contact. The full answers are in `docs/store/PRIVACY_FORMS.md`
     - [ ] Encrypted in transit: yes
     - [ ] Users can request deletion: yes (needs the blocker fixed)
   - [ ] Account deletion URL (from section 0)
+  - [ ] **User-generated content (course groups, contacts):** backend `claude/group-safety` and website `claude/course-groups-policy` are live, and someone reads support@zurilearn.com every day for reports
   - [ ] **AI-generated content:** the app must let users report an offensive or wrong AI answer from inside the app (a "Report" option on answers)
 - [ ] **Main store listing:**
   - [ ] Short description, max 80 characters

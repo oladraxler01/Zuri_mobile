@@ -23,6 +23,7 @@ import {
   type SharedContentDTO,
   type TranscriptPayload,
 } from '@/services/sharing-api';
+import { PersonSheet, type PersonTarget } from '@/components/sharing/person-sheet';
 import { when } from '@/components/sharing/shared-item-row';
 
 const cacheKey = (id: string) => `zuri.shared.${id}.v1`;
@@ -38,6 +39,7 @@ export default function SharedItemScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('');
+  const [person, setPerson] = useState<PersonTarget | null>(null);
 
   useEffect(() => {
     if (id) loadJSON<SharedContentDTO>(cacheKey(id)).then((c) => c && setItem((x) => x ?? c));
@@ -91,7 +93,7 @@ export default function SharedItemScreen() {
       () => {
         setReporting(false);
         setReason('');
-        Alert.alert('Reported', 'Thanks. The course’s lecturer will look at it.');
+        Alert.alert('Report sent', 'Thanks. Zuri will review it.');
       }
     );
 
@@ -126,12 +128,19 @@ export default function SharedItemScreen() {
                   onPress={() => run('hide', () => hideShared(id), () => router.back())}
                   loading={busy === 'hide'}
                 />
-                {!!item.course && <Button label="Report" variant="text" onPress={() => setReporting(true)} />}
+                <Button label="Report this post" variant="text" icon="flag-outline" onPress={() => setReporting(true)} />
+                <Button
+                  label={`Report or block ${personLabel(item.from)}`}
+                  variant="text"
+                  onPress={() => setPerson({ person: item.from, lecturer: item.official })}
+                />
               </>
             )}
           </View>
         </>
       )}
+
+      <PersonSheet target={person} onClose={() => setPerson(null)} onChanged={() => router.back()} />
 
       <BottomSheet
         visible={reporting}

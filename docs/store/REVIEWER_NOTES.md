@@ -14,6 +14,14 @@ Not known from the code: whether this account already exists on production, and 
 
 The script prints the email and password. Put them in the sign-in fields of both forms, and don't use that account yourself in a way that deletes it before review ends.
 
+Reviewers will look for a way to report and block people, and an empty account has no one in it. So set up a second account and give them something to open:
+
+1. On the VM: `bash scripts/create_review_account.sh review-friend@zurilearn.com`
+2. Sign in to the app as that second account. People → add `review@zurilearn.com`.
+3. Sign in as `review@zurilearn.com` and accept the request.
+4. As the second account, add a real PDF of yours, then share it with the reviewer account.
+5. As the reviewer account, check it's under You → Shared with you, and that **Report this post** and **Report or block** show. Don't block the second account.
+
 ---
 
 ```
@@ -43,10 +51,22 @@ The account starts empty, like a new student's. To see the main features:
 
 4. Materials: upload a PDF or text file to get a summary, a quiz and flashcards.
 
-5. Account deletion: Settings > Account > Delete account (asks for the
+5. Sharing between users: students can share notes, recordings and files with
+   their course (a closed group: the lecturer or school lets people in) or with a contact
+   who accepted them. There is no public feed, and people can only be found by
+   their exact username or email. To see it: You > Shared with you, then open
+   the item another test account has sent.
+   - Report content: "Report this post" on that screen.
+   - Report or block the person: "Report or block ..." on that screen, or
+     You > People and tap the person. A course's Members list has it too.
+   Reports go to our support team, who remove content and close accounts that
+   break our terms (https://zurilearn.com/terms). A course's lecturer can also
+   remove posts.
+
+6. Account deletion: Settings > Account > Delete account (asks for the
    password, then deletes the account and its data from the server).
 
-6. Privacy policy and terms: Settings > Privacy & data.
+7. Privacy policy and terms: Settings > Privacy & data.
 
 Notifications are optional and only remind students about their classes and
 study sessions. There are no ads and no tracking.

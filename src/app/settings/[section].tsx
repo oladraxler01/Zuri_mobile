@@ -538,6 +538,8 @@ const FAQ = [
   { q: 'Does Zuri work offline?', a: 'Yes. Recordings, notes, quizzes and saved papers work offline. Uploads wait and resume automatically when you’re back online.' },
   { q: 'How are mastery levels worked out?', a: 'From your recent quiz answers and flashcard ratings on each topic. Newer answers count more. Topics stay “Not tested yet” until you practise them.' },
   { q: 'Where is my data stored?', a: 'On this phone, and in your Zuri account when you’re signed in: uploads, practice quizzes, study progress, goals and notification settings. You can export or delete what’s on this phone in Privacy & data.' },
+  { q: 'Who can see what I share?', a: 'Everyone in the course you share it with, including people who join later, or only the contact you send it to. They see your name and username. To take something back, open it and tap Remove.' },
+  { q: 'How do I report or block someone?', a: 'Open what they shared, or tap their name in People or a course’s Members. Zuri reviews every report. Blocking hides what they share and stops them adding you or sending you things.' },
 ];
 
 function Help() {
