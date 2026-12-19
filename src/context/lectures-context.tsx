@@ -13,6 +13,8 @@ import { useAcademic } from '@/context/academic-context';
 import { relinkToCourses } from '@/utils/course-links';
 import { notifyLectureReady } from '@/services/notifications';
 import { onReset } from '@/utils/reset';
+import { isOn, loadFlags } from '@/services/feature-flags';
+import { clearRemovals, currentUri, queueRemoval } from '@/services/recording-backup';
 
 const STORAGE_KEY = STORAGE_KEYS.lectures;
 
@@ -40,6 +42,8 @@ interface LecturesContextType {
   retryProcessing: (id: string) => void;
   updateLecture: (id: string, patch: Partial<Lecture>) => void;
   deleteLecture: (id: string) => void;
+  /** Delete the phone's audio of a lecture (its server copy, transcript and notes stay). */
+  dropLocalAudio: (id: string) => void;
   /** Add or refresh online classes made on the server (keeps what the student did with them locally). */
   importLectures: (incoming: Lecture[]) => void;
   /** Online classes the student deleted (not brought back by the next refresh). */
@@ -91,7 +95,10 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
 
   // "Delete all my data" empties this store.
-  useEffect(() => onReset(() => setLectures([])), []);
+  useEffect(() => onReset(() => {
+    setLectures([]);
+    clearRemovals();
+  }), []);
   const lecturesRef = useRef<Lecture[]>([]);
   lecturesRef.current = lectures;
   const { isOnline } = useNetwork();
@@ -117,7 +124,9 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const saved: Lecture[] = JSON.parse(raw);
+          const saved: Lecture[] = (JSON.parse(raw) as Lecture[]).map((l) =>
+            l.audioUri || l.extraAudioUris ? { ...l, audioUri: currentUri(l.audioUri), extraAudioUris: l.extraAudioUris?.map((u) => currentUri(u)!) } : l
+          );
           // Anything mid-upload when the app closed resumes automatically.
           setLectures(
             saved.map((l) =>
@@ -233,7 +242,11 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
           (stage, progress) => updateLecture(lecture.id, { status: stage, progress })
         );
         notifyLectureReady(lecture, true);
-        if (keepAudioRef.current) {
+        // With recordings kept on Zuri, the phone's copy stays until that upload is confirmed
+        // (RecordingSync removes it then).
+        if (!keepAudioRef.current) await loadFlags();
+        const unsynced = isOn('recording') && lecturesRef.current.find((l) => l.id === lecture.id)?.backup?.state !== 'synced';
+        if (keepAudioRef.current || unsynced) {
           updateLecture(lecture.id, { status: 'ready', progress: 1, analysis });
         } else {
           // Preference: delete the audio once processed; transcript and notes stay.
@@ -331,12 +344,26 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const dropLocalAudio = useCallback(
+    (id: string) => {
+      const lecture = lecturesRef.current.find((l) => l.id === id);
+      if (!lecture) return;
+      deleteAudio(lecture.audioUri);
+      lecture.extraAudioUris?.forEach(deleteAudio);
+      updateLecture(id, { audioUri: undefined, extraAudioUris: undefined, audioPartStarts: undefined });
+    },
+    [updateLecture]
+  );
+
   const deleteLecture = useCallback((id: string) => {
     const lecture = lecturesRef.current.find((l) => l.id === id);
     if (lecture?.classSessionId) {
       deletedSessions.current = [...deletedSessions.current, lecture.classSessionId];
       saveJSON(STORAGE_KEYS.lectures + '.deletedSessions', deletedSessions.current);
       deleteClassSession(lecture.classSessionId).catch((e) => console.warn('Could not delete the online class on the server', e));
+    } else if (lecture) {
+      // Its copies on Zuri go too (RecordingSync sends this, also after being offline).
+      queueRemoval({ lectureId: id, materialId: lecture.serverId });
     }
     deleteAudio(lecture?.audioUri);
     lecture?.extraAudioUris?.forEach(deleteAudio);
@@ -355,6 +382,7 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
         retryProcessing,
         updateLecture,
         deleteLecture,
+        dropLocalAudio,
         importLectures,
         deletedClassSessionIds,
       }}

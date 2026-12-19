@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { BottomSheet, Chip, Text, TextField, makeStyles } from '@/theme';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { BottomSheet, Chip, Text, TextField, makeStyles, useTheme } from '@/theme';
 import { useNetwork } from '@/context/network-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
@@ -35,8 +36,12 @@ export function shareOptions(src: Source): Option[] {
       : [];
   }
   const a = src.lecture.analysis;
-  if (!a) return [];
+  const b = src.lecture.backup;
   const out: Option[] = [];
+  // The audio itself is shared from Zuri's copy, so it has to be there (and not yet expired).
+  if (b?.state === 'synced' && b.id && (!b.until || new Date(b.until).getTime() > Date.now()))
+    out.push({ kind: 'recording', build: () => ({ kind: 'recording', ref_type: 'recording', ref_id: b.id }) });
+  if (!a) return out;
   if (a.notes?.length)
     out.push({
       kind: 'notes',
@@ -85,7 +90,7 @@ function sourceTitle(src: Source): string {
 }
 
 /**
- * Share a lecture's notes, flashcards, quiz or transcript, or an uploaded file,
+ * Share a lecture's recording, notes, flashcards, quiz or transcript, or an uploaded file,
  * with a course group or a contact. Without a source it first lists yours.
  * Offline, the share waits on the phone and is sent later.
  */
@@ -104,6 +109,7 @@ export function ShareSheet({
   onShared?: (queued: boolean) => void;
 }) {
   const styles = useStyles();
+  const { colors } = useTheme();
   const { isOnline } = useNetwork();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
@@ -112,6 +118,7 @@ export function ShareSheet({
   const [targets, setTargets] = useState<Target[] | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const [note, setNote] = useState('');
+  const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -120,6 +127,7 @@ export function ShareSheet({
     setPicked(source);
     setKind(null);
     setNote('');
+    setConsent(false);
     setError('');
     setTarget(courseId ? { kind: 'course', id: courseId, label: '' } : null);
     if (courseId || !isOnline) {
@@ -146,7 +154,7 @@ export function ShareSheet({
   const sources = useMemo<Source[]>(
     () => [
       ...lectures
-        .filter((l) => l.analysis)
+        .filter((l) => shareOptions({ type: 'lecture', lecture: l }).length > 0)
         .slice(0, 12)
         .map((lecture) => ({ type: 'lecture' as const, lecture })),
       ...materials
@@ -176,6 +184,7 @@ export function ShareSheet({
     try {
       const body: ShareBody = {
         ...built,
+        ...(kind === 'recording' ? { consent: true } : {}),
         title: `${sourceTitle(picked)}${kind === 'file' ? '' : ` · ${KIND_LABEL[kind]}`}`.slice(0, 300),
         note: note.trim() || undefined,
         ...(target.kind === 'course' ? { course_id: target.id } : { contact_id: target.id }),
@@ -201,7 +210,7 @@ export function ShareSheet({
               label: isOnline ? 'Share' : 'Share when online',
               onPress: send,
               loading: busy,
-              disabled: !kind || !target,
+              disabled: !kind || !target || (kind === 'recording' && !consent),
             }
           : undefined
       }
@@ -235,7 +244,7 @@ export function ShareSheet({
             </>
           ) : (
             <Text variant="footnote" color="text-muted">
-              Record a lecture or upload a file first; then you can share its notes, flashcards, quiz or the file itself.
+              Record a lecture or upload a file first; then you can share its recording, notes, flashcards, quiz or the file itself.
             </Text>
           )
         ) : (
@@ -251,6 +260,27 @@ export function ShareSheet({
                   <Chip key={o.kind} label={KIND_LABEL[o.kind]} role="radio" selected={kind === o.kind} onPress={() => setKind(o.kind)} />
                 ))}
               </View>
+            )}
+
+            {picked.type === 'lecture' && !options.some((o) => o.kind === 'recording') && (picked.lecture.audioUri || picked.lecture.extraAudioUris?.length) ? (
+              <Text variant="footnote" color="text-muted">
+                The recording can be shared once it’s synced to Zuri.
+              </Text>
+            ) : null}
+
+            {kind === 'recording' && (
+              <Pressable
+                onPress={() => setConsent((v) => !v)}
+                style={styles.consent}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: consent }}
+                accessibilityLabel="The people recorded agreed to this being shared"
+              >
+                <Ionicons name={consent ? 'checkbox' : 'square-outline'} size={22} color={colors.text} />
+                <Text variant="footnote" style={styles.consentText}>
+                  The people recorded, including the lecturer, agreed to this being shared.
+                </Text>
+              </Pressable>
             )}
 
             {!courseId && (
@@ -305,5 +335,7 @@ export type { Source as ShareSource };
 const useStyles = makeStyles(({ space }) => ({
   scroll: { maxHeight: 460 },
   stack: { gap: space[3] },
+  consent: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 44 },
+  consentText: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 }));

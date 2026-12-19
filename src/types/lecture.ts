@@ -81,6 +81,16 @@ export interface Lecture {
   liveTranscript?: TranscriptSegment[];
   /** Extra audio files when live transcription restarted mid-lecture. */
   extraAudioUris?: string[];
+  /** The copy of the recording on Zuri's server. Missing = not synced yet. */
+  backup?: {
+    state: 'synced' | 'refused';
+    /** Id on the server (needed to share it). */
+    id?: string;
+    /** When Zuri deletes its copy (ISO time). */
+    until?: string;
+    /** Why the server wouldn't take it. */
+    error?: string;
+  };
   /** Lecture-clock second where each audio file starts: [audioUri, ...extraAudioUris]. */
   audioPartStarts?: number[];
   status: LectureStatus;

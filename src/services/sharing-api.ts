@@ -21,7 +21,7 @@ import type { Flashcard, LectureQuestion, NoteSection, TranscriptSegment } from 
 const enc = encodeURIComponent;
 
 export type ShareKind = 'recording' | 'transcript' | 'notes' | 'flashcards' | 'quiz' | 'file';
-export type RefType = 'lecture' | 'material' | 'inline';
+export type RefType = 'lecture' | 'recording' | 'material' | 'inline';
 
 export const KIND_LABEL: Record<ShareKind, string> = {
   recording: 'Recording',

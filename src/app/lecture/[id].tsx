@@ -24,7 +24,8 @@ import { ClassTab } from '@/components/lecture/class-tab';
 import { conceptForQuestion } from '@/utils/mastery';
 import { useAcademic } from '@/context/academic-context';
 import { CoursePickerSheet } from '@/components/lecture/course-picker-sheet';
-import { ShareSheet } from '@/components/sharing/share-sheet';
+import { ShareSheet, shareOptions } from '@/components/sharing/share-sheet';
+import { RecordingSyncRow } from '@/components/recording-sync';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -165,8 +166,8 @@ export default function LectureScreen() {
           {!isLecturer && <Ionicons name="chevron-down" size={16} color={UI.inkSoft} />}
         </Pressable>
         <View style={styles.topActions}>
-          {!!lecture.analysis && (
-            <Pressable onPress={() => setSharing(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share notes, flashcards or quiz">
+          {shareOptions({ type: 'lecture', lecture }).length > 0 && (
+            <Pressable onPress={() => setSharing(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share recording, notes, flashcards or quiz">
               <Ionicons name="share-outline" size={20} color={UI.inkSoft} />
             </Pressable>
           )}
@@ -190,6 +191,8 @@ export default function LectureScreen() {
           </Pressable>
         </View>
       )}
+
+      <RecordingSyncRow lecture={lecture} />
 
       {lecture.status === 'waiting' ? (
         <WaitingView lecture={lecture} />
@@ -341,7 +344,7 @@ export default function LectureScreen() {
       <ConfirmSheet
         visible={confirmDelete}
         title="Delete this lecture?"
-        message="The recording, transcript and notes will be removed from this phone. This can't be undone."
+        message="The recording, transcript and notes will be removed from this phone and from Zuri. People you shared the recording with lose access to it. This can't be undone."
         confirmLabel="Delete lecture"
         destructive
         onCancel={() => setConfirmDelete(false)}
