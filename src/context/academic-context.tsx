@@ -98,6 +98,8 @@ export interface StudentPreferences {
   recordingQuality: 'standard' | 'high';
   /** keep lecture audio after processing (off = delete audio to save space; transcript stays) */
   keepAudio: boolean;
+  /** upload recordings on Wi-Fi only (off = mobile data too) */
+  uploadOnWifiOnly: boolean;
   /** how much Ask Zuri shows per answer */
   aiAnswerStyle: 'concise' | 'detailed';
   /** use your activity to personalise recommendations */
@@ -248,6 +250,7 @@ const initialState: StudentAcademicState = {
     preferredStudyTime: 'evening',
     recordingQuality: 'standard',
     keepAudio: true,
+    uploadOnWifiOnly: true,
     aiAnswerStyle: 'detailed',
     aiPersonalise: true,
     weeklyStudyHours: 16,

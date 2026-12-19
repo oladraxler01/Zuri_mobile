@@ -9,7 +9,7 @@ import Constants from 'expo-constants';
 import { deviceIdReady } from '@/services/device-id';
 
 /** Sent with every request so the server can turn away app versions it no longer supports. */
-const APP_HEADERS: Record<string, string> = {
+export const APP_HEADERS: Record<string, string> = {
   'X-Client-Type': 'mobile',
   // The gateway already allows this header (CORS), so the web app keeps working.
   'X-Client-Version': `${Constants?.expoConfig?.version ?? 'unknown'} (${Platform.OS})`,
@@ -308,7 +308,7 @@ async function rawFetch(path: string, opts: RequestOptions, token?: string | nul
 }
 
 function messageFrom(json: any): string | undefined {
-  const m = json?.message ?? json?.error?.message ?? (typeof json?.error === 'string' ? json.error : undefined);
+  const m = json?.message ?? json?.error?.message ?? json?.detail?.message ?? (typeof json?.error === 'string' ? json.error : undefined);
   return typeof m === 'string' ? m : undefined;
 }
 

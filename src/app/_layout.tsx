@@ -21,6 +21,7 @@ import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { OfflineBanner } from '@/components/states/offline-banner';
 import { AIPermission } from '@/components/ai-permission';
 import { ReminderSync } from '@/components/reminder-sync';
+import { RecordingSync } from '@/components/recording-sync';
 import { OnlineClassSync } from '@/components/online-class-sync';
 import { OnboardingStatusSync } from '@/components/onboarding-status-sync';
 import { SyncBanner } from '@/components/states/sync-banner';
@@ -142,6 +143,7 @@ function AppShell() {
       <SyncBanner />
       <ReminderSync />
       <OnlineClassSync />
+      <RecordingSync />
       <OnboardingStatusSync />
       <UpdateBanner />
       <AIPermission />

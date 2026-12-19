@@ -26,6 +26,7 @@ import { getNotificationPermission, requestNotificationPermission, type Notifica
 import { resetAllData } from '@/utils/reset';
 import { monitoringEnabled, sendTestError } from '@/services/monitoring';
 import { isBackendConfigured } from '@/services/lecture-api';
+import { useFlag } from '@/services/feature-flags';
 import { UniversityAccountPanel } from '@/components/account/university-panel';
 import { getClassmateSettings, saveClassmateSettings, type ClassmateSettings } from '@/services/classmates-api';
 import {
@@ -304,6 +305,7 @@ function ServerNotificationPrefs() {
 }
 
 function Recording() {
+  const backup = useFlag('recording');
   const { state, updatePreferences } = useAcademic();
   const p = state.preferences;
   return (
@@ -325,6 +327,17 @@ function Recording() {
         value={p.keepAudio}
         onChange={(v) => updatePreferences({ keepAudio: v })}
       />
+      {backup && (
+        <>
+          <Divider />
+          <Toggle
+            title="Upload recordings on Wi-Fi only"
+            desc="Zuri keeps a copy of each recording for 30 days. Off: recordings upload on mobile data too (up to about 115 MB per hour)."
+            value={p.uploadOnWifiOnly !== false}
+            onChange={(v) => updatePreferences({ uploadOnWifiOnly: v })}
+          />
+        </>
+      )}
     </Panel>
   );
 }
@@ -395,6 +408,7 @@ function University() {
 }
 
 function Privacy() {
+  const backup = useFlag('recording');
   const { state } = useAcademic();
   const { signOut } = useSession();
   const { lectures } = useLectures();
@@ -439,7 +453,9 @@ function Privacy() {
       <Panel title="What’s stored">
         <Text style={styles.body}>
           Your profile, courses, timetable, {lectures.length} lectures, {materials.length} materials, deadlines, learning history, conversations and
-          research are saved on this phone. Recordings and files stay on the phone until you choose to process them.
+          research are saved on this phone. {backup
+            ? 'Recordings are also uploaded to Zuri, which keeps its copy for 30 days.'
+            : 'Recordings and files stay on the phone until you choose to process them.'}
         </Text>
       </Panel>
       <Panel>

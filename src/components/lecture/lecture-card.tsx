@@ -6,6 +6,7 @@ import type { Href } from 'expo-router';
 import type { Lecture } from '@/types/lecture';
 import { formatDuration, formatLectureDate } from '@/utils/time';
 import { makeStyles, useTheme } from '@/theme';
+import { useRecordingSync } from '@/hooks/use-recording-sync';
 
 /** What a report about this lecture's AI notes points to: its server id where there is one. */
 export function lectureRef(l: Lecture): string {
@@ -56,6 +57,22 @@ export function StatusPill({ lecture }: { lecture: Lecture }) {
   );
 }
 
+/** Shown until the recording is safely on Zuri. */
+export function SyncPill({ lecture }: { lecture: Lecture }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { state, fraction } = useRecordingSync(lecture);
+  if (!state || state === 'synced') return null;
+  return (
+    <View style={[styles.pill, { backgroundColor: colors['surface-sunken'] }]}>
+      <Ionicons name="cloud-upload-outline" size={12} color={colors['text-muted']} />
+      <Text style={[styles.pillText, { color: colors['text-muted'] }]}>
+        {state === 'uploading' ? `Syncing ${Math.round(fraction * 100)}%` : 'Not synced'}
+      </Text>
+    </View>
+  );
+}
+
 export function LectureCard({ lecture, showCourse = true }: { lecture: Lecture; showCourse?: boolean }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -77,8 +94,9 @@ export function LectureCard({ lecture, showCourse = true }: { lecture: Lecture; 
         <Text style={styles.meta}>
           {formatLectureDate(lecture.createdAt)} · {formatDuration(lecture.durationSeconds)}
         </Text>
-        <View style={{ marginTop: 8 }}>
+        <View style={styles.pills}>
           <StatusPill lecture={lecture} />
+          <SyncPill lecture={lecture} />
         </View>
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors['text-subtle']} />
@@ -113,6 +131,7 @@ const useStyles = makeStyles((t) => ({
   body: {
     flex: 1,
   },
+  pills: { marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   course: { ...t.type.eyebrow, color: t.colors['accent-text'],
     marginBottom: 2,
   },
