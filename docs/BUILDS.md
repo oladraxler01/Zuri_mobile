@@ -48,7 +48,7 @@ Pushes to `main` publish to `preview` by themselves (see CI/CD pipeline below); 
 |---|---|---|
 | GitHub Actions `.github/workflows/ci.yml` | Every pull request and push to `main` | Design tokens, typecheck, lint, tests, web export: the check before merging |
 | EAS Workflows `.eas/workflows/deploy.yml` | Every push to `main` | Over-the-air **update to `preview`**: testers get each merge. The tests ran on GitHub already, so they aren't repeated here (saves Expo's free CI minutes) |
-| EAS Workflows `.eas/workflows/release.yml` | When you release: push a tag (`git tag v1.1.1 && git push origin v1.1.1`) or run it on expo.dev | **Test** → **update to `production`** with everything merged since the last release, optionally to a share of users first (`rollout`) |
+| EAS Workflows `.eas/workflows/release.yml` | When you release: push a tag (`git tag v1.1.1 && git push origin v1.1.1`) or run it on expo.dev | **Test** → **update to `production`** with everything merged since the last release, to everyone (for a smaller first batch, lower `rollout_percentage` in the file) |
 | EAS Workflows `.eas/workflows/build-preview-apk.yml` | By hand only (expo.dev → Workflows, or `npx eas-cli workflow:run .eas/workflows/build-preview-apk.yml`) | A new test APK. Needed only for native changes or a version bump |
 
 **Nothing here rebuilds the app on pull requests or merges.** Pull requests only run GitHub CI (checks, no app). Merges send an update, which is a few MB of JavaScript that installed apps download; the APK stays the same. A new build is only made when you start one, for a native change.

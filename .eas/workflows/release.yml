@@ -7,8 +7,9 @@
 #   - by hand:             expo.dev → Workflows → Release to production → Run,
 #                          or npx eas-cli workflow:run .eas/workflows/release.yml
 #
-# rollout: the share of production users who get it first (100 = everyone).
-# Raise it later from the update's page on expo.dev, or roll back from there.
+# Every release goes to everyone. For a smaller first batch, lower rollout_percentage
+# below before releasing (Expo needs a plain number there, not an expression), then
+# raise it from the update's page on expo.dev, or roll back from there.
 
 name: Release to production
 
@@ -16,13 +17,7 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
-    inputs:
-      rollout:
-        type: number
-        required: false
-        default: 100
-        description: Percent of production users who get it first (1–100)
+  workflow_dispatch: {}
 
 jobs:
   test:
@@ -47,9 +42,10 @@ jobs:
       EXPO_PUBLIC_API_GATEWAY_URL: https://api.zurilearn.com
       EXPO_PUBLIC_USE_LIVE_API: 'true'
       EXPO_PUBLIC_APP_ENV: production
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_live_Y2xlcmsuenVyaWxlYXJuLmNvbSQ
       EXPO_PUBLIC_SENTRY_DSN: https://ee722a0b7d6562c54d5e68d409c284db@o4512581823823872.ingest.de.sentry.io/4512581850824784
       SENTRY_DISABLE_AUTO_UPLOAD: 'true'
     params:
       channel: production
       platform: all
-      rollout_percentage: ${{ inputs.rollout || 100 }}
+      rollout_percentage: 100
