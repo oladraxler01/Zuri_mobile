@@ -94,7 +94,7 @@ function deleteAudio(uri?: string) {
 const NO_TRANSCRIPT = 'Zuri can’t transcribe this recording yet, so it has no notes.';
 
 /**
- * RecordingSync already keeps this recording on Zuri (for 30 days), so it isn't sent a second
+ * RecordingSync already keeps this recording on Zuri (for as long as their plan allows), so it isn't sent a second
  * time as a study file. One that was sent before this keeps being followed as it was.
  */
 export function keptAsRecording(lecture: Lecture): boolean {

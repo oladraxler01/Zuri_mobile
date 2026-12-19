@@ -332,7 +332,7 @@ function Recording() {
           <Divider />
           <Toggle
             title="Upload recordings on Wi-Fi only"
-            desc="Zuri keeps a copy of each recording for 30 days. Off: recordings upload on mobile data too (up to about 115 MB per hour)."
+            desc="Zuri keeps a copy of each recording: 10 days on the free plan, longer on a paid plan. Off: recordings upload on mobile data too (up to about 115 MB per hour)."
             value={p.uploadOnWifiOnly !== false}
             onChange={(v) => updatePreferences({ uploadOnWifiOnly: v })}
           />
@@ -454,7 +454,7 @@ function Privacy() {
         <Text style={styles.body}>
           Your profile, courses, timetable, {lectures.length} lectures, {materials.length} materials, deadlines, learning history, conversations and
           research are saved on this phone. {backup
-            ? 'Recordings are also uploaded to Zuri, which keeps its copy for 30 days.'
+            ? 'Recordings are also uploaded to Zuri, which keeps its copy for 10 days on the free plan and longer on a paid plan.'
             : 'Recordings and files stay on the phone until you choose to process them.'}
         </Text>
       </Panel>

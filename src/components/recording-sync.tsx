@@ -139,7 +139,7 @@ export function RecordingSyncRow({ lecture }: { lecture: Lecture }) {
   const text =
     state === 'synced'
       ? ended
-        ? 'Zuri’s copy of this recording was deleted after 30 days.'
+        ? `Zuri’s copy of this recording was due to be deleted on ${day(lecture.backup?.until)}.`
         : `Recording saved on Zuri${lecture.backup?.until ? ` until ${day(lecture.backup.until)}` : ''}.`
       : state === 'uploading'
         ? `Uploading recording ${Math.round(fraction * 100)}%. It stays on this phone.`
