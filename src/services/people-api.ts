@@ -7,6 +7,7 @@ import { apiRequest } from '@/services/api-client';
  *   GET     /academic/people/search?q=      exact username or full email
  *   GET     /academic/contacts              POST { username | email | user_id }
  *   POST    /academic/contacts/:id/accept | decline | block     DELETE /academic/contacts/:id
+ *   POST    /academic/people/:id/report     { reason }, read by Zuri support (migration 060)
  *   GET/POST /academic/invites              my contact codes / a new one
  *   GET     /academic/invites/:code         what a code is
  *   POST    /academic/invites/:code/accept  use it (contact or course)
@@ -88,6 +89,12 @@ export function contactAction(userId: string, action: 'accept' | 'decline' | 'bl
   return apiRequest(`/academic/contacts/${enc(userId)}/${action}`, { method: 'POST' });
 }
 
+/** Report a person to Zuri. */
+export function reportPerson(userId: string, reason: string): Promise<unknown> {
+  return apiRequest(`/academic/people/${enc(userId)}/report`, { method: 'POST', body: { reason } });
+}
+
+/** Removes a contact, cancels a request, or unblocks. */
 export function removeContact(userId: string): Promise<unknown> {
   return apiRequest(`/academic/contacts/${enc(userId)}`, { method: 'DELETE' });
 }
