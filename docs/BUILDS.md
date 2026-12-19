@@ -24,7 +24,7 @@ npm run update:preview -- "Timetable import from photos"
 npm run update:production -- "Fix sign-in"
 ```
 
-Pushes to `main` publish to `preview` by themselves (see CI/CD pipeline below); these commands are for publishing by hand. Use them, not plain `eas update`. `eas update` bundles on your computer, so `EXPO_PUBLIC_*` values would come from your local `.env` (APP_ENV=development, no diagnostics) instead of the build profile. `scripts/publish-update.mjs` copies the `env` of the `eas.json` profile that uses the channel.
+Pushes to `main` publish to `preview` by themselves (see CI/CD pipeline below); these commands are for publishing by hand. Store users are on `production`: they get an update only from a release tag (`release.yml`) or `npm run update:production`, never from a merge. Use them, not plain `eas update`. `eas update` bundles on your computer, so `EXPO_PUBLIC_*` values would come from your local `.env` (APP_ENV=development, no diagnostics) instead of the build profile. `scripts/publish-update.mjs` copies the `env` of the `eas.json` profile that uses the channel.
 
 **Who receives an update**
 - Only builds on the same channel (preview APKs listen on `preview`).
@@ -36,7 +36,9 @@ Pushes to `main` publish to `preview` by themselves (see CI/CD pipeline below); 
 - It never restarts while a lecture is being recorded or waiting to be saved (`src/services/recording/busy.ts`).
 - You screen: "Check for updates" pulls one by hand; the build line shows `update ab12cd34` when an update is running.
 
-**Rule: when you add a package with native code, bump `app.json` `"version"` in the same PR.** The runtime version then changes, so the update can't reach older APKs that lack the native code (an older APK running JavaScript that calls a missing native module can crash). 1.2.0 was bumped for Google / Apple sign-in after exactly that slipped through; 1.3.0 for `expo-web-browser` (Zuri Plus checkout). 1.3.1 has no new native code: it is the first store build with the Clerk key, so Google and Apple sign-in work on the first open.
+**Rule: when you add a package with native code, bump `app.json` `"version"` in the same PR.** The runtime version then changes, so the update can't reach older APKs that lack the native code (an older APK running JavaScript that calls a missing native module can crash). 1.2.0 was bumped for Google / Apple sign-in after exactly that slipped through; 1.3.0 for `expo-web-browser` (Zuri Plus checkout). 1.3.1 is the first store build with the Clerk key, so Google and Apple sign-in work on the first open. It also ships `expo-speech` (text to speech) before anything uses it, so Talk to Zuri can reach 1.3.1 phones as an over-the-air update instead of needing a 1.4.0 store build.
+
+**Plan native packages ahead.** If a planned feature needs a native package, add it to the next store build even before the feature is written. Then the feature itself can ship over the air.
 
 **When you need a new build instead** (JS updates can't carry these)
 - Adding or upgrading a package with native code (e.g. `expo-image-picker`), or changing `app.json` plugins, permissions, icon, splash or package name.
