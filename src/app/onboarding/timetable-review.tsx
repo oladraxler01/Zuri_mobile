@@ -8,6 +8,7 @@ import { useAcademic, type TimetableSlot } from '@/context/academic-context';
 import { findClashes } from '@/utils/timetable-import';
 import { parseTimeOfDay } from '@/utils/time';
 import { makeStyles, useTheme } from '@/theme';
+import { timetableStepBlocker } from '@/utils/onboarding-requirements';
 
 const DAYS: TimetableSlot['day'][] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAME: Record<TimetableSlot['day'], string> = {
@@ -25,6 +26,7 @@ export default function TimetableReviewScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const { state, removeTimetableSlot } = useAcademic();
+  const blocker = timetableStepBlocker({ courses: state.courses.length, classes: state.timetable.length });
   const clashes = findClashes(state.timetable);
   const clashIds = new Set(clashes.flatMap(([a, b]) => [a.id, b.id]));
   const withoutClass = state.courses.filter((c) => !state.timetable.some((s) => s.courseId === c.id));
@@ -100,7 +102,7 @@ export default function TimetableReviewScreen() {
         })}
 
         {state.timetable.length === 0 && (
-          <Text style={styles.empty}>No classes yet. Go back to add them, or skip and add them later from your courses.</Text>
+          <Text style={styles.empty}>No classes yet. Go back and add at least one class time to continue.</Text>
         )}
       </ScrollView>
 
@@ -108,7 +110,14 @@ export default function TimetableReviewScreen() {
         <Pressable style={styles.secondary} onPress={() => router.back()}>
           <Text style={styles.secondaryText}>Edit</Text>
         </Pressable>
-        <Pressable style={styles.primary} onPress={() => router.push('/onboarding/student-preferences' as Href)}>
+        <Pressable
+          style={[styles.primary, !!blocker && styles.primaryDisabled]}
+          disabled={!!blocker}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!blocker }}
+          accessibilityHint={blocker ?? undefined}
+          onPress={() => router.push('/onboarding/student-preferences' as Href)}
+        >
           <Text style={styles.primaryText}>{clashes.length ? 'Continue anyway' : 'Looks good'}</Text>
           <Ionicons name="arrow-forward" size={18} color={colors['on-primary']} />
         </Pressable>
@@ -142,5 +151,6 @@ const useStyles = makeStyles((t) => ({
   secondary: { flex: 0.4, height: 52, borderRadius: t.radius.full, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { ...t.type.subhead, color: t.colors.text },
   primary: { flex: 1, height: 52, borderRadius: t.radius.full, backgroundColor: t.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  primaryDisabled: { opacity: 0.45 },
   primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
 }));

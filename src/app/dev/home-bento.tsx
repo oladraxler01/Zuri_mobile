@@ -39,6 +39,7 @@ const noop = () => {};
 const ACTIONS: BentoActions = {
   startClass: noop, prepare: noop, joinOnline: noop, openCourse: noop, openStudyHistory: noop, openAssessment: noop,
   openPlan: noop, practise: noop, openRecap: noop, ask: noop, search: noop, notifications: noop, addTimetable: noop,
+  uploadNotes: noop, addDeadline: noop, openStudy: noop, record: noop,
 };
 
 /** Preview of the Bento home with sample data (open /dev/home-bento). Dev and preview builds only. */
@@ -51,7 +52,9 @@ function Preview() {
   const styles = useStyles();
   const [mode, setMode] = useState<'full' | 'empty' | 'loading'>('full');
   const data: BentoHomeData =
-    mode === 'empty' ? { nextClass: null, readiness: null, week: { ...SAMPLE.week, minutes: 0, streak: 0 }, due: [], weakTopic: null, today: null } : SAMPLE;
+    mode === 'empty'
+      ? { nextClass: SAMPLE.nextClass, readiness: null, week: { ...SAMPLE.week, minutes: 0, streak: 0 }, due: [], weakTopic: null, today: null }
+      : SAMPLE;
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
       <View style={styles.bar}>

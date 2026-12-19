@@ -89,6 +89,10 @@ export function BentoHomeScreen() {
             search: () => router.push('/search' as Href),
             notifications: () => router.push('/notifications' as Href),
             addTimetable: () => router.push('/onboarding/student-timetable' as Href),
+            uploadNotes: () => router.push('/material/new' as Href),
+            addDeadline: () => router.push('/assessment/edit' as Href),
+            openStudy: () => router.push('/study' as Href),
+            record: () => router.push('/lecture-recording' as Href),
           }}
         />
       )}

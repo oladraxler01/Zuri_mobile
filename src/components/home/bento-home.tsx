@@ -27,6 +27,11 @@ export interface BentoActions {
   search: () => void;
   notifications: () => void;
   addTimetable: () => void;
+  uploadNotes: () => void;
+  addDeadline: () => void;
+  openStudy: () => void;
+  /** Record a class with no course chosen yet. */
+  record: () => void;
 }
 
 export interface BentoHomeViewProps {
@@ -90,6 +95,43 @@ function Pair({ children }: { children: React.ReactNode[] }) {
   const shown = children.filter(Boolean);
   if (!shown.length) return null;
   return <View style={styles.pair}>{shown}</View>;
+}
+
+/**
+ * A tile with no data yet: says what will show here and gives the one step
+ * that fills it. Never shows a number.
+ */
+function Starter({
+  index,
+  eyebrow,
+  title,
+  body,
+  action,
+  onPress,
+  half,
+}: {
+  index: number;
+  eyebrow: string;
+  title: string;
+  body: string;
+  action: string;
+  onPress: () => void;
+  half?: boolean;
+}) {
+  const styles = useStyles();
+  return (
+    <Tile index={index} style={half ? styles.half : undefined}>
+      <Text variant="eyebrow" color="text-subtle">
+        {eyebrow}
+      </Text>
+      <Text variant="headline">{title}</Text>
+      <Text variant="caption" color="text-subtle">
+        {body}
+      </Text>
+      <View style={{ flex: 1 }} />
+      <Button label={action} variant="tonal" size="sm" block onPress={onPress} />
+    </Tile>
+  );
 }
 
 function dueChip(d: BentoDue) {
@@ -235,13 +277,25 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
                 </Text>
                 {readiness.percent < 40 && <Chip label="Needs work" status="warning" />}
               </Tile>
-            ) : null,
+            ) : (
+              <Starter
+                key="ready"
+                index={i++}
+                half
+                eyebrow="EXAM READY"
+                title="See how ready you are"
+                body="Upload notes or past questions, then take a quiz."
+                action="Upload notes"
+                onPress={actions.uploadNotes}
+              />
+            ),
             <Tile
               key="week"
               index={i++}
               tone="tint"
               style={styles.half}
-              onPress={actions.openStudyHistory}
+              // With no study time yet the tile holds a button instead, so it isn't tappable itself.
+              onPress={week.minutes > 0 ? actions.openStudyHistory : undefined}
               accessibilityLabel={`This week ${formatMinutes(week.minutes)} studied, ${week.streak}-day streak. Open study history`}
             >
               <Text variant="eyebrow" color="on-tint">
@@ -261,9 +315,26 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
                   </Text>
                 </View>
               )}
+              {week.minutes === 0 && (
+                <>
+                  <View style={{ flex: 1 }} />
+                  <Button label="Start studying" size="sm" block onPress={actions.openStudy} />
+                </>
+              )}
             </Tile>,
           ]}
         </Pair>
+
+        {due.length === 0 && (
+          <Starter
+            index={i++}
+            eyebrow="DUE SOON"
+            title="Nothing due yet"
+            body="Add your tests and assignments so Zuri can plan your revision and remind you."
+            action="Add a deadline"
+            onPress={actions.addDeadline}
+          />
+        )}
 
         {due.length > 0 && (
           <Tile index={i++}>
@@ -333,7 +404,18 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
                   accessibilityLabel={`Practise ${weakTopic.topic}`}
                 />
               </Tile>
-            ) : null,
+            ) : (
+              <Starter
+                key="weak"
+                index={i++}
+                half
+                eyebrow="WEAK TOPIC"
+                title="Find your weak spots"
+                body="Practise once and the topic you find hardest shows here."
+                action="Practise"
+                onPress={actions.openStudy}
+              />
+            ),
             today ? (
               <Tile key="today" index={i++} style={styles.half}>
                 <Text variant="eyebrow" color="text-subtle">
@@ -349,7 +431,18 @@ export function BentoHomeView({ data, dateLabel, greeting, unread, actions, head
                 </Text>
                 {today.classes > 0 && <Button label="Open recap" size="sm" block onPress={actions.openRecap} />}
               </Tile>
-            ) : null,
+            ) : (
+              <Starter
+                key="today"
+                index={i++}
+                half
+                eyebrow="TODAY IN CLASS"
+                title="No notes yet today"
+                body="Record your class and your notes, quiz and flashcards show here."
+                action="Record a class"
+                onPress={actions.record}
+              />
+            ),
           ]}
         </Pair>
       </View>

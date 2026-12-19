@@ -14,6 +14,7 @@ import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useAcademic, TimetableSlot } from '@/context/academic-context';
 import { TimetableImport } from '@/components/academic/timetable-import';
 import { makeStyles, useTheme } from '@/theme';
+import { timetableStepBlocker } from '@/utils/onboarding-requirements';
 import { ClassEditorSheet } from '@/components/academic/class-editor-sheet';
 
 const DAYS: TimetableSlot['day'][] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -56,7 +57,10 @@ export default function StudentTimetableScreen() {
   };
 
 
+  const blocker = timetableStepBlocker({ courses: state.courses.length, classes: state.timetable.length });
+
   const handleProceed = () => {
+    if (blocker) return;
     router.push('/onboarding/timetable-review' as Href);
   };
 
@@ -293,14 +297,19 @@ export default function StudentTimetableScreen() {
 
       {/* Footer */}
       <View style={styles.footer}>
+        {blocker && <Text style={styles.blockerText}>{blocker}</Text>}
         <Pressable
           style={({ pressed }) => [
             styles.proceedButton,
-            pressed && styles.proceedButtonPressed,
+            pressed && !blocker && styles.proceedButtonPressed,
+            !!blocker && styles.proceedDisabled,
           ]}
           onPress={handleProceed}
+          disabled={!!blocker}
           accessibilityRole="button"
           accessibilityLabel="Proceed to Reminders"
+          accessibilityState={{ disabled: !!blocker }}
+          accessibilityHint={blocker ?? undefined}
         >
           <Text style={styles.proceedButtonText}>PROCEED TO REMINDERS</Text>
           <Ionicons name="arrow-forward" size={18} color={colors['on-primary']} />
@@ -584,6 +593,8 @@ const useStyles = makeStyles((t) => ({
     opacity: 0.9,
     transform: [{ scale: 0.985 }],
   },
+  blockerText: { ...t.type.footnote, color: t.colors['text-muted'], textAlign: 'center', marginBottom: t.space[2] },
+  proceedDisabled: { opacity: 0.45 },
   proceedButtonText: { ...t.type.subhead, color: t.colors['on-primary'],
     letterSpacing: 1,
     },

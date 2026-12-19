@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useAcademic } from '@/context/academic-context';
 import { makeStyles, useTheme, type as typeStyles } from '@/theme';
+import { coursesStepBlocker } from '@/utils/onboarding-requirements';
 
 const LEVELS = ['100L', '200L', '300L', '400L', '500L'];
 const DEPARTMENTS = [
@@ -79,7 +80,10 @@ export default function StudentCoursesScreen() {
     setModalVisible(false);
   };
 
+  const blocker = coursesStepBlocker({ courses: state.courses.length, classes: state.timetable.length });
+
   const handleProceed = () => {
+    if (blocker) return;
     setAcademicInfo({
       department,
       level,
@@ -309,14 +313,19 @@ export default function StudentCoursesScreen() {
 
       {/* Footer Actions */}
       <View style={styles.footer}>
+        {blocker && <Text style={styles.blockerText}>{blocker}</Text>}
         <Pressable
           style={({ pressed }) => [
             styles.proceedButton,
-            pressed && styles.proceedButtonPressed,
+            pressed && !blocker && styles.proceedButtonPressed,
+            !!blocker && styles.proceedDisabled,
           ]}
           onPress={handleProceed}
+          disabled={!!blocker}
           accessibilityRole="button"
           accessibilityLabel="Proceed to Timetable"
+          accessibilityState={{ disabled: !!blocker }}
+          accessibilityHint={blocker ?? undefined}
         >
           <Text style={styles.proceedButtonText}>PROCEED TO TIMETABLE</Text>
           <Ionicons name="arrow-forward" size={18} color={colors['on-primary']} />
@@ -642,6 +651,8 @@ const useStyles = makeStyles((t) => ({
     opacity: 0.9,
     transform: [{ scale: 0.985 }],
   },
+  blockerText: { ...t.type.footnote, color: t.colors['text-muted'], textAlign: 'center', marginBottom: t.space[2] },
+  proceedDisabled: { opacity: 0.45 },
   proceedButtonText: { ...t.type.subhead, color: t.colors['on-primary'],
     letterSpacing: 1,
     },

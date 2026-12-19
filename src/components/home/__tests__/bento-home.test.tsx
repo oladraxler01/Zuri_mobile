@@ -22,6 +22,7 @@ const data: BentoHomeData = {
 const actions = (): BentoActions => ({
   startClass: jest.fn(), prepare: jest.fn(), joinOnline: jest.fn(), openCourse: jest.fn(), openStudyHistory: jest.fn(), openAssessment: jest.fn(),
   openPlan: jest.fn(), practise: jest.fn(), openRecap: jest.fn(), ask: jest.fn(), search: jest.fn(), notifications: jest.fn(), addTimetable: jest.fn(),
+  uploadNotes: jest.fn(), addDeadline: jest.fn(), openStudy: jest.fn(), record: jest.fn(),
 });
 
 describe('BentoHomeView', () => {
@@ -60,23 +61,30 @@ describe('BentoHomeView', () => {
     expect(screen.queryByLabelText('Prepare for class')).toBeNull();
   });
 
-  it('hides tiles with no data and asks for the timetable', async () => {
+  it('turns tiles with no data into one clear next step, with no numbers', async () => {
     const a = actions();
     await render(
       <BentoHomeView
-        data={{ nextClass: null, readiness: null, week: { minutes: 0, streak: 0, goalMinutes: 0, days: [] }, due: [], weakTopic: null, today: null }}
+        data={{ nextClass: null, readiness: null, week: { minutes: 0, streak: 0, goalMinutes: 300, days: [] }, due: [], weakTopic: null, today: null }}
         dateLabel="x"
         greeting="Morning"
         unread={0}
         actions={a}
       />
     );
-    expect(screen.queryByText('EXAM READY')).toBeNull();
-    expect(screen.queryByText('DUE SOON')).toBeNull();
-    expect(screen.queryByText('WEAK TOPIC')).toBeNull();
-    expect(screen.queryByText('TODAY IN CLASS')).toBeNull();
+    expect(screen.queryByText(/%/)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Add your timetable'));
     expect(a.addTimetable).toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Upload notes'));
+    expect(a.uploadNotes).toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Start studying'));
+    expect(a.openStudy).toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Add a deadline'));
+    expect(a.addDeadline).toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Practise'));
+    expect(a.openStudy).toHaveBeenCalledTimes(2);
+    await fireEvent.press(screen.getByText('Record a class'));
+    expect(a.record).toHaveBeenCalled();
   });
 
   it('has a loading skeleton', async () => {
