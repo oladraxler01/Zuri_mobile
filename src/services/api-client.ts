@@ -111,12 +111,29 @@ const useSecureStore = Platform.OS !== 'web';
 let auth: StoredAuth | null = null;
 let loadPromise: Promise<StoredAuth | null> | null = null;
 const listeners = new Set<(user: AuthUser | null) => void>();
+const userListeners = new Set<(user: AuthUser | null) => void>();
 
-/** Called whenever the signed-in user changes (sign in, sign out, session lost). */
+function notifyUser() {
+  userListeners.forEach((fn) => fn(auth?.user ?? null));
+}
+
+/**
+ * Called when someone signs in, switches school or signs out (or the session is lost).
+ * NOT called when the app renews its token or refreshes the saved profile: syncs start
+ * from here and refresh the profile themselves, so that would go round for ever.
+ */
 export function onAuthChange(fn: (user: AuthUser | null) => void): () => void {
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
+  };
+}
+
+/** Like onAuthChange, and also when the saved details of the same user change. For showing them; never sync from here. */
+export function onUserChange(fn: (user: AuthUser | null) => void): () => void {
+  userListeners.add(fn);
+  return () => {
+    userListeners.delete(fn);
   };
 }
 
@@ -164,8 +181,14 @@ export function getRefreshToken(): string | null {
   return auth?.refreshToken ?? null;
 }
 
-/** Save the token pair the server returned from login or refresh. */
+/** Save the token pair the server returned from login or a school switch, and tell the app. */
 export async function saveSession(data: any): Promise<AuthUser> {
+  const user = await storeTokens(data);
+  listeners.forEach((fn) => fn(user));
+  return user;
+}
+
+async function storeTokens(data: any): Promise<AuthUser> {
   const expiresAt = Date.parse(data?.expires_at) || Date.now() + 14 * 60 * 1000;
   auth = {
     accessToken: String(data.access_token),
@@ -175,24 +198,29 @@ export async function saveSession(data: any): Promise<AuthUser> {
     user: data.user ?? auth?.user,
   };
   loadPromise = Promise.resolve(auth);
+  const user = auth.user;
   await writeStored(auth);
-  listeners.forEach((fn) => fn(auth!.user));
-  return auth.user;
+  notifyUser();
+  return user;
 }
 
 /** Replace the saved user (e.g. after GET /users/me or an onboarding update); the tokens stay. */
 export async function updateStoredUser(user: AuthUser): Promise<void> {
   if (!auth || auth.user?.id !== user.id) return;
-  auth = { ...auth, user: { ...auth.user, ...user } };
+  const saved = auth.user;
+  const changed = (Object.keys(user) as (keyof AuthUser)[]).some((k) => JSON.stringify(user[k]) !== JSON.stringify(saved[k]));
+  if (!changed) return;
+  auth = { ...auth, user: { ...saved, ...user } };
   loadPromise = Promise.resolve(auth);
   await writeStored(auth);
-  listeners.forEach((fn) => fn(auth!.user));
+  notifyUser();
 }
 
 export async function clearSession(): Promise<void> {
   auth = null;
   loadPromise = Promise.resolve(null);
   await writeStored(null);
+  notifyUser();
   listeners.forEach((fn) => fn(null));
 }
 
@@ -211,7 +239,7 @@ function refreshSession(): Promise<boolean> {
       if (!refreshToken) return false;
       const res = await rawFetch('/auth/refresh', { method: 'POST', body: { refresh_token: refreshToken } });
       if (res.ok && res.json?.data?.access_token) {
-        await saveSession(res.json.data);
+        await storeTokens(res.json.data);
         return true;
       }
       if (res.status === 401 || res.status === 400) {
