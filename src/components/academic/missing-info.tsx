@@ -28,15 +28,16 @@ function plusTwoHours(t: string): string {
 export function MissingInfoPrompts() {
   const styles = useStyles();
   const { user } = useSession();
+  const userId = user?.id;
   const { state } = useAcademic();
   const [gaps, setGaps] = useState<ContextGapDTO[]>([]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     getContextGaps()
       .then((list) => setGaps(list.filter((g) => !g.is_resolved)))
       .catch(() => setGaps([]));
-  }, [user]);
+  }, [userId]);
 
   const open = gaps
     .map((g) => ({ gap: g, course: state.courses.find((c) => c.serverId === g.course_id) }))

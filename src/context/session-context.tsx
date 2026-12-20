@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { Href } from 'expo-router';
 import { loadJSON, saveJSON, removeKey, STORAGE_KEYS } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
-import { loadAuth, onAuthChange, currentUser, type AuthUser } from '@/services/api-client';
+import { loadAuth, onUserChange, currentUser, type AuthUser } from '@/services/api-client';
 import { logout } from '@/services/auth-api';
 import { registerThisDevice, unregisterThisDevice } from '@/services/notification-api';
 import { startDeviceSync, stopDeviceSync } from '@/services/device-sync';
@@ -44,7 +44,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(currentUser());
   const [hydrated, setHydrated] = useState(false);
 
-  useEffect(() => onAuthChange(setUser), []);
+  useEffect(() => onUserChange(setUser), []);
 
   // Signed in: register this phone for Zuri's server notifications (no-op without permission).
   useEffect(() => {
