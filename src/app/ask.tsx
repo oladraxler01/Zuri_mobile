@@ -33,6 +33,8 @@ import { TypingDots } from '@/components/chat/typing-dots';
 import { BottomSheet, Chip, Text, haptics, makeStyles, useTheme } from '@/theme';
 import { useConversations } from '@/context/conversations-context';
 import { useNetwork } from '@/context/network-context';
+import { useFlag } from '@/services/feature-flags';
+import { voiceAvailable } from '@/services/voice/native';
 
 type Msg = import('@/context/conversations-context').ChatMessage;
 
@@ -69,6 +71,7 @@ export default function AskScreen() {
   const { colors, size } = useTheme();
   const convs = useConversations();
   const { isOnline } = useNetwork();
+  const voiceOn = useFlag('voice_chat_v1') && voiceAvailable();
   const existing = params.conversationId ? convs.get(params.conversationId) : undefined;
   const { state } = useAcademic();
   const { lectures } = useLectures();
@@ -626,6 +629,17 @@ export default function AskScreen() {
               {thinking ? (
                 <Pressable onPress={stop} style={[styles.send, styles.stop]} accessibilityRole="button" accessibilityLabel="Stop the answer" hitSlop={4}>
                   <Ionicons name="stop" size={size['icon-sm']} color={colors.text} />
+                </Pressable>
+              ) : voiceOn && !input.trim() ? (
+                <Pressable
+                  onPress={() => router.push('/voice' as Href)}
+                  style={styles.send}
+                  accessibilityRole="button"
+                  accessibilityLabel="Talk to Zuri"
+                  accessibilityHint="Opens a hands-free voice conversation"
+                  hitSlop={4}
+                >
+                  <Ionicons name="mic" size={size['icon-md']} color={colors['on-primary']} />
                 </Pressable>
               ) : (
                 <Pressable
