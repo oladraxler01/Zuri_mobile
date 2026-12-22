@@ -4,7 +4,6 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  StatusBar,
   Platform,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -422,7 +421,6 @@ export default function AskScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as Href))}

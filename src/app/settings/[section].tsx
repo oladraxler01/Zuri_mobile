@@ -32,9 +32,10 @@ import {
   savePreferences as saveServerNotificationPrefs,
   type NotificationPrefs,
 } from '@/services/notification-api';
-import { makeStyles, useTheme } from '@/theme';
+import { makeStyles, useAppearance, useTheme } from '@/theme';
 
 const TITLES: Record<string, string> = {
+  appearance: 'Appearance',
   study: 'Study preferences',
   notifications: 'Notifications',
   recording: 'Recording',
@@ -50,6 +51,7 @@ export default function SettingsScreen() {
   const { section } = useLocalSearchParams<{ section: string }>();
   return (
     <ScreenShell back eyebrow="SETTINGS" title={TITLES[section] ?? 'Settings'} edges={['top', 'bottom']}>
+      {section === 'appearance' && <Appearance />}
       {section === 'study' && <Study />}
       {section === 'notifications' && <Notifications />}
       {section === 'recording' && <Recording />}
@@ -60,6 +62,20 @@ export default function SettingsScreen() {
       {section === 'help' && <Help />}
       {!TITLES[section] && <EmptyState icon="settings-outline" title="Unknown setting" />}
     </ScreenShell>
+  );
+}
+
+function Appearance() {
+  const styles = useStyles();
+  const { preference, setPreference } = useAppearance();
+  return (
+    <Panel title="Light or dark" subtitle="Dark is easier on the eyes at night.">
+      <View style={styles.wrap}>
+        {([['system', 'Same as my phone'], ['light', 'Light'], ['dark', 'Dark']] as const).map(([id, label]) => (
+          <Chip key={id} label={label} on={preference === id} onPress={() => setPreference(id)} />
+        ))}
+      </View>
+    </Panel>
   );
 }
 

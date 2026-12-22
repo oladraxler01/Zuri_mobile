@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StatusBar, ActivityIndicator, Platform, type ScrollViewInstance } from 'react-native';
+import { View, Text, Pressable, ScrollView,ActivityIndicator, Platform, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { setRecordingBusy } from '@/services/recording/busy';
 import { noteRecordingStarted } from '@/services/companion';
@@ -414,7 +414,6 @@ export default function LectureRecordingScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       <View style={styles.topBar}>
         <Pressable style={styles.closeBtn} onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StatusBar, Platform, Linking, ActivityIndicator, TextInput } from 'react-native';
+import { View, Text, Pressable, ScrollView,Platform, Linking, ActivityIndicator, TextInput } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -23,7 +23,7 @@ import { formatLectureDate } from '@/utils/time';
 import { summariseMaterial } from '@/services/ai-api';
 import { ReportAnswer } from '@/components/report-answer';
 import { ListenButton } from '@/components/materials/listen-button';
-import { lightColors, radius, space, makeStyles, useTheme } from '@/theme';
+import { radius, space, makeStyles, useTheme } from '@/theme';
 
 type Tab = 'summary' | 'concepts' | 'questions' | 'passages';
 
@@ -89,7 +89,6 @@ export default function MaterialScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={colors.text} />
@@ -436,7 +435,7 @@ function Settings({
         />
         {changed && (
           <Pressable style={styles.titleSave} onPress={saveTitle} disabled={renaming} accessibilityLabel="Save the new name">
-            {renaming ? <ActivityIndicator size="small" color={lightColors['on-primary']} /> : <Text style={styles.titleSaveText}>Save</Text>}
+            {renaming ? <ActivityIndicator size="small" color={colors['on-primary']} /> : <Text style={styles.titleSaveText}>Save</Text>}
           </Pressable>
         )}
       </View>
@@ -479,7 +478,7 @@ const useStyles = makeStyles((t) => ({
     color: t.colors.text,
   },
   titleSave: { height: 44, paddingHorizontal: t.space[4], borderRadius: t.radius.md, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center' },
-  titleSaveText: { ...t.type.caption, color: lightColors['on-primary'] },
+  titleSaveText: { ...t.type.caption, color: t.colors['on-primary'] },
   container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5] },
   topActions: { flexDirection: 'row', gap: t.space[5] },

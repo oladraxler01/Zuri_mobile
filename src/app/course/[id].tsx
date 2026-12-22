@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StatusBar, type ScrollViewInstance } from 'react-native';
+import { View, Text, Pressable, ScrollView,type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -132,7 +132,6 @@ export default function CourseDetailScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={colors.text} />
@@ -145,7 +144,7 @@ export default function CourseDetailScreen() {
 
       {/* Header */}
       <View style={styles.header}>
-        <View style={[styles.codePill, { backgroundColor: course.color ?? colors.primary }]}>
+        <View style={[styles.codePill, { backgroundColor: course.color ?? colors['surface-inverse'] }]}>
           <Text style={styles.codePillText}>{course.code}</Text>
         </View>
         <Text style={styles.title}>{course.title}</Text>
@@ -168,13 +167,13 @@ export default function CourseDetailScreen() {
           accessibilityLabel={`Ask Zuri about ${course.code}`}
         >
           <View style={styles.askIcon}>
-            <Ionicons name="sparkles" size={18} color={colors.text} />
+            <Ionicons name="sparkles" size={18} color={colors['on-accent']} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.askTitle}>Ask Zuri about {course.code}</Text>
             <Text style={styles.askSub}>Answers from your lectures and notes for this course</Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={colors['on-primary']} />
+          <Ionicons name="chevron-forward" size={18} color={colors['text-on-inverse']} />
         </Pressable>
       </View>
 
@@ -491,7 +490,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space[3],
-    backgroundColor: t.colors.primary,
+    backgroundColor: t.colors['surface-inverse'],
     borderRadius: t.radius.md,
     paddingHorizontal: t.space[4],
     paddingVertical: t.space[3],
@@ -504,7 +503,7 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  askTitle: { ...t.type.subhead, color: t.colors['on-primary'] },
+  askTitle: { ...t.type.subhead, color: t.colors['text-on-inverse'] },
   askSub: { ...t.type.caption, color: t.colors['text-on-inverse-muted'], marginTop: 2 },
   container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
@@ -526,7 +525,7 @@ const useStyles = makeStyles((t) => ({
   recordPillText: { ...t.type.caption, color: t.colors['on-primary'] },
   header: { paddingHorizontal: t.space[5], paddingBottom: t.space[4], maxWidth: 640, width: '100%', alignSelf: 'center' },
   codePill: { alignSelf: 'flex-start', borderRadius: t.radius.sm, paddingHorizontal: t.space[3], paddingVertical: t.space[1], marginBottom: t.space[3] },
-  codePillText: { ...t.type.caption, color: t.colors['on-primary'] },
+  codePillText: { ...t.type.caption, color: t.colors['text-on-inverse'] },
   title: { ...t.type['title-1'], color: t.colors.text },
   meta: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: t.space[2] },
   stats: {

@@ -71,7 +71,7 @@ export function SyncBanner() {
       accessibilityLiveRegion="polite"
       testID="sync-banner"
     >
-      <Ionicons name={saved ? 'cloud-done-outline' : 'cloud-upload-outline'} size={16} color={colors['on-primary']} />
+      <Ionicons name={saved ? 'cloud-done-outline' : 'cloud-upload-outline'} size={16} color={colors['text-on-inverse']} />
       <Text style={styles.text}>{phase === 'hidden' ? '' : saved ? SAVED_TEXT : SAVING_TEXT}</Text>
     </Animated.View>
   );
@@ -96,7 +96,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.success,
   },
   text: { ...t.type.caption,
-    color: t.colors['on-primary'],
+    color: t.colors['text-on-inverse'],
     flexShrink: 1,
   },
 }));

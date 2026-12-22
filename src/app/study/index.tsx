@@ -93,9 +93,9 @@ export default function StudyHubScreen() {
 }
 
 const useStyles = makeStyles((t) => ({
-  hero: { flexDirection: 'row', alignItems: 'center', gap: t.space[4], backgroundColor: t.colors.primary, borderRadius: t.radius.lg, padding: t.space[5] },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: t.space[4], backgroundColor: t.colors['surface-inverse'], borderRadius: t.radius.lg, padding: t.space[5] },
   heroTag: { ...t.type.eyebrow, color: t.colors.accent },
-  heroTitle: { ...t.type['title-1'], color: t.colors['on-primary'], marginTop: t.space[1] },
+  heroTitle: { ...t.type['title-1'], color: t.colors['text-on-inverse'], marginTop: t.space[1] },
   heroSub: { ...t.type.footnote, color: t.colors['text-on-inverse-muted'], marginTop: t.space[1] },
   heroBtn: { width: 56, height: 56, borderRadius: t.radius.full, backgroundColor: t.colors['surface-raised'], alignItems: 'center', justifyContent: 'center' },
   weak: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.colors['danger-container'], borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors['danger-container'], padding: t.space[4] },

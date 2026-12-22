@@ -62,14 +62,16 @@ export default function InstitutionOverviewScreen() {
 
         <Pair>
           {t && <NumberTile index={2} tone="tint" label="Students" value={t.students.toLocaleString()} onPress={go('/admin/students')} />}
-          <NumberTile index={3} label={`${teacher}s`} value={(t?.lecturers ?? lecturers.length).toLocaleString()} onPress={go('/admin/lecturers')} />
+          <NumberTile index={3} label={`${teacher}s`} value={(t?.lecturers ?? lecturers.length).toLocaleString()} onPress={can('staff.view') ? go('/admin/lecturers') : undefined} />
         </Pair>
         <Pair>
-          <NumberTile index={4} label={`${course}s`} value={(t?.courses ?? courses.length).toLocaleString()} note="taught on Zuri" onPress={go('/institution/academics')} />
+          <NumberTile index={4} label={`${course}s`} value={(t?.courses ?? courses.length).toLocaleString()} note="taught on Zuri" onPress={can('courses.view') ? go('/institution/academics') : undefined} />
           {t && <NumberTile index={5} label="Gone quiet" value={t.quiet.toLocaleString()} note={`nothing posted in ${overview!.quiet_after_days} days`} onPress={go('/institution/analytics')} />}
         </Pair>
 
         <ListTile index={6} title="Work with your school">
+          {secondary && can('classes.view') && <TileRow icon="ribbon-outline" title="Classes" meta={can('results.view') ? 'Results and report cards, class by class' : 'Who is in each class'} onPress={go('/admin/classes')} />}
+          {secondary && can('fees.view') && <TileRow icon="receipt-outline" title="Fees" meta="Who has paid this term, and who owes" onPress={go('/admin/fees')} />}
           {can('reviews.view') && <TileRow icon="eye-outline" title="Reviews" meta="Ask about a course or department, and keep the answer" onPress={go('/admin/reviews')} />}
           {can('people.appoint') && <TileRow icon="key-outline" title="Roles" meta="Deans, heads of department, quality assurance, registry" onPress={go('/admin/people')} />}
           {can('notices.view') && <TileRow icon="megaphone-outline" title="Notices" meta={can('notices.send') ? 'Write to students and staff' : 'What was sent'} onPress={go('/admin/settings/notifications')} />}

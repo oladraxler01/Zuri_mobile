@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Image,
   Pressable,
-  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -78,7 +77,6 @@ export default function WelcomeScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       <View style={styles.innerWrapper}>
         {/* Top Section: Hero Image & Heading */}

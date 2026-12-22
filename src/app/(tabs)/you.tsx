@@ -14,9 +14,12 @@ import { formatDuration } from '@/utils/time';
 import { buildDescription } from '@/constants/build';
 import { checkForAppUpdate, onUpdateStatus, restartIntoUpdate, updateStatus, type UpdateStatus } from '@/services/app-updates';
 import type { IoniconName } from '@/types/lecture';
-import { makeStyles, useTheme } from '@/theme';
+import { atSecondary, refreshAccess, useAccess } from '@/services/access-api';
+import { makeStyles, useAppearance, useTheme } from '@/theme';
 
 type Row = { icon: IoniconName; title: string; subtitle: string; href?: string; onPress?: () => void };
+
+const APPEARANCE = { system: 'Same as your phone', light: 'Light', dark: 'Dark' };
 
 /** Profile hub: identity, quick stats, and every profile, preference and account screen. */
 export default function YouScreen() {
@@ -27,6 +30,11 @@ export default function YouScreen() {
   const { lectures } = useLectures();
   const { events } = useProgress();
   const p = state.preferences;
+  const { preference } = useAppearance();
+  const access = useAccess();
+  useEffect(() => {
+    if (!access) refreshAccess().catch(() => {});
+  }, [access]);
 
   const name = state.studentName || 'Student';
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'S';
@@ -54,7 +62,9 @@ export default function YouScreen() {
     { icon: 'library-outline', title: 'Shared with you', subtitle: 'Notes, flashcards, quizzes and files from your courses and contacts', href: '/library' },
     { icon: 'people-outline', title: 'People', subtitle: 'Your username, contacts and invite code', href: '/people' },
   ];
+  if (atSecondary(access, 'student')) profile.unshift({ icon: 'ribbon-outline', title: 'Report cards', subtitle: 'Your results, term by term', href: '/profile/results' });
   const prefs: Row[] = [
+    { icon: 'contrast-outline', title: 'Appearance', subtitle: APPEARANCE[preference], href: '/settings/appearance' },
     { icon: 'book-outline', title: 'Study preferences', subtitle: `${p.weeklyStudyHours} h a week · ${p.sessionSize}-item sessions`, href: '/settings/study' },
     { icon: 'notifications-outline', title: 'Notifications', subtitle: p.lectureReminders ? `Class reminders ${p.reminderLeadMinutes} min before` : 'Class reminders off', href: '/settings/notifications' },
     { icon: 'mic-outline', title: 'Recording', subtitle: `${p.recordingQuality === 'high' ? 'High' : 'Standard'} quality · ${p.keepAudio ? 'keep audio' : 'delete audio after processing'}`, href: '/settings/recording' },

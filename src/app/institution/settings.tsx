@@ -33,6 +33,8 @@ export default function InstitutionSettingsScreen() {
         <Divider />
         <ListRow icon="swap-horizontal-outline" title="Switch account" subtitle="Every way you use Zuri" onPress={() => router.push('/accounts' as Href)} />
         <Divider />
+        <ListRow icon="contrast-outline" title="Appearance" subtitle="Light, dark, or the same as your phone" onPress={() => router.push('/settings/appearance' as Href)} />
+        <Divider />
         <ListRow icon="person-circle-outline" title="Account" subtitle="Email, password, delete account" onPress={() => router.push('/settings/account' as Href)} />
       </Panel>
 

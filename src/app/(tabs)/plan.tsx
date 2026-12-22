@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StatusBar } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -47,7 +47,6 @@ export default function PlanScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">
           Plan<Text style={{ color: colors['accent-text'] }}>.</Text>
@@ -174,9 +173,10 @@ function WeekView({ plan, today }: { plan: ReturnType<typeof buildStudyPlan>; to
 }
 
 function DueRow({ a }: { a: Assessment }) {
+  const { colors } = useTheme();
   const styles = useStyles();
   const meta = kindMeta(a.kind);
-  const color = urgencyColor(a);
+  const color = urgencyColor(a, colors);
   return (
     <Pressable style={[styles.row, styles.dueRow]} onPress={() => router.push(`/assessment/${a.id}` as Href)}>
       <Ionicons name={a.status === 'done' ? 'checkmark-circle' : meta.icon} size={16} color={color} />

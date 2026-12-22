@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StatusBar } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -39,7 +39,6 @@ export default function NotificationCenterScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as Href))} hitSlop={10} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={colors.text} />

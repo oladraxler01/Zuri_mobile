@@ -1,14 +1,25 @@
 import React, { useState } from 'react';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { BentoScreen, ListTile, NumberTile, Pair, TileRow } from '@/components/bento';
+import { BillView } from '@/components/records/bill-view';
+import { ReportCards } from '@/components/records/report-cards';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { Button, Skeleton, StateView, Text } from '@/theme';
 import { useLoaded } from '@/hooks/use-loaded';
 import { getChild, unlinkGuardian } from '@/services/parent-api';
+import { getChildFees, getChildResults } from '@/services/records-api';
 import { dayLabel } from '@/utils/time';
 import { childPlace } from './index';
 
 const HOURS = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
+
+/** What the child's school charges and has recorded as paid. */
+function ChildFees({ id }: { id: string }) {
+  const { data, error, loading, reload } = useLoaded(id, () => getChildFees(id));
+  if (loading) return <Skeleton height={120} rounded="lg" />;
+  if (error) return <StateView kind="error" body={error} actionLabel="Try again" onAction={reload} />;
+  return data ? <BillView bill={data} /> : null;
+}
 
 /** One child, as their school and lecturers see it: courses, what's due, study days and notices. */
 export default function ChildScreen() {
@@ -37,6 +48,18 @@ export default function ChildScreen() {
             <NumberTile index={1} tone="tint" label="This week" value={`${c.week.days_studied}/7`} note={`days studied${c.week.minutes ? ` · ${HOURS(c.week.minutes)}` : ''}`} />
             <NumberTile index={2} label="Due soon" value={`${c.due.length}`} note="in the next 30 days" />
           </Pair>
+          {c.school_records && (
+            <>
+              <Text variant="title-2" accessibilityRole="header">
+                Report cards
+              </Text>
+              <ReportCards cacheKey={id} load={() => getChildResults(id)} />
+              <Text variant="title-2" accessibilityRole="header">
+                School fees
+              </Text>
+              <ChildFees id={id} />
+            </>
+          )}
           <ListTile index={3} title="Coming up">
             {c.due.length ? (
               c.due.map((d, i) => <TileRow key={i} icon="calendar-outline" title={d.title} meta={[d.course_code, d.kind, dayLabel(d.due_at)].filter(Boolean).join(' · ')} />)
@@ -73,7 +96,7 @@ export default function ChildScreen() {
             </ListTile>
           )}
           <Text variant="footnote" color="text-subtle">
-            You don’t see chats, notes, recordings or scores.
+            {`You don’t see chats, notes, recordings or ${c.school_records ? 'practice scores' : 'scores'}.`}
           </Text>
           {!!problem && (
             <Text variant="footnote" color="danger" accessibilityLiveRegion="polite">

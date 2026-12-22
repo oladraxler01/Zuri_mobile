@@ -14,6 +14,8 @@ export interface ChildCard {
   class_name: string | null;
   relation: string | null;
   since: string | null;
+  /** The school keeps results and fees on Zuri (secondary schools). */
+  school_records?: boolean;
 }
 
 export interface ChildDetail extends ChildCard {

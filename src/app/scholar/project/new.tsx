@@ -4,11 +4,13 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useResearch } from '@/context/research-context';
 import { useAcademic } from '@/context/academic-context';
-import { ED, EdPage, Masthead, Rule, edStyles } from '@/components/research/editorial';
-import { makeStyles } from '@/theme';
+import { EdPage, Masthead, Rule, useEdStyles } from '@/components/research/editorial';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Start a research project: title, question, course, keywords. */
 export default function NewProjectScreen() {
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
   const styles = useStyles();
   const { createProject } = useResearch();
   const { state } = useAcademic();
@@ -31,7 +33,7 @@ export default function NewProjectScreen() {
       <Masthead kicker="NEW RESEARCH PROJECT" title="What are you investigating?" />
       <Rule heavy />
       <Text style={styles.label}>TITLE</Text>
-      <TextInput style={edStyles.input} value={title} onChangeText={setTitle} placeholder="e.g. Dynamic programming in route planning" placeholderTextColor={ED.muted} />
+      <TextInput style={edStyles.input} value={title} onChangeText={setTitle} placeholder="e.g. Dynamic programming in route planning" placeholderTextColor={colors['text-subtle']} />
       <Text style={styles.label}>RESEARCH QUESTION</Text>
       <TextInput
         style={[edStyles.input, { height: 90, textAlignVertical: 'top', paddingTop: 10 }]}
@@ -39,18 +41,18 @@ export default function NewProjectScreen() {
         onChangeText={setQuestion}
         multiline
         placeholder="e.g. How does memoization affect the performance of shortest-path algorithms?"
-        placeholderTextColor={ED.muted}
+        placeholderTextColor={colors['text-subtle']}
       />
       <Text style={styles.label}>KEYWORDS (COMMA-SEPARATED)</Text>
-      <TextInput style={edStyles.input} value={keywords} onChangeText={setKeywords} placeholder="memoization, shortest path, graph algorithms" placeholderTextColor={ED.muted} />
+      <TextInput style={edStyles.input} value={keywords} onChangeText={setKeywords} placeholder="memoization, shortest path, graph algorithms" placeholderTextColor={colors['text-subtle']} />
       <Text style={styles.label}>FOR A COURSE (OPTIONAL)</Text>
       <View style={styles.tags}>
         <Pressable style={[edStyles.tag, !courseId && edStyles.tagOn]} onPress={() => setCourseId(undefined)}>
-          <Text style={[edStyles.tagText, !courseId && { color: ED.paper }]}>None</Text>
+          <Text style={[edStyles.tagText, !courseId && { color: colors.surface }]}>None</Text>
         </Pressable>
         {state.courses.map((c) => (
           <Pressable key={c.id} style={[edStyles.tag, courseId === c.id && edStyles.tagOn]} onPress={() => setCourseId(c.id)}>
-            <Text style={[edStyles.tagText, courseId === c.id && { color: ED.paper }]}>{c.code}</Text>
+            <Text style={[edStyles.tagText, courseId === c.id && { color: colors.surface }]}>{c.code}</Text>
           </Pressable>
         ))}
       </View>
@@ -62,6 +64,6 @@ export default function NewProjectScreen() {
 }
 
 const useStyles = makeStyles((t) => ({
-  label: { ...t.type.eyebrow, color: ED.muted, marginTop: t.space[4] },
+  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginTop: t.space[4] },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
 }));

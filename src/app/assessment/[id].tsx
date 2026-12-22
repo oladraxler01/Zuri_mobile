@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StatusBar, TextInput } from 'react-native';
+import { View, Text, Pressable, ScrollView,TextInput } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -59,7 +59,7 @@ export default function AssessmentScreen() {
   );
   const gaps = courseLectures.map((l) => l.analysis?.knowledgeGap).filter(Boolean);
   const done = a.steps.filter((s) => s.done).length;
-  const color = urgencyColor(a);
+  const color = urgencyColor(a, colors);
 
   const addStep = () => {
     const text = newStep.trim();
@@ -81,7 +81,6 @@ export default function AssessmentScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={colors.text} />
@@ -274,9 +273,9 @@ const useStyles = makeStyles((t) => ({
   topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5] },
   topActions: { flexDirection: 'row', gap: t.space[5] },
   scroll: { padding: t.space[5], paddingTop: t.space[1], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
-  hero: { backgroundColor: t.colors.primary, borderRadius: t.radius.lg, padding: t.space[6], gap: t.space[1] },
+  hero: { backgroundColor: t.colors['surface-inverse'], borderRadius: t.radius.lg, padding: t.space[6], gap: t.space[1] },
   heroEyebrow: { ...t.type.eyebrow, color: t.colors.accent },
-  heroTitle: { ...t.type['title-1'], color: t.colors['on-primary'], marginTop: t.space[1], marginBottom: t.space[2] },
+  heroTitle: { ...t.type['title-1'], color: t.colors['text-on-inverse'], marginTop: t.space[1], marginBottom: t.space[2] },
   facts: { flexDirection: 'row', marginBottom: t.space[2] },
   dueBadge: {
     flexDirection: 'row',

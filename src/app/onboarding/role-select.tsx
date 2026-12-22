@@ -4,7 +4,6 @@ import {
   Text,
   Pressable,
   ScrollView,
-  StatusBar,
   Alert,
   ActivityIndicator,
 } from 'react-native';
@@ -181,7 +180,6 @@ export default function RoleSelectScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       {/* Top App Bar */}
       <View style={styles.header}>

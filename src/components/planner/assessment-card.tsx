@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { ASSESSMENT_KINDS, type Assessment } from '@/types/planner';
 import { daysUntil, describeDue } from '@/utils/planner';
-import { lightColors, makeStyles, useTheme, type ThemeColors } from '@/theme';
+import { makeStyles, useTheme, type ThemeColors } from '@/theme';
 
 export function kindMeta(kind: Assessment['kind']) {
   return ASSESSMENT_KINDS.find((k) => k.key === kind) ?? ASSESSMENT_KINDS[0];
@@ -15,7 +15,7 @@ export function kindMeta(kind: Assessment['kind']) {
  * Colour for how urgent a deadline is. Pass the theme's colours from
  * useTheme(); screens not yet on tokens get the light palette.
  */
-export function urgencyColor(a: Assessment, now = new Date(), colors: ThemeColors = lightColors) {
+export function urgencyColor(a: Assessment, colors: ThemeColors, now = new Date()) {
   if (a.status === 'done') return colors.success;
   if (new Date(a.dueAt) < now) return colors.danger;
   if (daysUntil(a.dueAt, now) <= 2) return colors.warning;
@@ -27,7 +27,7 @@ export function AssessmentCard({ item, showCourse = true }: { item: Assessment; 
   const { colors } = useTheme();
   const meta = kindMeta(item.kind);
   const done = item.steps.filter((s) => s.done).length;
-  const color = urgencyColor(item, new Date(), colors);
+  const color = urgencyColor(item, colors);
 
   return (
     <Pressable

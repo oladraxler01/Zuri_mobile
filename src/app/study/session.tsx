@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ScrollView,ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -19,7 +19,7 @@ import { MarkdownText } from '@/components/markdown-text';
 import { askZuri } from '@/services/ai-api';
 import { sendStudySession } from '@/services/progress-api';
 import { currentUser } from '@/services/api-client';
-import { lightColors, radius, space, makeStyles, useTheme } from '@/theme';
+import { radius, space, makeStyles, useTheme } from '@/theme';
 
 type Answer = { item: SessionItem; correct: boolean };
 
@@ -136,7 +136,6 @@ export default function StudySessionScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="End session">
           <Ionicons name="close" size={24} color={colors.text} />
@@ -438,8 +437,8 @@ function Completion({
 }
 
 const useStyles = makeStyles((t) => ({
-  aiBox: { backgroundColor: lightColors['surface-raised'], borderRadius: radius.md, padding: space[3] },
-  aiBtn: { flexDirection: 'row', alignItems: 'center', gap: space[2], alignSelf: 'flex-start', backgroundColor: lightColors['surface-raised'], borderRadius: radius.md, paddingHorizontal: space[3], minHeight: 48 },
+  aiBox: { backgroundColor: t.colors['surface-raised'], borderRadius: radius.md, padding: space[3] },
+  aiBtn: { flexDirection: 'row', alignItems: 'center', gap: space[2], alignSelf: 'flex-start', backgroundColor: t.colors['surface-raised'], borderRadius: radius.md, paddingHorizontal: space[3], minHeight: 48 },
   aiBtnText: { ...t.type.caption, color: t.colors.text },
   aiError: { ...t.type.caption, color: t.colors.danger },
   container: { flex: 1, backgroundColor: t.colors.surface },

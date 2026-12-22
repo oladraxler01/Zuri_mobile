@@ -127,14 +127,14 @@ describe('roles', () => {
     expect(screen.getAllByText('Remove')).toHaveLength(1);
 
     await fireEvent.press(screen.getByText('Give someone a role'));
-    await fireEvent.changeText(screen.getByLabelText('Their email on Zuri'), ' ada@x.edu ');
+    await fireEvent.changeText(screen.getByLabelText('Their email'), ' ada@x.edu ');
     await fireEvent.press(screen.getByLabelText('Head of department'));
     await fireEvent.press(screen.getByText('Give role')); // no department yet
     expect(calls('POST')).toHaveLength(0);
     await fireEvent.press(screen.getByLabelText('Computing'));
     await fireEvent.press(screen.getByText('Give role'));
     await waitFor(() => expect(calls('POST')).toHaveLength(1));
-    expect(calls('POST')[0][1].body).toEqual({ email: 'ada@x.edu', role: 'department_admin', unit_id: 'cs', institution_id: 'inst' });
+    expect(calls('POST')[0][1].body).toEqual({ email: 'ada@x.edu', role: 'department_admin', invite: true, unit_id: 'cs', institution_id: 'inst' });
   });
 });
 
