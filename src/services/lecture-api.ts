@@ -64,8 +64,9 @@ const stamp = (s: number) => {
 
 /**
  * A lecture transcribed live on the phone becomes notes on Zuri's server:
- * the transcript is uploaded as a text material (the server's text pipeline),
- * then Zuri's AI writes the summary, key points, quiz and flashcards from it.
+ * Zuri's AI writes the summary, key points, quiz and flashcards from the text
+ * itself, so they never wait for (or fail with) the server's copy.
+ * The transcript is also uploaded as a text material, for search and Ask.
  * The transcript itself is always kept; if the AI is unavailable the lecture
  * opens with the transcript and a "notes not ready yet" note to try again.
  */
@@ -87,43 +88,23 @@ export async function processTranscript(input: ProcessTranscriptInput, onProgres
   }
 
   onProgress('uploading', 0);
-  let materialId = input.serverId;
-  if (!materialId) {
-    const date = new Date(input.createdAt).toLocaleDateString();
-    const text =
-      `${input.courseCode}: ${input.courseTitle}\nLecture transcript, ${date}\n\n` +
-      transcript.map((s) => `[${stamp(s.start)}] ${s.text}`).join('\n');
-    const name = `lecture-transcript-${Date.now()}.txt`;
-    let uri: string;
-    if (Platform.OS === 'web') {
-      uri = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    } else {
-      const f = new File(Paths.cache, name);
-      if (f.exists) f.delete();
-      f.write(text);
-      uri = f.uri;
-    }
-    const rec = await uploadToZuri({
-      uri,
-      name,
-      mimeType: 'text/plain',
-      title: `${input.courseCode} lecture transcript, ${date}`,
-      onServerId: (id) => {
-        materialId = id;
-        input.onServerId?.(id);
-      },
-      onProgress,
-      waitMs: 120_000,
-    });
-    materialId = materialId ?? rec.id;
+  const date = new Date(input.createdAt).toLocaleDateString();
+  const text =
+    `${input.courseCode}: ${input.courseTitle}\nLecture transcript, ${date}\n\n` +
+    transcript.map((s) => `[${stamp(s.start)}] ${s.text}`).join('\n');
+  try {
+    await uploadTranscript(input, text, date, onProgress);
+  } catch (e) {
+    // Offline or signed out: stop here and try again later. Anything else (the server
+    // is still reading the file, or couldn't) doesn't stop the notes: we have the text.
+    if (!(e instanceof ApiError) || (e.kind !== 'server' && e.kind !== 'still-processing')) throw e;
   }
 
   onProgress('processing', 0.5);
-  const id = materialId!;
   const [summary, quiz, cards] = await Promise.allSettled([
-    summariseMaterial(id),
-    generateMaterialQuiz(id, 5),
-    generateMaterialFlashcards(id, 8),
+    summariseMaterial({ text }),
+    generateMaterialQuiz({ text }, 5),
+    generateMaterialFlashcards({ text }, 8),
   ]);
   if (summary.status === 'rejected') {
     const why = summary.reason instanceof Error ? summary.reason.message : 'Zuri’s AI couldn’t be reached.';
@@ -147,6 +128,35 @@ export async function processTranscript(input: ProcessTranscriptInput, onProgres
     questions: quiz.status === 'fulfilled' ? quiz.value : [],
     flashcards: cards.status === 'fulfilled' ? cards.value.map((c) => ({ question: c.front, answer: c.back })) : [],
   };
+}
+
+/**
+ * Send the transcript to Zuri as a text file. An id from an earlier attempt only
+ * means the record was made: `uploaded` makes uploadToZuri ask the server, which
+ * says if the file never arrived, and then it is sent again.
+ */
+async function uploadTranscript(input: ProcessTranscriptInput, text: string, date: string, onProgress: ProgressCallback) {
+  const name = `lecture-transcript-${Date.now()}.txt`;
+  let uri: string;
+  if (Platform.OS === 'web') {
+    uri = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  } else {
+    const f = new File(Paths.cache, name);
+    if (f.exists) f.delete();
+    f.write(text);
+    uri = f.uri;
+  }
+  await uploadToZuri({
+    uri,
+    name,
+    mimeType: 'text/plain',
+    title: `${input.courseCode} lecture transcript, ${date}`,
+    serverId: input.serverId,
+    uploaded: !!input.serverId,
+    onServerId: input.onServerId,
+    onProgress,
+    waitMs: 0, // the notes don't need it, so don't wait for the server to read it
+  });
 }
 
 // ─── Real backend ─────────────────────────────────────────────────
