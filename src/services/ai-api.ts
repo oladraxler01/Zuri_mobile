@@ -108,9 +108,14 @@ export async function summaryAudio(materialId: string): Promise<string> {
   return res.tts_audio_b64;
 }
 
-/** Summary, key points and key terms of a processed material. */
-export function summariseMaterial(materialId: string): Promise<MaterialSummary> {
-  return executeAI<MaterialSummary>('reading.analyse', { material_id: materialId }, { summary_type: 'concise' });
+/** What the AI works from: a processed material's id, or text the phone already has. */
+export type StudySource = string | { text: string };
+const sourceInput = (source: StudySource) =>
+  typeof source === 'string' ? { material_id: source } : { document_text: source.text };
+
+/** Summary, key points and key terms of a processed material (or of text). */
+export function summariseMaterial(source: StudySource): Promise<MaterialSummary> {
+  return executeAI<MaterialSummary>('reading.analyse', sourceInput(source), { summary_type: 'concise' });
 }
 
 export interface PracticeQuestion {
@@ -126,10 +131,10 @@ export interface PracticeQuestion {
  *   study.quiz.generate  input { material_id }, parameters { count, quiz_type: "multiple_choice" }
  *   → { questions: [{ question, options: { A: "…", B: "…" }, correct_answer: "A", explanation, topic }] }
  */
-export async function generateMaterialQuiz(materialId: string, count = 5): Promise<PracticeQuestion[]> {
+export async function generateMaterialQuiz(source: StudySource, count = 5): Promise<PracticeQuestion[]> {
   const res = await executeAI<{ questions?: any[] }>(
     'study.quiz.generate',
-    { material_id: materialId },
+    sourceInput(source),
     { count, quiz_type: 'multiple_choice' }
   );
   const out: PracticeQuestion[] = [];
@@ -161,8 +166,8 @@ export interface StudyFlashcard {
  *   study.flashcards.generate  input { material_id }, parameters { count }
  *   → { flashcards: [{ front, back, topic }] }
  */
-export async function generateMaterialFlashcards(materialId: string, count = 10): Promise<StudyFlashcard[]> {
-  const res = await executeAI<{ flashcards?: any[] }>('study.flashcards.generate', { material_id: materialId }, { count });
+export async function generateMaterialFlashcards(source: StudySource, count = 10): Promise<StudyFlashcard[]> {
+  const res = await executeAI<{ flashcards?: any[] }>('study.flashcards.generate', sourceInput(source), { count });
   const cards = (res.flashcards ?? [])
     .filter((c) => c?.front && c?.back)
     .map((c) => ({ front: String(c.front), back: String(c.back), topic: c.topic ? String(c.topic) : undefined }));
