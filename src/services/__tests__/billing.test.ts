@@ -304,3 +304,19 @@ describe('usage and cancel copy', () => {
     expect(cancelMessage(paid('active'))).toBe('You’ll keep it until 10 Jan 2027.');
   });
 });
+
+describe('free trial', () => {
+  const trial: SubscriptionState = { ...paid('non-renewing', { renews: false, can_manage: false }), source: 'trial' };
+
+  it('says when it ends and still offers Plus', () => {
+    const store = planView('ios', { ...plans, iap: { available: true } }, trial, false, '₦1,500');
+    expect(store.statusLine).toBe('Free trial until 10 Jan 2027. You won’t be charged.');
+    expect(store.showUpgrade).toBe(true);
+    expect(store.manageLabel).toBeNull();
+    expect(planView('web', plans, trial).showUpgrade).toBe(true);
+  });
+
+  it('shows no buy button on a phone whose store is not set up', () => {
+    expect(planView('android', plans, trial).showUpgrade).toBe(false);
+  });
+});

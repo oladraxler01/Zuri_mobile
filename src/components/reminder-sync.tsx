@@ -67,6 +67,9 @@ export function ReminderSync() {
             router.push({ pathname: '/upcoming-lecture', params: { slotId: data.slotId } } as unknown as Href);
           }
         });
+      } else if (data.action_type === 'open_plan') {
+        // Server push: the free trial is about to end.
+        router.push('/billing' as Href);
       } else if (data.study === true) {
         router.push('/study' as Href);
       } else if (typeof data.lectureId === 'string') {

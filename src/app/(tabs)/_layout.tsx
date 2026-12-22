@@ -6,6 +6,7 @@ import { RoleGate } from '@/components/role-gate';
 import { UI } from '@/constants/zuri-ui';
 import { AssistantFab } from '@/components/assistant/assistant-fab';
 import { RecordFab } from '@/components/record-fab';
+import { Tutorial } from '@/components/tutorial/tutorial';
 
 export default function TabsLayout() {
   const [barHeight, setBarHeight] = useState(76);
@@ -53,6 +54,7 @@ export default function TabsLayout() {
     </Tabs>
     <RecordFab bottom={barHeight + 14} />
     <AssistantFab bottom={barHeight + 14} />
+    <Tutorial role="student" />
     </View>
     </RoleGate>
   );

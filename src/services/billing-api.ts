@@ -34,7 +34,7 @@ export interface BillingPlans {
 }
 
 /** Where a student's Plus comes from. */
-export type PlanSource = 'paystack' | 'apple' | 'google' | 'institution' | null;
+export type PlanSource = 'paystack' | 'apple' | 'google' | 'institution' | 'trial' | null;
 
 export type SubscriptionStatus = 'active' | 'attention' | 'cancelled' | 'non-renewing' | 'completed' | string;
 
@@ -55,6 +55,15 @@ export interface SubscriptionState {
   institution_name?: string | null;
   /** Their university covers Plus but they also pay Apple / Google: tell them to cancel in the store. */
   double_paying?: boolean;
+}
+
+/** The free trial and at most one message about the plan, chosen by the server (MOBILE_API_GUIDE §2.17). */
+export interface PlanJourney {
+  enabled: boolean;
+  trial: { active: boolean; ends_at: string; days_left: number } | null;
+  /** Plus can be bought in this app right now. */
+  can_upgrade: boolean;
+  message: { id: string; kind: string; title: string; body: string } | null;
 }
 
 export interface StorePurchaseProof {
@@ -87,6 +96,9 @@ export interface AIUsage {
 
 export const getPlans = () => apiRequest<BillingPlans>('/billing/plans');
 export const getSubscription = () => apiRequest<SubscriptionState>('/billing/subscription');
+/** The first call starts the account's one free trial. */
+export const getPlanJourney = () => apiRequest<PlanJourney>('/billing/journey');
+export const closePlanMessage = (id: string) => apiRequest<void>('/billing/journey/close', { method: 'POST', body: { id } });
 export const startCheckout = () => apiRequest<CheckoutSession>('/billing/checkout', { method: 'POST' });
 export const getManageLink = () => apiRequest<{ link: string }>('/billing/subscription/manage-link', { method: 'POST' });
 export const cancelSubscription = () => apiRequest<SubscriptionState>('/billing/subscription/cancel', { method: 'POST' });
@@ -246,7 +258,14 @@ export function planView(
     showTestTag: false,
   };
 
-  if (status.kind === 'free') {
+  // The free trial is Plus today, and still something to upgrade from.
+  const trial = status.kind !== 'free' && source === 'trial';
+  if (trial) {
+    const ends = formatPlanDate(state?.subscription?.paid_until);
+    view.statusLine = ends ? `Free trial until ${ends}. You won’t be charged.` : 'Free trial. You won’t be charged.';
+  }
+
+  if (status.kind === 'free' || trial) {
     if (phone) {
       view.showUpgrade = storeOn && !!storePrice && !upgradeOff;
       view.priceLabel = view.showUpgrade ? `${storePrice} / month` : null;

@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import { ZuriBottomTabBar, type ZuriTabIcon } from '@/components/zuri-bottom-tab-bar';
 import { RoleGate } from '@/components/role-gate';
 import { PreviewBanner } from '@/components/preview-banner';
+import { Tutorial } from '@/components/tutorial/tutorial';
 
 const ICONS: Record<string, ZuriTabIcon> = {
   index: { outline: 'today-outline', filled: 'today' },
@@ -30,6 +31,7 @@ export default function LecturerTabsLayout() {
         <Tabs.Screen name="tools" options={{ title: 'Tools' }} />
         <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
       </Tabs>
+      <Tutorial role="lecturer" />
     </RoleGate>
   );
 }

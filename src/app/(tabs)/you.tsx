@@ -9,6 +9,7 @@ import { useAcademic } from '@/context/academic-context';
 import { useSession } from '@/context/session-context';
 import { useLectures } from '@/context/lectures-context';
 import { useProgress } from '@/context/progress-context';
+import { openTutorial } from '@/components/tutorial/tutorial-store';
 import { ScreenShell, Panel, ListRow, Divider, StatusBadge } from '@/components/dashboard';
 import { localDateKey } from '@/utils/planner';
 import { formatDuration } from '@/utils/time';
@@ -16,7 +17,7 @@ import { buildDescription } from '@/constants/build';
 import { checkForAppUpdate, onUpdateStatus, restartIntoUpdate, updateStatus, type UpdateStatus } from '@/services/app-updates';
 import type { IoniconName } from '@/types/lecture';
 
-type Row = { icon: IoniconName; title: string; subtitle: string; href: string };
+type Row = { icon: IoniconName; title: string; subtitle: string; href?: string; onPress?: () => void };
 
 /** Profile hub: identity, quick stats, and every profile, preference and account screen. */
 export default function YouScreen() {
@@ -61,6 +62,7 @@ export default function YouScreen() {
     { icon: 'shield-checkmark-outline', title: 'Privacy & data', subtitle: 'Export or delete your data, privacy policy, terms', href: '/settings/privacy' },
     { icon: 'diamond-outline', title: 'Your plan', subtitle: 'Free or Zuri Plus, and your AI use this month', href: '/billing' },
     { icon: 'person-circle-outline', title: 'Account', subtitle: state.email || 'Email, password, sign out', href: '/settings/account' },
+    { icon: 'bulb-outline', title: 'How Zuri works', subtitle: 'A short tour of the main features', onPress: openTutorial },
     { icon: 'help-circle-outline', title: 'Help & support', subtitle: 'FAQs, report a problem, app version', href: '/settings/help' },
   ];
 
@@ -152,7 +154,7 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
         {rows.map((r, i) => (
           <View key={r.title}>
             {i > 0 && <Divider />}
-            <ListRow icon={r.icon} title={r.title} subtitle={r.subtitle} onPress={() => router.push(r.href as Href)} />
+            <ListRow icon={r.icon} title={r.title} subtitle={r.subtitle} onPress={r.onPress ?? (() => router.push(r.href as Href))} />
           </View>
         ))}
       </Panel>
