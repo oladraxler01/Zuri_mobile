@@ -1,20 +1,21 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, StatusBar } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useConversations } from '@/context/conversations-context';
 import { useAcademic } from '@/context/academic-context';
 import { Segmented } from '@/components/ui/chip';
 import { EmptyState } from '@/components/states/state-view';
 import { formatLectureDate } from '@/utils/time';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Conversation history (all chats) and saved conversations (starred). */
 export default function AskHistoryScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { conversations, toggleSaved, remove } = useConversations();
   const { state } = useAcademic();
   const [view, setView] = useState<'all' | 'saved'>('all');
@@ -36,11 +37,11 @@ export default function AskHistoryScreen() {
       <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color={UI.ink} />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.topTitle}>Conversations</Text>
         <Pressable onPress={() => router.replace('/ask' as Href)} hitSlop={10} accessibilityLabel="New conversation">
-          <Ionicons name="create-outline" size={22} color={UI.ink} />
+          <Ionicons name="create-outline" size={22} color={colors.text} />
         </Pressable>
       </View>
 
@@ -55,8 +56,8 @@ export default function AskHistoryScreen() {
         />
         {conversations.length > 0 && (
           <View style={styles.search}>
-            <Ionicons name="search" size={16} color={UI.muted} />
-            <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="Search conversations" placeholderTextColor={UI.muted} />
+            <Ionicons name="search" size={16} color={colors['text-subtle']} />
+            <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="Search conversations" placeholderTextColor={colors['text-subtle']} />
           </View>
         )}
 
@@ -86,10 +87,10 @@ export default function AskHistoryScreen() {
                   </Text>
                 </View>
                 <Pressable onPress={() => toggleSaved(c.id)} hitSlop={10} accessibilityLabel={c.saved ? 'Unsave' : 'Save'}>
-                  <Ionicons name={c.saved ? 'star' : 'star-outline'} size={19} color={c.saved ? UI.amber : UI.muted} />
+                  <Ionicons name={c.saved ? 'star' : 'star-outline'} size={19} color={c.saved ? colors['accent-text'] : colors['text-subtle']} />
                 </Pressable>
                 <Pressable onPress={() => remove(c.id)} hitSlop={10} accessibilityLabel="Delete conversation">
-                  <Ionicons name="trash-outline" size={18} color={UI.muted} />
+                  <Ionicons name="trash-outline" size={18} color={colors['text-subtle']} />
                 </Pressable>
               </Pressable>
             ))}
@@ -100,16 +101,16 @@ export default function AskHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
-  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: UI.borderSoft },
-  topTitle: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  scroll: { padding: 20, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center', gap: 12 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 22, borderWidth: 1, borderColor: UI.border, backgroundColor: UI.card, paddingHorizontal: 16 },
-  searchInput: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.ink },
-  card: { backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, paddingHorizontal: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
-  rowBorder: { borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  title: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, lineHeight: 21, color: UI.ink },
-  meta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-});
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
+  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5], },
+  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
+  scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center', gap: t.space[3] },
+  search: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], height: 44, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors['surface-raised'], paddingHorizontal: t.space[4] },
+  searchInput: { ...t.type.footnote, flex: 1, color: t.colors.text },
+  card: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingHorizontal: t.space[4] , boxShadow: t.shadows.card },
+  row: { flexDirection: 'row', alignItems: 'center', gap: t.space[4], paddingVertical: t.space[4] },
+  rowBorder: { borderTopWidth: 1, borderTopColor: t.colors.border },
+  title: { ...t.type.subhead, color: t.colors.text },
+  meta: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
+}));

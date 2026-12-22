@@ -1,16 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, StyleSheet } from 'react-native';
+import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useNetwork } from '@/context/network-context';
+import { makeStyles, useTheme } from '@/theme';
 
 /**
  * Slides down from the top when the device goes offline, and briefly
  * confirms when the connection comes back.
  */
 export function OfflineBanner() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { isOnline } = useNetwork();
   const insets = useSafeAreaInsets();
   const [showBackOnline, setShowBackOnline] = useState(false);
@@ -42,7 +44,7 @@ export function OfflineBanner() {
       style={[styles.banner, { paddingTop: insets.top + 8 }, online && styles.online, style]}
       accessibilityLiveRegion="polite"
     >
-      <Ionicons name={online ? 'cloud-done-outline' : 'cloud-offline-outline'} size={16} color="#fff" />
+      <Ionicons name={online ? 'cloud-done-outline' : 'cloud-offline-outline'} size={16} color={colors['on-primary']} />
       <Text style={styles.text}>
         {online ? 'Back online' : 'You’re offline. Your changes are saved and will upload automatically.'}
       </Text>
@@ -50,7 +52,7 @@ export function OfflineBanner() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   banner: {
     position: 'absolute',
     top: 0,
@@ -60,18 +62,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-    backgroundColor: '#3d2a0a',
+    gap: t.space[2],
+    paddingHorizontal: t.space[4],
+    paddingBottom: t.space[3],
+    backgroundColor: t.colors['surface-inverse'],
   },
   online: {
-    backgroundColor: '#2f6b3a',
+    backgroundColor: t.colors.success,
   },
-  text: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 13,
-    color: '#fff',
+  text: { ...t.type.caption,
+    color: t.colors['on-primary'],
     flexShrink: 1,
   },
-});
+}));

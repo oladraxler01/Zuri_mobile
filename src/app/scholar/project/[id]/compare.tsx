@@ -2,14 +2,15 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { ED, EdPage, Masthead, Rule, SectionHead, edStyles } from '@/components/research/editorial';
 import { EmptyState } from '@/components/states/state-view';
 import { inText, keyFindings } from '@/utils/research';
+import { makeStyles } from '@/theme';
 
 /** Compare 2–3 sources side by side. */
 export default function CompareSourcesScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const research = useResearch();
   const project = research.projects.find((p) => p.id === id);
@@ -95,15 +96,15 @@ export default function CompareSourcesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
-  pickTitle: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: ED.ink },
+const useStyles = makeStyles((t) => ({
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2] },
+  pickTitle: { ...t.type.footnote, flex: 1, color: ED.ink },
   tr: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
-  th: { paddingVertical: 10, paddingRight: 12 },
-  td: { paddingVertical: 10, paddingRight: 12 },
+  th: { paddingVertical: t.space[3], paddingRight: t.space[3] },
+  td: { paddingVertical: t.space[3], paddingRight: t.space[3] },
   labelCol: { width: 100 },
   col: { width: 220 },
   colTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 15, lineHeight: 20, color: ED.ink },
-  rowLabel: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1.2, color: ED.muted },
-  cell: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: ED.ink },
-});
+  rowLabel: { ...t.type.eyebrow, color: ED.muted },
+  cell: { ...t.type.footnote, color: ED.ink },
+}));

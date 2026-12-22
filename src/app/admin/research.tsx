@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useInstitution } from '@/context/institution-context';
 import { ED, EdPage, Masthead, Rule, PaperRow, edStyles } from '@/components/research/editorial';
 import { ErrorState } from '@/components/states/state-view';
 import { findInstitution, institutionWorks, type InstitutionInfo, type PaperSort } from '@/services/scholar-api';
 import type { Paper } from '@/types/research';
+import { makeStyles } from '@/theme';
 
 /** Institutional research search: papers by the university's own authors (OpenAlex). */
 export default function InstitutionResearchScreen() {
+  const styles = useStyles();
   const { hierarchy, status } = useInstitution();
   const schoolName = hierarchy?.name ?? '';
   const [inst, setInst] = useState<InstitutionInfo | null | undefined>(undefined);
@@ -113,9 +114,9 @@ export default function InstitutionResearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+const useStyles = makeStyles((t) => ({
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3] },
   go: { width: 46, height: 46, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  credit: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: ED.muted, textAlign: 'center', marginTop: 12 },
-});
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  credit: { ...t.type.caption, color: ED.muted, textAlign: 'center', marginTop: t.space[3] },
+}));

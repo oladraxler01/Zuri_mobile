@@ -56,7 +56,7 @@ export default function YourWeekScreen() {
 
 const useStyles = makeStyles((t) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3] },
-  stat: { flexGrow: 1, flexBasis: '45%', backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, padding: t.space[4], gap: t.space[1] },
+  stat: { flexGrow: 1, flexBasis: '45%', backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4], gap: t.space[1], boxShadow: t.shadows.card },
   value: { ...t.type.stat, color: t.colors.text },
   label: { ...t.type.footnote, color: t.colors['text-muted'] },
   list: { gap: t.space[3], marginTop: t.space[2] },

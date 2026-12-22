@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, StatusBar } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, StatusBar } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useAcademic } from '@/context/academic-context';
 import { useMaterials } from '@/context/materials-context';
 import { MaterialCard } from '@/components/materials/material-card';
@@ -15,6 +13,7 @@ import { EmptyState } from '@/components/states/state-view';
 import { SkeletonCard } from '@/components/states/loading';
 import { MATERIAL_CATEGORIES, type Material, type MaterialCategory } from '@/types/material';
 import { pickAndUploadMaterial } from '@/utils/pick-material';
+import { makeStyles, useTheme } from '@/theme';
 
 type Sort = 'recent' | 'name';
 
@@ -29,6 +28,8 @@ function matches(m: Material, q: string) {
 
 /** Materials library: everything uploaded, searchable and organised by course and type. */
 export default function MaterialsScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ courseId?: string; upload?: string }>();
   const { state } = useAcademic();
   const { materials, loaded } = useMaterials();
@@ -67,11 +68,11 @@ export default function MaterialsScreen() {
           hitSlop={10}
           accessibilityLabel="Go back"
         >
-          <Ionicons name="arrow-back" size={24} color={UI.ink} />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.topTitle}>Materials</Text>
         <Pressable onPress={upload} style={styles.uploadPill} accessibilityLabel="Upload material">
-          <Ionicons name="cloud-upload-outline" size={15} color="#fff" />
+          <Ionicons name="cloud-upload-outline" size={15} color={colors['on-primary']} />
           <Text style={styles.uploadText}>Upload</Text>
         </Pressable>
       </View>
@@ -80,11 +81,11 @@ export default function MaterialsScreen() {
         {materials.length > 0 && (
           <>
             <View style={styles.search}>
-              <Ionicons name="search" size={16} color={UI.muted} />
+              <Ionicons name="search" size={16} color={colors['text-subtle']} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search titles, topics and concepts"
-                placeholderTextColor={UI.muted}
+                placeholderTextColor={colors['text-subtle']}
                 value={query}
                 onChangeText={setQuery}
               />
@@ -108,7 +109,7 @@ export default function MaterialsScreen() {
                 {list.length} {list.length === 1 ? 'item' : 'items'}
               </Text>
               <Pressable onPress={() => setSort(sort === 'recent' ? 'name' : 'recent')} style={styles.sortBtn}>
-                <Ionicons name="swap-vertical" size={14} color={UI.inkSoft} />
+                <Ionicons name="swap-vertical" size={14} color={colors['text-muted']} />
                 <Text style={styles.sortText}>{sort === 'recent' ? 'Newest first' : 'A–Z'}</Text>
               </Pressable>
             </View>
@@ -154,45 +155,43 @@ export default function MaterialsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: UI.borderSoft,
+    paddingHorizontal: t.space[5],
   },
-  topTitle: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
+  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
   uploadPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: UI.ink,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: t.space[2],
+    backgroundColor: t.colors.primary,
+    borderRadius: t.radius.full,
+    paddingHorizontal: t.space[3],
+    paddingVertical: t.space[2],
   },
-  uploadText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: '#fff' },
-  scroll: { padding: 20, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  uploadText: { ...t.type.caption, color: t.colors['on-primary'] },
+  scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: t.space[2],
     height: 44,
-    borderRadius: 22,
+    borderRadius: t.radius.lg,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
-    paddingHorizontal: 16,
-    marginBottom: 12,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'],
+    paddingHorizontal: t.space[4],
+    marginBottom: t.space[3],
   },
-  searchInput: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.ink },
-  chips: { gap: 8, paddingBottom: 10 },
-  sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, marginTop: 4 },
-  count: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.muted },
-  sortBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  sortText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.inkSoft },
-});
+  searchInput: { ...t.type.footnote, flex: 1, color: t.colors.text },
+  chips: { gap: t.space[2], paddingBottom: t.space[3] },
+  sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: t.space[3], marginTop: t.space[1] },
+  count: { ...t.type.caption, color: t.colors['text-subtle'] },
+  sortBtn: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },
+  sortText: { ...t.type.caption, color: t.colors['text-muted'] },
+}));

@@ -1,12 +1,10 @@
 import React, { useMemo, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, StatusBar, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useLectures } from '@/context/lectures-context';
 import { formatDuration, formatLectureDate } from '@/utils/time';
@@ -26,6 +24,7 @@ import { useAcademic } from '@/context/academic-context';
 import { CoursePickerSheet } from '@/components/lecture/course-picker-sheet';
 import { ShareSheet, shareOptions } from '@/components/sharing/share-sheet';
 import { RecordingSyncRow } from '@/components/recording-sync';
+import { makeStyles, useTheme } from '@/theme';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -36,6 +35,8 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key'] | 'class';
 
 export default function LectureScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string; tab?: string; t?: string }>();
   const [fontsLoaded] = useZuriFonts();
@@ -131,7 +132,7 @@ export default function LectureScreen() {
   if (!lecture) {
     return (
       <SafeAreaView style={[styles.container, styles.center]}>
-        <Ionicons name="trash-outline" size={30} color={UI.muted} />
+        <Ionicons name="trash-outline" size={30} color={colors['text-subtle']} />
         <Text style={styles.missingText}>This lecture is no longer on your phone.</Text>
         <Pressable onPress={goBack} style={styles.missingBtn}>
           <Text style={styles.missingBtnText}>Go back</Text>
@@ -152,7 +153,7 @@ export default function LectureScreen() {
       {/* Top bar */}
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color={UI.ink} />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Pressable
           onPress={() => !isLecturer && setPickCourse(true)}
@@ -163,12 +164,12 @@ export default function LectureScreen() {
           accessibilityLabel={`Course: ${sorted ? lecture.courseCode : 'not chosen'}. Change course`}
         >
           <Text style={styles.topCourse}>{sorted ? lecture.courseCode : 'UNSORTED'}</Text>
-          {!isLecturer && <Ionicons name="chevron-down" size={16} color={UI.inkSoft} />}
+          {!isLecturer && <Ionicons name="chevron-down" size={16} color={colors['text-muted']} />}
         </Pressable>
         <View style={styles.topActions}>
           {shareOptions({ type: 'lecture', lecture }).length > 0 && (
             <Pressable onPress={() => setSharing(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share recording, notes, flashcards or quiz">
-              <Ionicons name="share-outline" size={20} color={UI.inkSoft} />
+              <Ionicons name="share-outline" size={20} color={colors['text-muted']} />
             </Pressable>
           )}
           <Pressable
@@ -177,14 +178,14 @@ export default function LectureScreen() {
             accessibilityRole="button"
             accessibilityLabel="Delete lecture"
           >
-            <Ionicons name="trash-outline" size={20} color={UI.inkSoft} />
+            <Ionicons name="trash-outline" size={20} color={colors['text-muted']} />
           </Pressable>
         </View>
       </View>
 
       {!sorted && !isLecturer && (
         <View style={styles.sortCard}>
-          <Ionicons name="folder-open-outline" size={18} color={UI.inkSoft} />
+          <Ionicons name="folder-open-outline" size={18} color={colors['text-muted']} />
           <Text style={styles.sortText}>Not in a course yet. Put it in one so it shows with the rest of that course.</Text>
           <Pressable onPress={() => setPickCourse(true)} hitSlop={8} accessibilityRole="button" style={styles.sortBtn}>
             <Text style={styles.sortBtnText}>Choose course</Text>
@@ -198,7 +199,7 @@ export default function LectureScreen() {
         <WaitingView lecture={lecture} />
       ) : lecture.classSessionId && lecture.status === 'processing' ? (
         <View style={styles.onlineWait}>
-          <ActivityIndicator size="large" color={UI.ink} />
+          <ActivityIndicator size="large" color={colors.text} />
           <Text style={styles.onlineWaitTitle}>Making your class notes…</Text>
           <Text style={styles.onlineWaitText}>
             Zuri is turning this online class into a summary, key points, to-dos and practice questions. It usually takes a
@@ -229,7 +230,7 @@ export default function LectureScreen() {
 
           {!!lecture.analysis?.notesPending && (
             <View style={styles.pendingCard}>
-              <Ionicons name="time-outline" size={18} color={UI.amber} />
+              <Ionicons name="time-outline" size={18} color={colors['accent-text']} />
               <View style={{ flex: 1, gap: 8 }}>
                 <Text style={styles.pendingText}>{lecture.analysis.notesPending}</Text>
                 <Pressable onPress={() => retryProcessing(lecture.id)} accessibilityRole="button" hitSlop={8}>
@@ -360,115 +361,99 @@ export default function LectureScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  onlineWait: { padding: 32, alignItems: 'center', gap: 12 },
-  onlineWaitTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 20, color: UI.ink, textAlign: 'center' },
-  onlineWaitText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.muted, textAlign: 'center' },
-  pendingCard: { flexDirection: 'row', gap: 10, marginHorizontal: 20, marginBottom: 12, padding: 14, borderRadius: 14, backgroundColor: UI.amberSoft },
-  pendingText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: UI.ink },
-  pendingAction: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink, textDecorationLine: 'underline' },
+const useStyles = makeStyles((t) => ({
+  onlineWait: { padding: t.space[8], alignItems: 'center', gap: t.space[3] },
+  onlineWaitTitle: { ...t.type['title-2'], color: t.colors.text, textAlign: 'center' },
+  onlineWaitText: { ...t.type.footnote, color: t.colors['text-subtle'], textAlign: 'center' },
+  pendingCard: { flexDirection: 'row', gap: t.space[3], marginHorizontal: t.space[5], marginBottom: t.space[3], padding: t.space[4], borderRadius: t.radius.md, backgroundColor: t.colors.tint },
+  pendingText: { ...t.type.footnote, color: t.colors.text },
+  pendingAction: { ...t.type.subhead, color: t.colors.text, textDecorationLine: 'underline' },
   container: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: t.colors.surface,
   },
   center: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    padding: 24,
+    gap: t.space[3],
+    padding: t.space[6],
   },
-  missingText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    color: UI.inkSoft,
+  missingText: { ...t.type.callout,
+    color: t.colors['text-muted'],
     textAlign: 'center',
   },
   missingBtn: {
     borderWidth: 1,
-    borderColor: UI.border,
-    borderRadius: 22,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
+    borderColor: t.colors.border,
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.space[5],
+    paddingVertical: t.space[3],
   },
   missingBtnText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    color: UI.ink,
+    fontFamily: 'Inter_600SemiBold',
+    color: t.colors.text,
   },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: t.space[5] },
   topBar: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: UI.borderSoft,
+    paddingHorizontal: t.space[5],
   },
-  topCourseBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+  topCourseBtn: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], minHeight: 44 },
   sortCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginHorizontal: 20,
-    marginBottom: 8,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: UI.cardMuted,
+    gap: t.space[3],
+    marginHorizontal: t.space[5],
+    marginBottom: t.space[2],
+    padding: t.space[3],
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors['surface-sunken'],
   },
-  sortText: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.ink },
+  sortText: { ...t.type.footnote, flex: 1, color: t.colors.text },
   sortBtn: { minHeight: 36, justifyContent: 'center' },
-  sortBtnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink, textDecorationLine: 'underline' },
-  topCourse: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 14,
-    letterSpacing: 1,
-    color: UI.ink,
+  sortBtnText: { ...t.type.caption, color: t.colors.text, textDecorationLine: 'underline' },
+  topCourse: { ...t.type.subhead,
+    color: t.colors.text,
   },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 12,
+    paddingHorizontal: t.space[5],
+    paddingTop: t.space[5],
+    paddingBottom: t.space[3],
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',
   },
-  title: {
-    fontFamily: ZuriFonts.headlineLg,
-    fontSize: 26,
-    lineHeight: 32,
-    color: UI.ink,
+  title: { ...t.type['title-1'],
+    color: t.colors.text,
   },
-  meta: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    color: UI.muted,
-    marginTop: 6,
+  meta: { ...t.type.footnote,
+    color: t.colors['text-subtle'],
+    marginTop: t.space[2],
   },
   tabs: {
     flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: UI.borderSoft,
+    gap: t.space[2],
+    paddingHorizontal: t.space[5],
+    paddingBottom: t.space[3],
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',
   },
   tab: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[2],
+    borderRadius: t.radius.full,
   },
   tabOn: {
-    backgroundColor: UI.ink,
+    backgroundColor: t.colors.primary,
   },
-  tabText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 13,
-    color: UI.inkSoft,
+  tabText: { ...t.type.caption,
+    color: t.colors['text-muted'],
   },
   tabTextOn: {
-    color: '#fff',
+    color: t.colors['on-primary'],
   },
-});
+}));

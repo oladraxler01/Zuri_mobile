@@ -1,11 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import { View, Text, Pressable, ScrollView, StatusBar } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useAcademic, type TimetableSlot } from '@/context/academic-context';
 import { usePlanner } from '@/context/planner-context';
 import { Segmented } from '@/components/ui/chip';
@@ -14,6 +12,7 @@ import { EmptyState } from '@/components/states/state-view';
 import { buildStudyPlan, groupDeadlines, localDateKey, startOfDay, type DeadlineGroup } from '@/utils/planner';
 import { formatDuration, parseTimeOfDay } from '@/utils/time';
 import type { Assessment, CalendarEvent } from '@/types/planner';
+import { makeStyles, useTheme } from '@/theme';
 
 type View_ = 'week' | 'deadlines' | 'calendar';
 const JS_DAY_TO_SLOT: Record<number, TimetableSlot['day'] | undefined> = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 0: 'Sun' };
@@ -31,6 +30,8 @@ function eventOnDay(e: CalendarEvent, key: string) {
 }
 
 export default function PlanScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { state } = useAcademic();
   const { assessments, calendar } = usePlanner();
@@ -48,9 +49,11 @@ export default function PlanScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
-        <Text style={styles.title}>Plan</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Plan<Text style={{ color: colors['accent-text'] }}>.</Text>
+        </Text>
         <Pressable style={styles.addBtn} onPress={addNew} accessibilityRole="button" accessibilityLabel="Add assignment or exam">
-          <Ionicons name="add" size={20} color="#fff" />
+          <Ionicons name="add" size={20} color={colors['on-primary']} />
           <Text style={styles.addText}>Add</Text>
         </Pressable>
       </View>
@@ -78,6 +81,8 @@ export default function PlanScreen() {
 // ─── This week ────────────────────────────────────────────────────
 
 function WeekView({ plan, today }: { plan: ReturnType<typeof buildStudyPlan>; today: Date }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { state } = useAcademic();
   const { assessments } = usePlanner();
   const days = Array.from({ length: 7 }, (_, i) => new Date(startOfDay(today).getTime() + i * DAY_MS));
@@ -128,7 +133,7 @@ function WeekView({ plan, today }: { plan: ReturnType<typeof buildStudyPlan>; to
                       onPress={() => router.push({ pathname: '/upcoming-lecture', params: { slotId: s.id } } as any)}
                     >
                       <Text style={styles.rowTime}>{s.startTime}</Text>
-                      <View style={[styles.rowBar, { backgroundColor: c?.color ?? UI.ink }]} />
+                      <View style={[styles.rowBar, { backgroundColor: c?.color ?? colors.primary }]} />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.rowTitle}>
                           {s.courseCode}: {c?.title ?? 'Class'}
@@ -144,7 +149,7 @@ function WeekView({ plan, today }: { plan: ReturnType<typeof buildStudyPlan>; to
                     style={[styles.row, styles.studyRow]}
                     onPress={() => router.push(`/assessment/${b.assessmentId}` as Href)}
                   >
-                    <Ionicons name="book-outline" size={16} color={UI.success} />
+                    <Ionicons name="book-outline" size={16} color={colors.success} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.rowTitle}>
                         Study · {b.courseCode} {kindMeta(b.kind).label.toLowerCase()}
@@ -169,6 +174,7 @@ function WeekView({ plan, today }: { plan: ReturnType<typeof buildStudyPlan>; to
 }
 
 function DueRow({ a }: { a: Assessment }) {
+  const styles = useStyles();
   const meta = kindMeta(a.kind);
   const color = urgencyColor(a);
   return (
@@ -188,6 +194,7 @@ function DueRow({ a }: { a: Assessment }) {
 }
 
 function SummaryStat({ value, label }: { value: string; label: string }) {
+  const styles = useStyles();
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Text style={styles.statValue}>{value}</Text>
@@ -207,6 +214,8 @@ const GROUP_LABEL: Record<DeadlineGroup, string> = {
 };
 
 function DeadlinesView({ items, onAdd }: { items: Assessment[]; onAdd: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   if (!items.length) {
     return (
       <EmptyState
@@ -223,7 +232,7 @@ function DeadlinesView({ items, onAdd }: { items: Assessment[]; onAdd: () => voi
       {(Object.keys(GROUP_LABEL) as DeadlineGroup[]).map((g) =>
         groups[g].length ? (
           <View key={g} style={{ marginBottom: 18 }}>
-            <Text style={[styles.groupLabel, g === 'overdue' && { color: UI.error }]}>
+            <Text style={[styles.groupLabel, g === 'overdue' && { color: colors.danger }]}>
               {GROUP_LABEL[g]} · {groups[g].length}
             </Text>
             <View style={{ gap: 10 }}>
@@ -241,6 +250,8 @@ function DeadlinesView({ items, onAdd }: { items: Assessment[]; onAdd: () => voi
 // ─── Calendar ─────────────────────────────────────────────────────
 
 function CalendarView({ items, events, today, onAdd }: { items: Assessment[]; events: CalendarEvent[]; today: Date; onAdd: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { state } = useAcademic();
   const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [selected, setSelected] = useState(localDateKey(today));
@@ -275,7 +286,7 @@ function CalendarView({ items, events, today, onAdd }: { items: Assessment[]; ev
             hitSlop={10}
             accessibilityLabel="Previous month"
           >
-            <Ionicons name="chevron-back" size={20} color={UI.ink} />
+            <Ionicons name="chevron-back" size={20} color={colors.text} />
           </Pressable>
           <Text style={styles.calMonth}>{month.toLocaleDateString([], { month: 'long', year: 'numeric' })}</Text>
           <Pressable
@@ -283,7 +294,7 @@ function CalendarView({ items, events, today, onAdd }: { items: Assessment[]; ev
             hitSlop={10}
             accessibilityLabel="Next month"
           >
-            <Ionicons name="chevron-forward" size={20} color={UI.ink} />
+            <Ionicons name="chevron-forward" size={20} color={colors.text} />
           </Pressable>
         </View>
         <View style={styles.calRow}>
@@ -312,27 +323,27 @@ function CalendarView({ items, events, today, onAdd }: { items: Assessment[]; ev
                 <View
                   style={[
                     styles.calDay,
-                    ev && { backgroundColor: ev.kind === 'exams' ? '#fde7e4' : ev.kind === 'holiday' ? '#e6f0dc' : UI.amberSoft },
+                    ev && { backgroundColor: ev.kind === 'exams' ? colors['danger-container'] : ev.kind === 'holiday' ? colors['success-container'] : colors.tint },
                     k === todayKey && styles.calToday,
                     isSel && styles.calSel,
                   ]}
                 >
-                  <Text style={[styles.calDayText, isSel && { color: '#fff' }]}>{d.getDate()}</Text>
+                  <Text style={[styles.calDayText, isSel && { color: colors['on-primary'] }]}>{d.getDate()}</Text>
                 </View>
                 <View style={styles.dots}>
-                  {due.length > 0 && <View style={[styles.dot, { backgroundColor: hasExam ? UI.error : UI.amber }]} />}
+                  {due.length > 0 && <View style={[styles.dot, { backgroundColor: hasExam ? colors.danger : colors.accent }]} />}
                 </View>
               </Pressable>
             );
           })}
         </View>
         <View style={styles.legend}>
-          <Legend color={UI.amber} label="Due" />
-          <Legend color={UI.error} label="Test/exam" />
+          <Legend color={colors.accent} label="Due" />
+          <Legend color={colors.danger} label="Test/exam" />
           {events.length > 0 && (
             <>
-              <Legend color="#cfe2bd" label="Break" square />
-              <Legend color="#f6c9c2" label="Exam period" square />
+              <Legend color={colors['success-container']} label="Break" square />
+              <Legend color={colors['danger-container']} label="Exam period" square />
             </>
           )}
         </View>
@@ -342,7 +353,7 @@ function CalendarView({ items, events, today, onAdd }: { items: Assessment[]; ev
       <View style={{ gap: 8, marginBottom: 20 }}>
         {selEvents.map((e) => (
           <View key={e.id} style={[styles.row, styles.eventRow]}>
-            <Ionicons name="flag-outline" size={16} color={UI.ink} />
+            <Ionicons name="flag-outline" size={16} color={colors.text} />
             <Text style={styles.rowTitle}>{e.title}</Text>
           </View>
         ))}
@@ -390,6 +401,7 @@ function CalendarView({ items, events, today, onAdd }: { items: Assessment[]; ev
 }
 
 function Legend({ color, label, square }: { color: string; label: string; square?: boolean }) {
+  const styles = useStyles();
   return (
     <View style={styles.legendItem}>
       <View style={[styles.legendSwatch, { backgroundColor: color }, square && { borderRadius: 3 }]} />
@@ -398,90 +410,84 @@ function Legend({ color, label, square }: { color: string; label: string; square
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: UI.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.colors.surface },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingHorizontal: t.space[5],
+    paddingTop: t.space[3],
+    paddingBottom: t.space[3],
   },
-  title: { fontFamily: ZuriFonts.headlineLg, fontSize: 30, color: UI.ink },
+  title: { ...t.type.display, color: t.colors.text },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: UI.ink,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    gap: t.space[1],
+    backgroundColor: t.colors.primary,
+    borderRadius: t.radius.sm,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[2],
   },
-  addText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: '#fff' },
-  segmentWrap: { paddingHorizontal: 20, paddingBottom: 12 },
-  scroll: { paddingHorizontal: 20, paddingBottom: 120, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  addText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  segmentWrap: { paddingHorizontal: t.space[5], paddingBottom: t.space[3] },
+  scroll: { paddingHorizontal: t.space[5], paddingBottom: 120, maxWidth: 640, width: '100%', alignSelf: 'center' },
   summary: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    paddingVertical: 14,
-    marginBottom: 18,
-  },
-  summaryDivider: { width: 1, height: 28, backgroundColor: UI.border },
-  statValue: { fontFamily: ZuriFonts.headlineMd, fontSize: 20, color: UI.ink },
-  statLabel: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: UI.muted, marginTop: 2, textAlign: 'center' },
-  day: { marginBottom: 18 },
-  dayLabel: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink, marginBottom: 8 },
-  free: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.muted },
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    paddingVertical: t.space[4],
+    marginBottom: t.space[5],
+   boxShadow: t.shadows.card },
+  summaryDivider: { width: 1, height: 28, backgroundColor: t.colors.border },
+  statValue: { ...t.type['title-2'], color: t.colors.text },
+  statLabel: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2, textAlign: 'center' },
+  day: { marginBottom: t.space[5] },
+  dayLabel: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginBottom: t.space[2] },
+  free: { ...t.type.footnote, color: t.colors['text-subtle'] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: UI.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: UI.borderSoft,
-    padding: 12,
+    gap: t.space[3],
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[3], boxShadow: t.shadows.card
   },
-  dueRow: { backgroundColor: '#fff9f0', borderColor: '#f3dfbf' },
-  studyRow: { backgroundColor: '#f4f8ee', borderColor: '#dfe8cf' },
-  eventRow: { backgroundColor: UI.amberSoft, borderColor: 'transparent' },
-  rowTime: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.muted, width: 64 },
+  dueRow: { backgroundColor: t.colors.tint },
+  studyRow: { backgroundColor: t.colors['surface-raised'] },
+  eventRow: { backgroundColor: t.colors.tint },
+  rowTime: { ...t.type.caption, color: t.colors['text-subtle'], width: 64 },
   rowBar: { width: 3, alignSelf: 'stretch', borderRadius: 2 },
-  rowTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink },
-  rowMeta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 1 },
-  footnote: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, lineHeight: 18, color: UI.muted, marginTop: 4 },
-  groupLabel: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginBottom: 10 },
+  rowTitle: { ...t.type.subhead, color: t.colors.text },
+  rowMeta: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 1 },
+  footnote: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: t.space[1] },
+  groupLabel: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginBottom: t.space[3] },
   calCard: {
-    backgroundColor: UI.card,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 14,
-    marginBottom: 20,
-  },
-  calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  calMonth: { fontFamily: ZuriFonts.headlineMd, fontSize: 18, color: UI.ink },
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[4],
+    marginBottom: t.space[5],
+   boxShadow: t.shadows.card },
+  calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: t.space[3] },
+  calMonth: { ...t.type['title-2'], color: t.colors.text },
   calRow: { flexDirection: 'row' },
-  calDow: { flex: 1, textAlign: 'center', fontFamily: ZuriFonts.labelSmBold, fontSize: 11, color: UI.muted, marginBottom: 6 },
+  calDow: { ...t.type.caption, flex: 1, textAlign: 'center', color: t.colors['text-subtle'], marginBottom: t.space[2] },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  calCell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 3 },
-  calDay: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  calToday: { borderWidth: 1.5, borderColor: UI.amber },
-  calSel: { backgroundColor: UI.ink },
-  calDayText: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink },
+  calCell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: t.space[1] },
+  calDay: { width: 34, height: 34, borderRadius: t.radius.full, alignItems: 'center', justifyContent: 'center' },
+  calToday: { borderWidth: 1.5, borderColor: t.colors.accent },
+  calSel: { backgroundColor: t.colors.primary },
+  calDayText: { ...t.type.subhead, color: t.colors.text },
   dots: { height: 6, flexDirection: 'row', gap: 2, marginTop: 2 },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendSwatch: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: UI.muted },
-  calList: { backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, paddingHorizontal: 14 },
-  calListRow: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: UI.borderSoft },
-  calListDate: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.amber, width: 110 },
-  calListTitle: { flex: 1, fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink },
-});
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3], marginTop: t.space[3], paddingTop: t.space[3], borderTopWidth: 1, borderTopColor: t.colors.border },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },
+  legendSwatch: { width: 10, height: 10, borderRadius: t.radius.full },
+  legendText: { ...t.type.caption, color: t.colors['text-subtle'] },
+  calList: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingHorizontal: t.space[4] , boxShadow: t.shadows.card },
+  calListRow: { flexDirection: 'row', gap: t.space[3], paddingVertical: t.space[3], borderBottomWidth: 1, borderBottomColor: t.colors.border },
+  calListDate: { ...t.type.caption, color: t.colors['accent-text'], width: 110 },
+  calListTitle: { ...t.type.subhead, flex: 1, color: t.colors.text },
+}));

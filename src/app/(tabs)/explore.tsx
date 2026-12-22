@@ -1,17 +1,7 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Pressable,
-  TextInput,
-  Modal,
-} from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Pressable, TextInput, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useAcademicContext, CourseItem, type TimetableSlot } from '@/context/academic-context';
 import { KeyboardSheet } from '@/components/ui/keyboard-sheet';
 import { FAB_CLEARANCE } from '@/components/record-fab';
@@ -25,10 +15,12 @@ const TIMES = [
   { start: '04:00 PM', end: '06:00 PM' },
 ];
 import { useLectures } from '@/context/lectures-context';
-import { ZuriColors, ZuriFonts } from '@/constants/zuri-theme';
+import { BentoScreen, NumberTile, Pair, Tile } from '@/components/bento';
+import { Button, makeStyles, StateView, Text, useTheme } from '@/theme';
 
 export default function CoursesScreen() {
-  const insets = useSafeAreaInsets();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { state, addCourse, removeCourse, addTimetableSlot, editCourse } = useAcademicContext();
   const [editing, setEditing] = useState<CourseItem | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -65,7 +57,7 @@ export default function CoursesScreen() {
       title: newTitle.trim(),
       units: parseInt(newUnits, 10) || 3,
       lecturer: newLecturer.trim() || 'Department Lecturer',
-      color: '#272e0a',
+      color: colors.text,
     });
     for (const day of newDays) {
       addTimetableSlot({ courseId, courseCode: code, day, startTime: newTime.start, endTime: newTime.end, venue: newVenue.trim() });
@@ -79,141 +71,75 @@ export default function CoursesScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      {/* Top App Bar */}
-      <View style={styles.topAppBar}>
-        <View style={styles.appBarLeft}>
-          <Text style={styles.appTitle}>Courses</Text>
-          <View style={styles.semesterBadge}>
-            <Text style={styles.semesterBadgeText}>{state.semester}</Text>
-          </View>
-        </View>
-
-        <Pressable
-          style={styles.addCourseButton}
-          onPress={() => setIsAddModalOpen(true)}
-        >
-          <Ionicons name="add" size={20} color="#ffffff" />
-          <Text style={styles.addCourseButtonText}>Add Course</Text>
-        </Pressable>
-      </View>
-
-      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: FAB_CLEARANCE }]}
-        showsVerticalScrollIndicator={false}
+    <View style={styles.screen}>
+      <BentoScreen
+        eyebrow={[state.level, state.semester].filter(Boolean).join(' · ')}
+        title="Courses"
+        right={<Button size="sm" icon="add" label="Add" accessibilityLabel="Add a course" onPress={() => setIsAddModalOpen(true)} style={styles.add} />}
       >
-        {/* Semester Summary Banner */}
-        <View style={styles.summaryBanner}>
-          <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>ENROLLED</Text>
-            <Text style={styles.summaryValue}>{state.courses.length} Courses</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>TOTAL UNITS</Text>
-            <Text style={styles.summaryValue}>{totalUnits} Units</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryCol}>
-            <Text style={styles.summaryLabel}>LEVEL</Text>
-            <Text style={styles.summaryValue}>{state.level}</Text>
-          </View>
-        </View>
+        <Pair>
+          <NumberTile index={1} tone="tint" label="Courses" value={`${state.courses.length}`} note="this semester" />
+          <NumberTile index={2} label="Units" value={`${totalUnits}`} note="in total" />
+        </Pair>
 
-        {/* Section Title */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Enrolled Course Catalog</Text>
-          <Text style={styles.sectionSubtitle}>
-            Tap a course to see its schedule and recorded lectures
-          </Text>
-        </View>
+        {!state.courses.length && (
+          <StateView kind="empty" icon="school-outline" title="No courses yet" body="Add the courses you take. Each one keeps its classes, notes and practice together." actionLabel="Add a course" onAction={() => setIsAddModalOpen(true)} />
+        )}
 
-        {/* Course Cards */}
-        {state.courses.map((course: CourseItem) => {
-          // Count lectures for this course in timetable
-          const slots = state.timetable.filter(
-            (t: any) => t.courseCode.toLowerCase() === course.code.toLowerCase()
-          );
-
+        {state.courses.map((course: CourseItem, i: number) => {
+          const slots = state.timetable.filter((s: TimetableSlot) => s.courseCode.toLowerCase() === course.code.toLowerCase()).length;
+          const named = !!course.title && course.title !== course.code;
+          const recorded = lectureCounts[course.id] ?? 0;
           return (
-            <Pressable
-              key={course.id}
-              style={styles.courseCard}
-              onPress={() => router.push(`/course/${course.id}` as any)}
-              accessibilityRole="button"
-              accessibilityLabel={`${course.code} ${course.title}`}
-            >
-              <View style={styles.courseCardHeader}>
-                <View style={styles.codePill}>
-                  <Text style={styles.codePillText}>{course.code}</Text>
-                </View>
-                <View style={styles.unitsBadge}>
-                  <Text style={styles.unitsBadgeText}>{course.units} Credit Units</Text>
-                </View>
-              </View>
-
-              {course.title && course.title !== course.code ? (
-                <Text style={styles.courseTitle}>{course.title}</Text>
-              ) : (
-                <Pressable onPress={() => openEdit(course)} hitSlop={6} accessibilityRole="button">
-                  <Text style={styles.addInfoLink}>+ Add the course name</Text>
-                </Pressable>
-              )}
-
-              <View style={styles.lecturerRow}>
-                <Ionicons name="person-outline" size={14} color="#77786c" />
-                {course.lecturer ? (
-                  <Text style={styles.lecturerText}>{course.lecturer}</Text>
-                ) : (
-                  <Pressable onPress={() => openEdit(course)} hitSlop={6} accessibilityRole="button">
-                    <Text style={styles.addInfoLinkSmall}>Add lecturer</Text>
-                  </Pressable>
-                )}
+            <Tile key={course.id} index={i + 3}>
+              <View style={styles.cardHead}>
                 <Pressable
-                  onPress={() => openEdit(course)}
-                  hitSlop={10}
-                  style={{ marginLeft: 'auto' }}
+                  onPress={() => router.push(`/course/${course.id}` as Href)}
+                  style={({ pressed }) => [styles.cardMain, pressed && styles.pressed]}
                   accessibilityRole="button"
-                  accessibilityLabel={`Edit ${course.code}`}
+                  accessibilityLabel={`${course.code} ${course.title}`}
                 >
-                  <Ionicons name="create-outline" size={16} color="#77786c" />
-                </Pressable>
-              </View>
-
-              <View style={styles.slotsRow}>
-                <Ionicons name="time-outline" size={14} color="#77786c" />
-                <Text style={styles.slotsText}>
-                  {slots.length > 0
-                    ? `${slots.length} weekly lecture session${slots.length > 1 ? 's' : ''}`
-                    : 'No timetable slots assigned yet'}
-                </Text>
-              </View>
-
-              <View style={styles.courseActions}>
-                <Pressable
-                  style={styles.inspectButton}
-                  onPress={() => router.push({ pathname: '/course/[id]', params: { id: course.id, tab: 'lectures' } } as any)}
-                >
-                  <Ionicons name="albums-outline" size={14} color="#c5832b" />
-                  <Text style={styles.inspectButtonText}>
-                    Lectures{lectureCounts[course.id] ? ` · ${lectureCounts[course.id]}` : ''}
+                  <Text variant="eyebrow" color="accent-text">
+                    {`${course.code} · ${course.units} ${course.units === 1 ? 'UNIT' : 'UNITS'}`}
+                  </Text>
+                  <Text variant="title-2">{named ? course.title : course.code}</Text>
+                  <Text variant="footnote" color="text-muted">
+                    {[course.lecturer, slots ? `${slots} ${slots === 1 ? 'class' : 'classes'} a week` : 'No class times yet'].filter(Boolean).join(' · ')}
                   </Text>
                 </Pressable>
-
-                <Pressable
-                  style={styles.askButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ask Zuri about ${course.code}`}
-                  onPress={() => router.push({ pathname: '/ask', params: { courseId: course.id } } as any)}
-                >
-                  <Ionicons name="sparkles" size={14} color="#ffffff" />
-                  <Text style={styles.askButtonText}>Ask Zuri</Text>
+                <Pressable onPress={() => openEdit(course)} style={styles.edit} accessibilityRole="button" accessibilityLabel={`Edit ${course.code}`}>
+                  <Ionicons name="create-outline" size={20} color={colors['text-subtle']} />
                 </Pressable>
               </View>
-            </Pressable>
+              {(!named || !course.lecturer) && (
+                <Pressable onPress={() => openEdit(course)} hitSlop={12} accessibilityRole="button">
+                  <Text variant="subhead" color="accent-text">
+                    {named ? 'Add lecturer' : 'Add the course name'}
+                  </Text>
+                </Pressable>
+              )}
+              <View style={styles.cardActions}>
+                <Button
+                  size="sm"
+                  icon="sparkles"
+                  label="Ask Zuri"
+                  accessibilityLabel={`Ask Zuri about ${course.code}`}
+                  onPress={() => router.push({ pathname: '/ask', params: { courseId: course.id } } as unknown as Href)}
+                />
+                <Button
+                  size="sm"
+                  variant="tonal"
+                  icon="albums-outline"
+                  label={recorded ? `Lectures · ${recorded}` : 'Lectures'}
+                  accessibilityLabel={`Lectures for ${course.code}`}
+                  onPress={() => router.push({ pathname: '/course/[id]', params: { id: course.id, tab: 'lectures' } } as unknown as Href)}
+                />
+              </View>
+            </Tile>
           );
         })}
-      </KeyboardAwareScrollView>
+        <View style={{ height: FAB_CLEARANCE - 96 }} />
+      </BentoScreen>
 
       {/* Edit course: full name and lecturer */}
       <Modal statusBarTranslucent navigationBarTranslucent visible={!!editing} animationType="fade" transparent onRequestClose={() => setEditing(null)}>
@@ -221,7 +147,7 @@ export default function CoursesScreen() {
           <View style={styles.modalHeader}>
             <Text style={styles.modalHeading}>Edit {editing?.code}</Text>
             <Pressable onPress={() => setEditing(null)} accessibilityLabel="Close">
-              <Ionicons name="close" size={22} color="#1b1c19" />
+              <Ionicons name="close" size={22} color={colors.text} />
             </Pressable>
           </View>
           <Text style={styles.inputLabel}>Course name</Text>
@@ -230,7 +156,7 @@ export default function CoursesScreen() {
             value={editTitle}
             onChangeText={setEditTitle}
             placeholder="e.g. Introduction to Software Engineering"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors['text-subtle']}
           />
           <Text style={styles.inputLabel}>Lecturer</Text>
           <TextInput
@@ -238,7 +164,7 @@ export default function CoursesScreen() {
             value={editLecturer}
             onChangeText={setEditLecturer}
             placeholder="e.g. Dr. Okafor"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors['text-subtle']}
           />
           <Pressable
             style={styles.saveModalButton}
@@ -256,9 +182,9 @@ export default function CoursesScreen() {
       <Modal statusBarTranslucent navigationBarTranslucent visible={isAddModalOpen} animationType="slide" transparent>
         <KeyboardSheet backdropStyle={styles.modalOverlay} sheetStyle={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalHeading}>Enroll New Course</Text>
+              <Text style={styles.modalHeading}>Add a course</Text>
               <Pressable onPress={() => setIsAddModalOpen(false)}>
-                <Ionicons name="close" size={22} color="#1b1c19" />
+                <Ionicons name="close" size={22} color={colors.text} />
               </Pressable>
             </View>
 
@@ -268,7 +194,7 @@ export default function CoursesScreen() {
               value={newCode}
               onChangeText={setNewCode}
               placeholder="e.g. CSC 305"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors['text-subtle']}
               autoCapitalize="characters"
             />
 
@@ -278,7 +204,7 @@ export default function CoursesScreen() {
               value={newTitle}
               onChangeText={setNewTitle}
               placeholder="e.g. Software Engineering Methods"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors['text-subtle']}
             />
 
             <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -299,7 +225,7 @@ export default function CoursesScreen() {
                   value={newLecturer}
                   onChangeText={setNewLecturer}
                   placeholder="e.g. Dr. Okafor"
-                  placeholderTextColor="#999"
+                  placeholderTextColor={colors['text-subtle']}
                 />
               </View>
             </View>
@@ -347,13 +273,13 @@ export default function CoursesScreen() {
                   value={newVenue}
                   onChangeText={setNewVenue}
                   placeholder="e.g. Lecture Theatre A"
-                  placeholderTextColor="#999"
+                  placeholderTextColor={colors['text-subtle']}
                 />
               </>
             )}
 
             <Pressable style={styles.saveModalButton} onPress={handleAddCourse}>
-              <Text style={styles.saveModalButtonText}>Add to Curriculum</Text>
+              <Text style={styles.saveModalButtonText}>Add course</Text>
             </Pressable>
         </KeyboardSheet>
       </Modal>
@@ -361,300 +287,70 @@ export default function CoursesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#fbf9f4',
-  },
-  topAppBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(199, 199, 185, 0.25)',
-    backgroundColor: '#fbf9f4',
-  },
-  appBarLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  appTitle: {
-    fontFamily: ZuriFonts.displayBold,
-    fontSize: 26,
-    color: '#272e0a',
-  },
-  semesterBadge: {
-    backgroundColor: '#f5f3ee',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(199, 199, 185, 0.3)',
-  },
-  semesterBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#5b6239',
-  },
-  addCourseButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#272e0a',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  addCourseButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-  },
-  summaryBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    paddingVertical: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(199, 199, 185, 0.25)',
-    marginBottom: 20,
-  },
-  summaryCol: {
-    alignItems: 'center',
-  },
-  summaryLabel: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    color: '#77786c',
-    marginBottom: 4,
-  },
-  summaryValue: {
-    fontFamily: ZuriFonts.headlineMedium,
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#272e0a',
-  },
-  summaryDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: 'rgba(199, 199, 185, 0.3)',
-  },
-  sectionHeader: {
-    marginBottom: 14,
-  },
-  sectionTitle: {
-    fontFamily: ZuriFonts.headlineMedium,
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1b1c19',
-  },
-  sectionSubtitle: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    color: '#77786c',
-    marginTop: 2,
-  },
-  courseCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(199, 199, 185, 0.25)',
-    marginBottom: 14,
-  },
-  courseCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  codePill: {
-    backgroundColor: '#3d441e',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  codePillText: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#dfe7b3',
-  },
-  unitsBadge: {
-    backgroundColor: '#f5f3ee',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  unitsBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#46483d',
-  },
-  courseTitle: {
-    fontFamily: ZuriFonts.headlineMedium,
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#1b1c19',
-    lineHeight: 23,
-    marginBottom: 8,
-  },
-  lecturerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  addInfoLink: { fontSize: 15, fontWeight: '700', color: '#735c00', marginBottom: 6 },
-  addInfoLinkSmall: { fontSize: 13, fontWeight: '600', color: '#735c00' },
-  lecturerText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    color: '#46483d',
-  },
-  slotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 14,
-  },
-  slotsText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    color: '#77786c',
-  },
-  courseActions: {
-    flexDirection: 'row',
-    gap: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(199, 199, 185, 0.2)',
-    paddingTop: 12,
-  },
-  inspectButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#fbf5ed',
-    paddingVertical: 9,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(197, 131, 43, 0.25)',
-  },
-  inspectButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#c5832b',
-  },
-  askButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#272e0a',
-    paddingVertical: 9,
-    borderRadius: 8,
-  },
-  askButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  recordButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#f5f3ee',
-    paddingVertical: 9,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(199, 199, 185, 0.35)',
-  },
-  recordButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#272e0a',
-  },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.colors.surface },
+  add: { marginTop: t.space[3] },
+  cardHead: { flexDirection: 'row', alignItems: 'flex-start' },
+  cardMain: { flex: 1, gap: t.space[1] },
+  pressed: { opacity: 0.88 },
+  edit: { width: t.size['touch-target'], height: t.size['touch-target'], alignItems: 'center', justifyContent: 'center', marginTop: -t.space[2], marginRight: -t.space[2] },
+  cardActions: { flexDirection: 'row', gap: t.space[2], marginTop: t.space[2] },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: t.colors.scrim,
     justifyContent: 'center',
-    padding: 20,
+    padding: t.space[5],
   },
   modalCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 20,
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[5],
     borderWidth: 1,
-    borderColor: '#c7c7b9',
+    borderColor: t.colors['border-strong'],
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: t.space[4],
   },
-  modalHeading: {
-    fontFamily: ZuriFonts.headlineMedium,
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1b1c19',
+  modalHeading: { ...t.type['title-2'],
+    color: t.colors.text,
   },
-  inputLabel: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#46483d',
-    marginBottom: 6,
-    marginTop: 8,
+  inputLabel: { ...t.type.caption,
+    color: t.colors['text-muted'],
+    marginBottom: t.space[2],
+    marginTop: t.space[2],
   },
-  textInput: {
-    backgroundColor: '#f5f3ee',
+  textInput: { ...t.type.callout,
+    backgroundColor: t.colors['surface-sunken'],
     borderWidth: 1,
-    borderColor: '#e4e2dd',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: '#1b1c19',
+    borderColor: t.colors.border,
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[3],
+    color: t.colors.text,
   },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: '#f5f3ee',
+    paddingHorizontal: t.space[3],
+    paddingVertical: t.space[2],
+    borderRadius: t.radius.sm,
+    backgroundColor: t.colors['surface-sunken'],
     borderWidth: 1,
-    borderColor: '#e4e2dd',
+    borderColor: t.colors.border,
   },
-  chipOn: { backgroundColor: '#272e0a', borderColor: '#272e0a' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#1b1c19' },
-  chipTextOn: { color: '#ffffff' },
+  chipOn: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
+  chipText: { ...t.type.footnote, color: t.colors.text },
+  chipTextOn: { color: t.colors['on-primary'] },
   saveModalButton: {
-    backgroundColor: '#272e0a',
-    borderRadius: 12,
-    paddingVertical: 12,
+    backgroundColor: t.colors.primary,
+    borderRadius: t.radius.md,
+    paddingVertical: t.space[3],
     alignItems: 'center',
-    marginTop: 18,
+    marginTop: t.space[5],
   },
-  saveModalButtonText: {
-    color: '#ffffff',
-    fontWeight: '700',
-    fontSize: 15,
+  saveModalButtonText: { ...t.type.callout,
+    color: t.colors['on-primary'],
   },
-});
+}));

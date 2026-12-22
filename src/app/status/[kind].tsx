@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { View, StyleSheet, Platform, Linking } from 'react-native';
+import { View, Platform, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { StateView } from '@/components/states/state-view';
-import { UI } from '@/constants/zuri-ui';
 import { logout } from '@/services/auth-api';
+import { makeStyles } from '@/theme';
 
 /**
  * Full-screen system states triggered by the backend:
@@ -14,6 +14,7 @@ import { logout } from '@/services/auth-api';
  *   /status/maintenance      (HTTP 503)
  */
 export default function StatusScreen() {
+  const styles = useStyles();
   const { kind } = useLocalSearchParams<{ kind: string }>();
   const [checking, setChecking] = useState(false);
 
@@ -93,7 +94,7 @@ export default function StatusScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
   center: { flex: 1, justifyContent: 'center' },
-});
+}));

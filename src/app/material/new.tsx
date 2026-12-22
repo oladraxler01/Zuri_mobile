@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import { View, Text, Pressable, ScrollView, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { FEATURES } from '@/constants/features';
 import { useAcademic } from '@/context/academic-context';
 import { useMaterials } from '@/context/materials-context';
@@ -15,9 +13,12 @@ import { fileIcon, formatSize } from '@/components/materials/material-card';
 import { MATERIAL_CATEGORIES, type MaterialCategory, type MaterialVisibility } from '@/types/material';
 import { isTextFile } from '@/services/material-api';
 import { isBackendConfigured } from '@/services/lecture-api';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Upload details: course, type and who can see it. */
 export default function NewMaterialScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const p = useLocalSearchParams<{ uri: string; name: string; mimeType?: string; size?: string; courseId?: string }>();
   const { state } = useAcademic();
   const { addMaterial } = useMaterials();
@@ -65,7 +66,7 @@ export default function NewMaterialScreen() {
       <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Cancel">
-          <Ionicons name="close" size={24} color={UI.ink} />
+          <Ionicons name="close" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.topTitle}>Upload material</Text>
         <View style={{ width: 24 }} />
@@ -74,7 +75,7 @@ export default function NewMaterialScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.file}>
           <View style={styles.fileIcon}>
-            <Ionicons name={fileIcon({ name: p.name ?? '', mimeType: p.mimeType })} size={26} color={UI.ink} />
+            <Ionicons name={fileIcon({ name: p.name ?? '', mimeType: p.mimeType })} size={26} color={colors.text} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.fileName} numberOfLines={2}>
@@ -123,7 +124,7 @@ export default function NewMaterialScreen() {
 
         {!isBackendConfigured && (
           <View style={styles.note}>
-            <Ionicons name="information-circle-outline" size={18} color={UI.amber} />
+            <Ionicons name="information-circle-outline" size={18} color={colors['accent-text']} />
             <Text style={styles.noteText}>
               {textFile
                 ? 'This text file will be read on your phone for a basic summary and key passages.'
@@ -133,7 +134,7 @@ export default function NewMaterialScreen() {
         )}
 
         <Pressable style={({ pressed }) => [styles.primary, pressed && { opacity: 0.88 }]} onPress={save}>
-          <Ionicons name="cloud-upload-outline" size={18} color="#fff" />
+          <Ionicons name="cloud-upload-outline" size={18} color={colors['on-primary']} />
           <Text style={styles.primaryText}>Upload & process</Text>
         </Pressable>
       </ScrollView>
@@ -154,6 +155,8 @@ function VisibilityOption({
   on: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -161,68 +164,62 @@ function VisibilityOption({
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
     >
-      <Ionicons name={icon} size={20} color={UI.ink} />
+      <Ionicons name={icon} size={20} color={colors.text} />
       <View style={{ flex: 1 }}>
         <Text style={styles.optionTitle}>{title}</Text>
         <Text style={styles.optionDesc}>{desc}</Text>
       </View>
-      <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? UI.ink : UI.muted} />
+      <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.text : colors['text-subtle']} />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: UI.borderSoft,
+    paddingHorizontal: t.space[5],
   },
-  topTitle: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  scroll: { padding: 20, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
+  scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
   file: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 16,
-  },
-  fileIcon: { width: 52, height: 60, borderRadius: 12, backgroundColor: UI.amberSoft, alignItems: 'center', justifyContent: 'center' },
-  fileName: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  fileMeta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.muted, marginTop: 2 },
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginTop: 22, marginBottom: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    gap: t.space[4],
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[4],
+   boxShadow: t.shadows.card },
+  fileIcon: { width: 52, height: 60, borderRadius: t.radius.md, backgroundColor: t.colors.tint, alignItems: 'center', justifyContent: 'center' },
+  fileName: { ...t.type.subhead, color: t.colors.text },
+  fileMeta: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: 2 },
+  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginTop: t.space[6], marginBottom: t.space[2] },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: UI.card,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: UI.border,
-    padding: 14,
+    gap: t.space[3],
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg, borderWidth: 1.5, borderColor: t.colors.border,
+    padding: t.space[4], boxShadow: t.shadows.card
   },
-  optionOn: { borderColor: UI.ink },
-  optionTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  optionDesc: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-  note: { flexDirection: 'row', gap: 10, backgroundColor: UI.amberSoft, borderRadius: 12, padding: 12, marginTop: 20 },
-  noteText: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: '#6b4511' },
+  optionOn: { borderColor: t.colors.primary },
+  optionTitle: { ...t.type.subhead, color: t.colors.text },
+  optionDesc: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
+  note: { flexDirection: 'row', gap: t.space[3], backgroundColor: t.colors.tint, borderRadius: t.radius.md, padding: t.space[3], marginTop: t.space[5] },
+  noteText: { ...t.type.footnote, flex: 1, color: t.colors['on-tint'] },
   primary: {
     height: 54,
-    borderRadius: 27,
-    backgroundColor: UI.ink,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    marginTop: 24,
+    gap: t.space[3],
+    marginTop: t.space[6],
   },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-});
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+}));

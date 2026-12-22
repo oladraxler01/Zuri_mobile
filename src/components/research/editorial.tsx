@@ -5,26 +5,26 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import type { Paper } from '@/types/research';
+import { lightColors, makeStyles, radius, space, type } from '@/theme';
 
 /**
- * Editorial look for the research system: paper-coloured page, serif
- * headlines, hairline rules and small-caps kickers, closer to a journal
- * than the card-based study screens.
+ * The research screens: the same paper, ink and gold as the rest of the app,
+ * with serif headlines and hairline rules, a little closer to a journal.
  */
 export const ED = {
-  paper: '#f7f3ea',
-  ink: '#1d1d1b',
-  inkSoft: '#4a4843',
-  muted: '#86827a',
-  rule: 'rgba(29, 29, 27, 0.14)',
-  accent: '#9a5b0b',
-  accentSoft: '#efe3cc',
-  card: '#fffdf8',
+  paper: lightColors.surface,
+  ink: lightColors.text,
+  inkSoft: lightColors['text-muted'],
+  muted: lightColors['text-subtle'],
+  rule: lightColors.border,
+  accent: lightColors['accent-text'],
+  accentSoft: lightColors.tint,
+  card: lightColors['surface-raised'],
 };
 
 export function EdPage({ children, back = true, right, edges = ['top'] }: { children: React.ReactNode; back?: boolean; right?: React.ReactNode; edges?: ('top' | 'bottom')[] }) {
+  const styles = useStyles();
   return (
     <SafeAreaView edges={edges} style={styles.page}>
       <StatusBar barStyle="dark-content" />
@@ -48,20 +48,26 @@ export function EdPage({ children, back = true, right, edges = ['top'] }: { chil
 }
 
 export function Masthead({ kicker, title, dek }: { kicker?: string; title: string; dek?: string }) {
+  const styles = useStyles();
   return (
     <View style={{ marginBottom: 6 }}>
       {!!kicker && <Text style={styles.kicker}>{kicker}</Text>}
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title} accessibilityRole="header">
+        {title}
+        <Text style={{ color: ED.accent }}>.</Text>
+      </Text>
       {!!dek && <Text style={styles.dek}>{dek}</Text>}
     </View>
   );
 }
 
 export function Rule({ heavy }: { heavy?: boolean }) {
+  const styles = useStyles();
   return <View style={[styles.rule, heavy && styles.ruleHeavy]} />;
 }
 
 export function SectionHead({ title, action }: { title: string; action?: { label: string; onPress: () => void } }) {
+  const styles = useStyles();
   return (
     <View style={styles.sectionHead}>
       <Text style={styles.section}>{title.toUpperCase()}</Text>
@@ -91,6 +97,7 @@ export function PaperRow({
   right?: React.ReactNode;
   showAbstract?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress ?? (() => router.push(`/scholar/paper/${paper.id}` as Href))}
@@ -124,45 +131,46 @@ export function PaperRow({
 }
 
 export const edStyles = StyleSheet.create({
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 24, color: ED.inkSoft },
+  body: { ...type.callout, color: ED.inkSoft },
   serifBody: { fontFamily: 'SourceSerif4_400Regular', fontSize: 17, lineHeight: 27, color: ED.ink },
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: ED.muted },
+  muted: { ...type.footnote, color: ED.muted },
   input: {
-    height: 48,
-    borderBottomWidth: 1.5,
-    borderBottomColor: ED.ink,
-    fontFamily: 'SourceSerif4_400Regular',
-    fontSize: 18,
+    minHeight: 52,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: lightColors['border-strong'],
+    backgroundColor: ED.card,
+    ...type.body,
     color: ED.ink,
-    paddingHorizontal: 2,
+    paddingHorizontal: space['4'],
   },
-  btn: { height: 48, borderRadius: 2, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
-  btnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, letterSpacing: 0.4, color: ED.paper },
-  btnGhost: { height: 48, borderRadius: 2, borderWidth: 1, borderColor: ED.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
-  btnGhostText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, letterSpacing: 0.4, color: ED.ink },
-  tag: { borderWidth: 1, borderColor: ED.rule, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 2 },
+  btn: { height: 52, borderRadius: radius.md, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
+  btnText: { ...type.headline, color: lightColors['on-primary'] },
+  btnGhost: { height: 52, borderRadius: radius.md, borderWidth: 1, borderColor: ED.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
+  btnGhostText: { ...type.headline, color: ED.ink },
+  tag: { borderWidth: 1, borderColor: ED.rule, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.sm },
   tagOn: { backgroundColor: ED.ink, borderColor: ED.ink },
-  tagText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: ED.ink },
+  tagText: { ...type.caption, color: ED.ink },
 });
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   page: { flex: 1, backgroundColor: ED.paper },
-  bar: { height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
-  scroll: { paddingHorizontal: 22, paddingBottom: 120, maxWidth: 760, width: '100%', alignSelf: 'center', gap: 14 },
-  kicker: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 2, color: ED.accent, marginBottom: 6 },
-  title: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 32, lineHeight: 38, color: ED.ink, letterSpacing: -0.5 },
-  dek: { fontFamily: 'SourceSerif4_400Regular', fontSize: 17, lineHeight: 25, color: ED.inkSoft, marginTop: 8 },
+  bar: { height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5] },
+  scroll: { paddingHorizontal: t.space[5], paddingBottom: 120, maxWidth: 760, width: '100%', alignSelf: 'center', gap: t.space[4] },
+  kicker: { ...t.type.eyebrow, color: ED.accent, marginBottom: t.space[2] },
+  title: { ...t.type.display, color: ED.ink },
+  dek: { ...t.type.callout, color: ED.inkSoft, marginTop: t.space[2] },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: ED.rule },
-  ruleHeavy: { height: 2, backgroundColor: ED.ink },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 10 },
-  section: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.8, color: ED.ink },
-  sectionAction: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: ED.accent },
-  paperRow: { flexDirection: 'row', gap: 12, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
-  paperTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 18, lineHeight: 24, color: ED.ink },
-  paperBy: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: ED.inkSoft, marginTop: 4 },
-  paperAbs: { fontFamily: 'SourceSerif4_400Regular', fontSize: 14, lineHeight: 21, color: ED.inkSoft, marginTop: 6 },
-  paperMeta: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  metaText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, color: ED.muted },
-  oa: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  oaText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, color: ED.accent },
-});
+  ruleHeavy: { height: 1, backgroundColor: ED.rule },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: t.space[3] },
+  section: { ...t.type.eyebrow, color: ED.muted },
+  sectionAction: { ...t.type.subhead, color: ED.accent },
+  paperRow: { flexDirection: 'row', gap: t.space[3], paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
+  paperTitle: { ...t.type.headline, color: ED.ink },
+  paperBy: { ...t.type.footnote, color: ED.inkSoft, marginTop: t.space[1] },
+  paperAbs: { ...t.type.footnote, color: ED.inkSoft, marginTop: t.space[2] },
+  paperMeta: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], marginTop: t.space[2] },
+  metaText: { ...t.type.caption, color: ED.muted },
+  oa: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },
+  oaText: { ...t.type.caption, color: ED.accent },
+}));

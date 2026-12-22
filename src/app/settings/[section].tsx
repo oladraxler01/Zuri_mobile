@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Switch, Linking, Platform, Share, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Switch, Linking, Platform, Share } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { FEATURES } from '@/constants/features';
 import { PRIVACY_URL, TERMS_URL } from '@/constants/legal';
 import { useAcademic } from '@/context/academic-context';
@@ -34,6 +32,7 @@ import {
   savePreferences as saveServerNotificationPrefs,
   type NotificationPrefs,
 } from '@/services/notification-api';
+import { makeStyles, useTheme } from '@/theme';
 
 const TITLES: Record<string, string> = {
   study: 'Study preferences',
@@ -65,18 +64,21 @@ export default function SettingsScreen() {
 }
 
 function Toggle({ title, desc, value, onChange }: { title: string; desc?: string; value: boolean; onChange: (v: boolean) => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.toggle}>
       <View style={{ flex: 1 }}>
         <Text style={styles.toggleTitle}>{title}</Text>
         {!!desc && <Text style={styles.toggleDesc}>{desc}</Text>}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ false: '#e4e2dd', true: '#c5832b' }} accessibilityLabel={title} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ false: colors.border, true: colors['accent-text'] }} accessibilityLabel={title} />
     </View>
   );
 }
 
 function Options<T extends string | number>({ label, options, value, onChange }: { label: string; options: { key: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  const styles = useStyles();
   return (
     <View style={{ gap: 8, paddingVertical: 10 }}>
       <Text style={styles.label}>{label}</Text>
@@ -90,6 +92,7 @@ function Options<T extends string | number>({ label, options, value, onChange }:
 }
 
 function Study() {
+  const styles = useStyles();
   const { state, updatePreferences } = useAcademic();
   const p = state.preferences;
   return (
@@ -115,6 +118,7 @@ function Study() {
  * These open the right settings page (falling back to Zuri's app settings).
  */
 function OnTimeOnAndroid() {
+  const styles = useStyles();
   const pkg = Constants.expoConfig?.android?.package ?? 'com.zurilearn.app';
   const open = (action: string, extras?: { key: string; value: string }[]) =>
     Linking.sendIntent(action, extras).catch(() => Linking.openSettings());
@@ -149,6 +153,7 @@ function OnTimeOnAndroid() {
 }
 
 function Notifications() {
+  const styles = useStyles();
   const { state, updatePreferences } = useAcademic();
   const p = state.preferences;
   const [perm, setPerm] = useState<NotificationPermission | null>(null);
@@ -230,6 +235,8 @@ function Notifications() {
 
 /** "Ask classmates" privacy (GET/PUT /classmates/settings). Hidden until the server has the feature. */
 function ClassmatesPrivacy() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { user } = useSession();
   const [s, setS] = useState<ClassmateSettings | null>(null);
   const [error, setError] = useState('');
@@ -268,13 +275,15 @@ function ClassmatesPrivacy() {
         value={s.notify_classmate_requests}
         onChange={(v) => set('notify_classmate_requests', v)}
       />
-      {!!error && <Text style={[styles.toggleDesc, { color: UI.error }]}>{error}</Text>}
+      {!!error && <Text style={[styles.toggleDesc, { color: colors.danger }]}>{error}</Text>}
     </Panel>
   );
 }
 
 /** Account-level notification settings (GET/PUT /notifications/preferences). */
 function ServerNotificationPrefs() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { user } = useSession();
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
   const [error, setError] = useState('');
@@ -318,7 +327,7 @@ function ServerNotificationPrefs() {
           <Toggle title="Streaks" desc="When you reach a study streak" value={prefs.notify_on_streak_achievement} onChange={(v) => set('notify_on_streak_achievement', v)} />
           <Divider />
           <Toggle title="Goals" desc="When you complete a goal" value={prefs.notify_on_goal_completion} onChange={(v) => set('notify_on_goal_completion', v)} />
-          {!!error && <Text style={[styles.toggleDesc, { color: UI.error }]}>{error}</Text>}
+          {!!error && <Text style={[styles.toggleDesc, { color: colors.danger }]}>{error}</Text>}
         </>
       )}
     </Panel>
@@ -326,6 +335,7 @@ function ServerNotificationPrefs() {
 }
 
 function Recording() {
+  const styles = useStyles();
   const backup = useFlag('recording');
   const { state, updatePreferences } = useAcademic();
   const p = state.preferences;
@@ -364,6 +374,7 @@ function Recording() {
 }
 
 function Assistant() {
+  const styles = useStyles();
   const { state, updatePreferences } = useAcademic();
   const p = state.preferences;
   return (
@@ -395,6 +406,7 @@ function Assistant() {
 }
 
 function University() {
+  const styles = useStyles();
   const { state } = useAcademic();
   return (
     <>
@@ -429,6 +441,7 @@ function University() {
 }
 
 function Privacy() {
+  const styles = useStyles();
   const backup = useFlag('recording');
   const { state } = useAcademic();
   const { signOut } = useSession();
@@ -564,6 +577,8 @@ const FAQ = [
 ];
 
 function Help() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [open, setOpen] = useState<number | null>(0);
   const [testSent, setTestSent] = useState(false);
   const version = Constants.expoConfig?.version ?? '1.0.0';
@@ -579,7 +594,7 @@ function Help() {
             {i > 0 && <Divider />}
             <Pressable style={styles.faqQ} onPress={() => setOpen(open === i ? null : i)} accessibilityRole="button" accessibilityState={{ expanded: open === i }}>
               <Text style={styles.toggleTitle}>{f.q}</Text>
-              <Ionicons name={open === i ? 'chevron-up' : 'chevron-down'} size={18} color={UI.muted} />
+              <Ionicons name={open === i ? 'chevron-up' : 'chevron-down'} size={18} color={colors['text-subtle']} />
             </Pressable>
             {open === i && <Text style={styles.faqA}>{f.a}</Text>}
           </View>
@@ -613,16 +628,16 @@ function Help() {
   );
 }
 
-const styles = StyleSheet.create({
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  toggleTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink, flexShrink: 1 },
-  toggleDesc: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, lineHeight: 17, color: UI.muted, marginTop: 2 },
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  hint: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, lineHeight: 18, color: UI.muted, marginTop: 6 },
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.inkSoft },
-  primarySm: { alignSelf: 'flex-start', backgroundColor: UI.ink, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 9, marginBottom: 6 },
-  primarySmText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: '#fff' },
-  faqQ: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingVertical: 12 },
-  faqA: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.inkSoft, paddingBottom: 12 },
-});
+const useStyles = makeStyles((t) => ({
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] },
+  toggleTitle: { ...t.type.subhead, color: t.colors.text, flexShrink: 1 },
+  toggleDesc: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
+  label: { ...t.type.eyebrow, color: t.colors['text-subtle'] },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  hint: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: t.space[2] },
+  body: { ...t.type.footnote, color: t.colors['text-muted'] },
+  primarySm: { alignSelf: 'flex-start', backgroundColor: t.colors.primary, borderRadius: t.radius.md, paddingHorizontal: t.space[4], paddingVertical: t.space[2], marginBottom: t.space[2] },
+  primarySmText: { ...t.type.caption, color: t.colors['on-primary'] },
+  faqQ: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[3], paddingVertical: t.space[3] },
+  faqA: { ...t.type.footnote, color: t.colors['text-muted'], paddingBottom: t.space[3] },
+}));

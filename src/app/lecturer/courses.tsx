@@ -1,18 +1,19 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { ScreenShell, Grid } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Courses the lecturer teaches. */
 export default function LecturerCoursesScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { courses } = useLecturer();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
@@ -23,7 +24,7 @@ export default function LecturerCoursesScreen() {
       title="Your courses"
       right={
         <Pressable style={styles.manage} onPress={() => router.push('/onboarding/lecturer-setup' as Href)}>
-          <Ionicons name="create-outline" size={16} color="#fff" />
+          <Ionicons name="create-outline" size={16} color={colors['on-primary']} />
           <Text style={styles.manageText}>Manage</Text>
         </Pressable>
       }
@@ -51,7 +52,7 @@ export default function LecturerCoursesScreen() {
                   <Text style={styles.code}>
                     {c.code} · {c.level}
                   </Text>
-                  <Ionicons name="chevron-forward" size={18} color={UI.muted} />
+                  <Ionicons name="chevron-forward" size={18} color={colors['text-subtle']} />
                 </View>
                 <Text style={styles.title}>{c.title}</Text>
                 {c.synced === false && <Text style={styles.unsynced}>Not saved to your account yet</Text>}
@@ -73,6 +74,7 @@ export default function LecturerCoursesScreen() {
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
+  const styles = useStyles();
   return (
     <View style={{ flex: 1 }}>
       <Text style={styles.statValue}>{value}</Text>
@@ -81,16 +83,16 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  manage: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: UI.ink, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  manageText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: '#fff' },
-  card: { backgroundColor: UI.card, borderRadius: 18, borderWidth: 1, borderColor: UI.border, padding: 16 },
+const useStyles = makeStyles((t) => ({
+  manage: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], backgroundColor: t.colors.primary, borderRadius: t.radius.full, paddingHorizontal: t.space[4], paddingVertical: t.space[2] },
+  manageText: { ...t.type.caption, color: t.colors['on-primary'] },
+  card: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4] , boxShadow: t.shadows.card },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  code: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, letterSpacing: 1, color: UI.amber },
-  title: { fontFamily: ZuriFonts.headlineMd, fontSize: 19, lineHeight: 25, color: UI.ink, marginTop: 4 },
-  unsynced: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, color: UI.amber, marginTop: 2 },
-  meta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 4 },
-  stats: { flexDirection: 'row', marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  statValue: { fontFamily: ZuriFonts.headlineMd, fontSize: 18, color: UI.ink },
-  statLabel: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: UI.muted },
-});
+  code: { ...t.type.caption, color: t.colors['accent-text'] },
+  title: { ...t.type['title-2'], color: t.colors.text, marginTop: t.space[1] },
+  unsynced: { ...t.type.caption, color: t.colors['accent-text'], marginTop: 2 },
+  meta: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: t.space[1] },
+  stats: { flexDirection: 'row', marginTop: t.space[4], paddingTop: t.space[3], borderTopWidth: 1, borderTopColor: t.colors.border },
+  statValue: { ...t.type['title-2'], color: t.colors.text },
+  statLabel: { ...t.type.caption, color: t.colors['text-subtle'] },
+}));

@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { useAcademic } from '@/context/academic-context';
 import { ED, EdPage, Masthead, Rule, edStyles } from '@/components/research/editorial';
+import { makeStyles } from '@/theme';
 
 /** Start a research project: title, question, course, keywords. */
 export default function NewProjectScreen() {
+  const styles = useStyles();
   const { createProject } = useResearch();
   const { state } = useAcademic();
   const [title, setTitle] = useState('');
@@ -60,7 +61,7 @@ export default function NewProjectScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.6, color: ED.muted, marginTop: 14 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-});
+const useStyles = makeStyles((t) => ({
+  label: { ...t.type.eyebrow, color: ED.muted, marginTop: t.space[4] },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+}));

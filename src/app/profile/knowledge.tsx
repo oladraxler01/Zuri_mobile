@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { useProgress } from '@/context/progress-context';
@@ -15,9 +13,11 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { courseMastery } from '@/utils/mastery';
 import { removeKey } from '@/utils/storage';
 import { formatDuration } from '@/utils/time';
+import { makeStyles } from '@/theme';
 
 /** Knowledge & memory: everything Zuri keeps about your learning, with per-type clearing. */
 export default function KnowledgeScreen() {
+  const styles = useStyles();
   const { state } = useAcademic();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
@@ -86,6 +86,7 @@ export default function KnowledgeScreen() {
 }
 
 function MemoryRow({ title, detail, onClear }: { title: string; detail: string; onClear: () => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.memRow}>
       <View style={{ flex: 1 }}>
@@ -99,12 +100,12 @@ function MemoryRow({ title, detail, onClear }: { title: string; detail: string; 
   );
 }
 
-const styles = StyleSheet.create({
-  lead: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.inkSoft },
-  memRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  memTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  memDetail: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-  clearBtn: { borderWidth: 1, borderColor: UI.border, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  clearText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.error },
-  link: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.amber, textAlign: 'center' },
-});
+const useStyles = makeStyles((t) => ({
+  lead: { ...t.type.footnote, color: t.colors['text-muted'] },
+  memRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] },
+  memTitle: { ...t.type.subhead, color: t.colors.text },
+  memDetail: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
+  clearBtn: { borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[3], paddingVertical: t.space[2] },
+  clearText: { ...t.type.caption, color: t.colors.danger },
+  link: { ...t.type.subhead, color: t.colors['accent-text'], textAlign: 'center' },
+}));

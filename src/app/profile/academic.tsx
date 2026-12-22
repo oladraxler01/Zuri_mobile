@@ -1,20 +1,20 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useAcademic } from '@/context/academic-context';
 import { ScreenShell, Panel, StatusBadge } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
 import { FACULTY_OPTIONS } from '@/constants/course-catalogue';
 import { looksLikeMatric } from '@/utils/validation';
-import { lightColors } from '@/theme';
+import { lightColors, makeStyles, useTheme } from '@/theme';
 
 const LEVELS = ['100L', '200L', '300L', '400L', '500L'];
 
 /** Edit academic identity: name, matric number (verification), faculty, department, level, semester. */
 export default function AcademicProfileScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { state, setAcademicInfo } = useAcademic();
   const [name, setName] = useState(state.studentName);
   const [matric, setMatric] = useState(state.matricNumber);
@@ -48,7 +48,7 @@ export default function AcademicProfileScreen() {
       <Panel>
         <Field label="FULL NAME" value={name} onChange={setName} />
         <Text style={styles.label}>MATRIC NUMBER</Text>
-        <TextInput style={styles.input} value={matric} onChangeText={(v) => setMatric(v.toUpperCase())} autoCapitalize="characters" placeholder="e.g. VUG/CSC/21/1234" placeholderTextColor={UI.muted} />
+        <TextInput style={styles.input} value={matric} onChangeText={(v) => setMatric(v.toUpperCase())} autoCapitalize="characters" placeholder="e.g. VUG/CSC/21/1234" placeholderTextColor={colors['text-subtle']} />
         <View style={{ marginTop: 8, alignSelf: 'flex-start' }}>
           <StatusBadge
             status={state.verification === 'verified' ? 'good' : state.verification === 'pending' ? 'warning' : 'critical'}
@@ -92,21 +92,23 @@ export default function AcademicProfileScreen() {
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} value={value} onChangeText={onChange} placeholderTextColor={UI.muted} />
+      <TextInput style={styles.input} value={value} onChangeText={onChange} placeholderTextColor={colors['text-subtle']} />
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginTop: 14, marginBottom: 8 },
-  input: { height: 48, borderRadius: 12, borderWidth: 1, borderColor: UI.border, backgroundColor: UI.bg, paddingHorizontal: 14, fontFamily: ZuriFonts.bodyRegular, fontSize: 15, color: UI.ink },
-  value: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  hint: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  error: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.error },
-  primary: { height: 52, borderRadius: 26, backgroundColor: UI.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-});
+const useStyles = makeStyles((t) => ({
+  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginTop: t.space[4], marginBottom: t.space[2] },
+  input: { ...t.type.callout, height: 48, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4], color: t.colors.text },
+  value: { ...t.type.subhead, color: t.colors.text },
+  hint: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: t.space[2] },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  error: { ...t.type.subhead, color: t.colors.danger },
+  primary: { height: 52, borderRadius: t.radius.md, backgroundColor: t.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space[2] },
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+}));

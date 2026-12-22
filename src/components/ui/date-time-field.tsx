@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, TextInput, StyleSheet, Platform } from 'react-native';
+import { View, Text, Pressable, TextInput, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { makeStyles, useTheme } from '@/theme';
 
 /**
  * Date + time picker that works everywhere:
  * Android → native dialogs, iOS → inline compact pickers, web → typed fields.
  */
 export function DateTimeField({ value, onChange }: { value: Date; onChange: (d: Date) => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [iosOpen, setIosOpen] = useState<'date' | 'time' | null>(null);
 
   const setPart = (part: 'date' | 'time', picked: Date) => {
@@ -71,7 +72,7 @@ export function DateTimeField({ value, onChange }: { value: Date; onChange: (d: 
     <View>
       <View style={styles.row}>
         <Pressable style={styles.field} onPress={() => open('date')} accessibilityRole="button" accessibilityLabel="Change date">
-          <Ionicons name="calendar-outline" size={18} color={UI.inkSoft} />
+          <Ionicons name="calendar-outline" size={18} color={colors['text-muted']} />
           <Text style={styles.value}>
             {value.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
           </Text>
@@ -82,7 +83,7 @@ export function DateTimeField({ value, onChange }: { value: Date; onChange: (d: 
           accessibilityRole="button"
           accessibilityLabel="Change time"
         >
-          <Ionicons name="time-outline" size={18} color={UI.inkSoft} />
+          <Ionicons name="time-outline" size={18} color={colors['text-muted']} />
           <Text style={styles.value}>{value.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
         </Pressable>
       </View>
@@ -98,24 +99,22 @@ export function DateTimeField({ value, onChange }: { value: Date; onChange: (d: 
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 10 },
+const useStyles = makeStyles((t) => ({
+  row: { flexDirection: 'row', gap: t.space[3] },
   field: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: t.space[2],
     height: 50,
-    borderRadius: 12,
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
-    paddingHorizontal: 14,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'],
+    paddingHorizontal: t.space[4],
   },
-  input: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    color: UI.ink,
+  input: { ...t.type.callout,
+    color: t.colors.text,
   },
-  value: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink },
-});
+  value: { ...t.type.subhead, color: t.colors.text },
+}));
