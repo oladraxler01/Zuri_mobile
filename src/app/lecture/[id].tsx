@@ -400,8 +400,6 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: t.space[5],
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border,
   },
   topCourseBtn: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], minHeight: 44 },
   sortCard: {
@@ -440,8 +438,6 @@ const useStyles = makeStyles((t) => ({
     gap: t.space[2],
     paddingHorizontal: t.space[5],
     paddingBottom: t.space[3],
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border,
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',

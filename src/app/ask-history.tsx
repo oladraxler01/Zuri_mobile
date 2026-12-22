@@ -103,8 +103,8 @@ export default function AskHistoryScreen() {
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
-  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5], borderBottomWidth: 1, borderBottomColor: t.colors.border },
-  topTitle: { ...t.type.subhead, color: t.colors.text },
+  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5], },
+  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
   scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center', gap: t.space[3] },
   search: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], height: 44, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors['surface-raised'], paddingHorizontal: t.space[4] },
   searchInput: { ...t.type.footnote, flex: 1, color: t.colors.text },

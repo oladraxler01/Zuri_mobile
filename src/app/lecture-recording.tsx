@@ -761,8 +761,6 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: t.space[5],
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border,
   },
   closeBtn: {
     padding: t.space[2],
@@ -834,8 +832,6 @@ const useStyles = makeStyles((t) => ({
   hubCard: {
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border,
     paddingVertical: t.space[8],
     paddingHorizontal: t.space[5],
     alignItems: 'center',
@@ -844,7 +840,7 @@ const useStyles = makeStyles((t) => ({
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.04,
     shadowRadius: 14,
-    elevation: 2,
+    elevation: 2, boxShadow: t.shadows.card
   },
   timerDisplay: { ...t.type.display,
     color: t.colors.text,

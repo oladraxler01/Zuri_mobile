@@ -50,7 +50,7 @@ The full list, with usage notes and shadows and sizes, is in `tokens.json`.
 
 ## In code
 
-**Target structure** (Phase 0 of `docs/MOBILE_ROADMAP.md`):
+**Structure:**
 - `src/theme/tokens.ts`: generated from `tokens.json`, `{ light, dark }` colour maps plus spacing, radius, size and type styles.
 - `useTheme()`: reads `useColorScheme()` plus the Settings override and returns `{ colors, space, radius, type }`.
 - `<Text variant="headline">`: applies a type style and `allowFontScaling`, with tabular numerals for `stat`.
@@ -64,7 +64,7 @@ const styles = useMemo(() => StyleSheet.create({
 <Text variant="eyebrow" style={{ color: colors['accent-text'] }}>BEFORE CLASS</Text>
 ```
 
-**Until `src/theme/` exists:** don't add new values to `src/constants/zuri-ui.ts` (`UI`) or `zuri-theme.ts` (`ZuriColors`). Use the token's light value, add a `// token: <name>` comment so the migration can find it, and follow the old → new map in `reference/migration.md`. For example, `UI.ink` `#272e0a` becomes `text` `#1b1c1c`, and `UI.amber` becomes `warning` or `accent` depending on meaning.
+**The Bento look.** Screens are built from `@/components/bento`: `BentoScreen` (eyebrow, serif title with the gold dot, Back), `Tile`, `Pair`, `NumberTile`, `ListTile` and `TileRow`. Lists and dashboards can use `@/components/dashboard` (`ScreenShell`, `Panel`, `ListRow`…), which draws with the same tiles. At most one dark (`inverse`) tile per screen. The old palettes (`UI`, `ZuriColors`) are gone: every screen is on tokens, so dark mode only waits for a check of each screen before `DARK_MODE_ENABLED` is turned on.
 
 **Fonts:** `SourceSerif4_600SemiBold` for display and titles. `Inter_400Regular`, `Inter_500Medium` and `Inter_600SemiBold` for text (already loaded by `use-zuri-fonts`). Serif titles get −2% letter-spacing; `eyebrow` is +10%, written in capitals.
 

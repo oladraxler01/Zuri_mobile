@@ -49,7 +49,9 @@ export default function PlanScreen() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
-        <Text style={styles.title}>Plan</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Plan<Text style={{ color: colors['accent-text'] }}>.</Text>
+        </Text>
         <Pressable style={styles.addBtn} onPress={addNew} accessibilityRole="button" accessibilityLabel="Add assignment or exam">
           <Ionicons name="add" size={20} color={colors['on-primary']} />
           <Text style={styles.addText}>Add</Text>
@@ -418,17 +420,17 @@ const useStyles = makeStyles((t) => ({
     paddingTop: t.space[3],
     paddingBottom: t.space[3],
   },
-  title: { ...t.type['title-1'], color: t.colors.text },
+  title: { ...t.type.display, color: t.colors.text },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space[1],
     backgroundColor: t.colors.primary,
-    borderRadius: t.radius.full,
+    borderRadius: t.radius.sm,
     paddingHorizontal: t.space[4],
     paddingVertical: t.space[2],
   },
-  addText: { ...t.type.caption, color: t.colors['on-primary'] },
+  addText: { ...t.type.subhead, color: t.colors['on-primary'] },
   segmentWrap: { paddingHorizontal: t.space[5], paddingBottom: t.space[3] },
   scroll: { paddingHorizontal: t.space[5], paddingBottom: 120, maxWidth: 640, width: '100%', alignSelf: 'center' },
   summary: {
@@ -443,21 +445,19 @@ const useStyles = makeStyles((t) => ({
   statValue: { ...t.type['title-2'], color: t.colors.text },
   statLabel: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2, textAlign: 'center' },
   day: { marginBottom: t.space[5] },
-  dayLabel: { ...t.type.caption, color: t.colors.text, marginBottom: t.space[2] },
+  dayLabel: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginBottom: t.space[2] },
   free: { ...t.type.footnote, color: t.colors['text-subtle'] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space[3],
     backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.md,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    padding: t.space[3],
+    borderRadius: t.radius.lg,
+    padding: t.space[3], boxShadow: t.shadows.card
   },
-  dueRow: { backgroundColor: t.colors.tint, borderColor: t.colors.tint },
-  studyRow: { backgroundColor: t.colors['surface-raised'], borderColor: t.colors.border },
-  eventRow: { backgroundColor: t.colors.tint, borderColor: 'transparent' },
+  dueRow: { backgroundColor: t.colors.tint },
+  studyRow: { backgroundColor: t.colors['surface-raised'] },
+  eventRow: { backgroundColor: t.colors.tint },
   rowTime: { ...t.type.caption, color: t.colors['text-subtle'], width: 64 },
   rowBar: { width: 3, alignSelf: 'stretch', borderRadius: 2 },
   rowTitle: { ...t.type.subhead, color: t.colors.text },

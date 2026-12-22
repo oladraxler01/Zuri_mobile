@@ -48,11 +48,9 @@ export function SourceCard({ hit, index }: { hit: SourceHit; index?: number }) {
 const useStyles = makeStyles((t) => ({
   card: {
     backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.md,
-    borderWidth: 1,
-    borderColor: t.colors.border,
+    borderRadius: t.radius.lg,
     padding: t.space[3],
-    gap: t.space[2],
+    gap: t.space[2], boxShadow: t.shadows.card
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
   num: {

@@ -271,10 +271,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.space[3],
     backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.md,
-    borderWidth: 1.5,
-    borderColor: t.colors.border,
-    padding: t.space[4],
+    borderRadius: t.radius.lg, borderWidth: 1.5, borderColor: t.colors.border,
+    padding: t.space[4], boxShadow: t.shadows.card
   },
   optionSel: {
     borderColor: t.colors.primary,

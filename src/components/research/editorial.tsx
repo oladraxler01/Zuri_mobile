@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import type { Paper } from '@/types/research';
-import { lightColors, makeStyles, radius, type } from '@/theme';
+import { lightColors, makeStyles, radius, space, type } from '@/theme';
 
 /**
  * The research screens: the same paper, ink and gold as the rest of the app,
@@ -52,7 +52,10 @@ export function Masthead({ kicker, title, dek }: { kicker?: string; title: strin
   return (
     <View style={{ marginBottom: 6 }}>
       {!!kicker && <Text style={styles.kicker}>{kicker}</Text>}
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title} accessibilityRole="header">
+        {title}
+        <Text style={{ color: ED.accent }}>.</Text>
+      </Text>
       {!!dek && <Text style={styles.dek}>{dek}</Text>}
     </View>
   );
@@ -132,13 +135,14 @@ export const edStyles = StyleSheet.create({
   serifBody: { fontFamily: 'SourceSerif4_400Regular', fontSize: 17, lineHeight: 27, color: ED.ink },
   muted: { ...type.footnote, color: ED.muted },
   input: {
-    height: 48,
-    borderBottomWidth: 1.5,
-    borderBottomColor: ED.ink,
-    fontFamily: 'SourceSerif4_400Regular',
-    fontSize: 18,
+    minHeight: 52,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: lightColors['border-strong'],
+    backgroundColor: ED.card,
+    ...type.body,
     color: ED.ink,
-    paddingHorizontal: 2,
+    paddingHorizontal: space['4'],
   },
   btn: { height: 52, borderRadius: radius.md, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
   btnText: { ...type.headline, color: lightColors['on-primary'] },
@@ -152,19 +156,19 @@ export const edStyles = StyleSheet.create({
 const useStyles = makeStyles((t) => ({
   page: { flex: 1, backgroundColor: ED.paper },
   bar: { height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5] },
-  scroll: { paddingHorizontal: t.space[6], paddingBottom: 120, maxWidth: 760, width: '100%', alignSelf: 'center', gap: t.space[4] },
+  scroll: { paddingHorizontal: t.space[5], paddingBottom: 120, maxWidth: 760, width: '100%', alignSelf: 'center', gap: t.space[4] },
   kicker: { ...t.type.eyebrow, color: ED.accent, marginBottom: t.space[2] },
   title: { ...t.type.display, color: ED.ink },
-  dek: { fontFamily: 'SourceSerif4_400Regular', fontSize: 17, lineHeight: 25, color: ED.inkSoft, marginTop: t.space[2] },
+  dek: { ...t.type.callout, color: ED.inkSoft, marginTop: t.space[2] },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: ED.rule },
-  ruleHeavy: { height: 2, backgroundColor: ED.ink },
+  ruleHeavy: { height: 1, backgroundColor: ED.rule },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: t.space[3] },
-  section: { ...t.type.eyebrow, color: ED.ink },
-  sectionAction: { ...t.type.caption, color: ED.accent },
+  section: { ...t.type.eyebrow, color: ED.muted },
+  sectionAction: { ...t.type.subhead, color: ED.accent },
   paperRow: { flexDirection: 'row', gap: t.space[3], paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
-  paperTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 18, lineHeight: 24, color: ED.ink },
+  paperTitle: { ...t.type.headline, color: ED.ink },
   paperBy: { ...t.type.footnote, color: ED.inkSoft, marginTop: t.space[1] },
-  paperAbs: { fontFamily: 'SourceSerif4_400Regular', fontSize: 14, lineHeight: 21, color: ED.inkSoft, marginTop: t.space[2] },
+  paperAbs: { ...t.type.footnote, color: ED.inkSoft, marginTop: t.space[2] },
   paperMeta: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], marginTop: t.space[2] },
   metaText: { ...t.type.caption, color: ED.muted },
   oa: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },

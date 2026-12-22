@@ -72,9 +72,7 @@ const useStyles = makeStyles((t) => ({
     gap: 14,
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.md,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    padding: 16,
+    padding: 16, boxShadow: t.shadows.card
   },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   icon: {

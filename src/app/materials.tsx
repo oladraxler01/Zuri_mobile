@@ -163,10 +163,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: t.space[5],
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border,
   },
-  topTitle: { ...t.type.subhead, color: t.colors.text },
+  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
   uploadPill: {
     flexDirection: 'row',
     alignItems: 'center',

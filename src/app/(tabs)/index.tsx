@@ -515,10 +515,8 @@ const useStyles = makeStyles((t) => ({
   startCard: {
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 14, boxShadow: t.shadows.card
   },
   startHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   startTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1 },
@@ -555,10 +553,8 @@ const useStyles = makeStyles((t) => ({
     gap: 14,
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 14, boxShadow: t.shadows.card
   },
   examCount: {
     width: 58,
@@ -619,8 +615,6 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -897,9 +891,7 @@ const useStyles = makeStyles((t) => ({
   laterList: {
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.md,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    overflow: 'hidden',
+    overflow: 'hidden', boxShadow: t.shadows.card
   },
   laterItem: {
     flexDirection: 'row',

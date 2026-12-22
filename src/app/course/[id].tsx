@@ -178,7 +178,7 @@ export default function CourseDetailScreen() {
         </Pressable>
       </View>
 
-      <ScrollView ref={tabRowRef} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
+      <ScrollView ref={tabRowRef} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
         {TABS.map((t) => (
           <Pressable
             key={t.key}
@@ -545,8 +545,6 @@ const useStyles = makeStyles((t) => ({
     gap: t.space[2],
     paddingHorizontal: t.space[5],
     paddingBottom: t.space[3],
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border,
   },
   tab: { paddingHorizontal: t.space[4], paddingVertical: t.space[2], borderRadius: t.radius.full },
   standingBig: { ...t.type['title-1'], color: t.colors.text },

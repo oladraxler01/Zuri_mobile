@@ -5,7 +5,7 @@ import { ScreenShell, Panel, Grid, StatTile, Divider, StatusBadge } from '@/comp
 import { EmptyState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
 import { lecturerLabel } from '@/services/school-api';
-import { makeStyles } from '@/theme';
+import { Button, makeStyles } from '@/theme';
 
 const BADGE = {
   verified: { status: 'good', label: 'Verified' },
@@ -66,12 +66,8 @@ export default function LecturerOverviewScreen() {
                   </View>
                 </View>
                 <View style={styles.actions}>
-                  <Pressable style={[styles.btnDark, busy === r.user_id && { opacity: 0.5 }]} disabled={busy === r.user_id} onPress={() => decide(r.user_id, true)}>
-                    <Text style={styles.btnDarkText}>Approve</Text>
-                  </Pressable>
-                  <Pressable style={[styles.btn, busy === r.user_id && { opacity: 0.5 }]} disabled={busy === r.user_id} onPress={() => decide(r.user_id, false)}>
-                    <Text style={styles.btnText}>Decline</Text>
-                  </Pressable>
+                  <Button size="sm" label="Approve" disabled={busy === r.user_id} onPress={() => decide(r.user_id, true)} />
+                  <Button size="sm" variant="text" label="Decline" disabled={busy === r.user_id} onPress={() => decide(r.user_id, false)} />
                 </View>
               </View>
             ))}
@@ -123,6 +119,4 @@ const useStyles = makeStyles((t) => ({
   btn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[4], paddingVertical: t.space[2], marginBottom: t.space[3] },
   btnText: { ...t.type.caption, color: t.colors.text },
   actions: { flexDirection: 'row', gap: t.space[2], marginBottom: t.space[3] },
-  btnDark: { backgroundColor: t.colors.primary, borderRadius: t.radius.md, paddingHorizontal: t.space[4], paddingVertical: t.space[2] },
-  btnDarkText: { ...t.type.caption, color: t.colors['on-primary'] },
 }));

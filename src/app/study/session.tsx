@@ -451,7 +451,7 @@ const useStyles = makeStyles((t) => ({
   scroll: { padding: t.space[5], paddingBottom: t.space[8], maxWidth: 600, width: '100%', alignSelf: 'center' },
   eyebrow: { ...t.type.eyebrow, color: t.colors['accent-text'], marginBottom: t.space[2], marginTop: t.space[2] },
   question: { ...t.type['title-2'], color: t.colors.text, marginBottom: t.space[5] },
-  option: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.md, borderWidth: 1.5, borderColor: t.colors.border, padding: t.space[4] },
+  option: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, borderWidth: 1.5, borderColor: t.colors.border, padding: t.space[4], boxShadow: t.shadows.card },
   optionSel: { borderColor: t.colors.primary },
   optionRight: { borderColor: t.colors.success, backgroundColor: t.colors['success-container'] },
   optionWrong: { borderColor: t.colors.danger, backgroundColor: t.colors['danger-container'] },

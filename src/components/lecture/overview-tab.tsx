@@ -110,7 +110,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
         {a.knowledgeGap && (
           <View style={styles.gap}>
             <View style={styles.gapIcon}>
-              <Ionicons name="flag" size={14} color={colors.danger} />
+              <Ionicons name="flag" size={14} color={colors['on-tint']} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.gapLabel}>WORTH REVISITING</Text>
@@ -534,10 +534,10 @@ const useStyles = makeStyles((t) => ({
   gap: {
     flexDirection: 'row',
     gap: t.space[3],
-    backgroundColor: t.colors['danger-container'],
+    backgroundColor: t.colors.tint,
     borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: t.colors['danger-container'],
+    borderColor: t.colors.tint,
     padding: t.space[4],
     marginTop: t.space[5],
   },
@@ -545,12 +545,12 @@ const useStyles = makeStyles((t) => ({
     width: 30,
     height: 30,
     borderRadius: t.radius.full,
-    backgroundColor: t.colors['danger-container'],
+    backgroundColor: t.colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
   },
   gapLabel: { ...t.type.eyebrow,
-    color: t.colors.danger,
+    color: t.colors['on-tint'],
   },
   gapTitle: { ...t.type['title-2'],
     color: t.colors.text,
@@ -580,10 +580,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'flex-start',
     gap: t.space[3],
     backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.md,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    padding: t.space[3],
+    borderRadius: t.radius.lg,
+    padding: t.space[3], boxShadow: t.shadows.card
   },
   refText: { ...t.type.footnote,
     flex: 1,

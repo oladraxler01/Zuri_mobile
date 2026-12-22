@@ -76,7 +76,7 @@ export function BentoScreen({
         )}
         <Animated.View entering={enter(0)} style={styles.head}>
           <View style={{ flex: 1 }}>
-            {!!eyebrow && (
+            {!!eyebrow && eyebrow.toLowerCase() !== title.toLowerCase() && (
               <Text variant="eyebrow" color="accent-text">
                 {eyebrow.toUpperCase()}
               </Text>

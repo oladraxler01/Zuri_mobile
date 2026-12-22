@@ -135,8 +135,8 @@ export default function NotificationCenterScreen() {
 
 const useStyles = makeStyles((t) => ({
   container: { flex: 1, backgroundColor: t.colors.surface },
-  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5], borderBottomWidth: 1, borderBottomColor: t.colors.border },
-  topTitle: { ...t.type.subhead, color: t.colors.text },
+  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5], },
+  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
   markAll: { ...t.type.caption, color: t.colors['accent-text'] },
   scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
   group: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginBottom: t.space[2] },
