@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import * as Notifications from 'expo-notifications';
@@ -6,10 +7,14 @@ import { FEATURES } from '@/constants/features';
 import { useSession } from '@/context/session-context';
 import { useAcademic } from '@/context/academic-context';
 import { usePlanner } from '@/context/planner-context';
-import { notificationsSupported, syncLectureReminders } from '@/services/notifications';
+import { useLectures } from '@/context/lectures-context';
+import { useProgress } from '@/context/progress-context';
+import { loadCompanion, markSchoolAsked, useCompanion } from '@/services/companion';
+import { notificationsSupported, syncCompanionNotes, syncLectureReminders } from '@/services/notifications';
 import { useFlag } from '@/services/feature-flags';
 import { saveAcademicProfile } from '@/services/academic-api';
-import { buildStudyPlan } from '@/utils/planner';
+import { classesPaused, planCompanion } from '@/utils/companion';
+import { buildStudyPlan, localDateKey } from '@/utils/planner';
 import { openMeeting } from '@/utils/meeting-link';
 
 /**
@@ -26,6 +31,43 @@ export function ReminderSync() {
   // Phase 2: Zuri's server sends class reminders (at the profile's lead time, honouring
   // quiet hours, cancellations and moves). Then the phone mustn't schedule its own too.
   const serverReminders = useFlag('proactive_worker');
+  const companion = useCompanion();
+  const { lectures, loaded: lecturesReady } = useLectures();
+  const { events, loaded: eventsReady } = useProgress();
+  const level = state.preferences.companionLevel ?? 'full';
+  const classChecks = state.preferences.classCheckIns !== false;
+
+  // Coming back to the app is a visit: the plan starts again from now.
+  const [visit, setVisit] = useState(0);
+  useEffect(() => {
+    loadCompanion();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setVisit((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+
+  const planned = useRef('');
+  useEffect(() => {
+    if (!notificationsSupported || !hydrated || !companion || !lecturesReady || !eventsReady) return;
+    const timer = setTimeout(() => {
+      const notes = role === 'student'
+        ? planCompanion({ now: new Date(), level, classChecks, state: companion, timetable: state.timetable, courses: state.courses, lectures, events })
+        : [];
+      const asks = notes.find((n) => n.id.startsWith('zuri-school-'));
+      if (asks) markSchoolAsked(localDateKey(asks.at));
+      const key = JSON.stringify(notes);
+      if (planned.current === key) return;
+      syncCompanionNotes(notes)
+        // Nothing scheduled usually means no permission yet: try again next time.
+        .then((n) => { planned.current = n || !notes.length ? key : ''; })
+        .catch((e) => console.warn('Companion sync failed', e));
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [visit, hydrated, companion, lecturesReady, eventsReady, role, level, classChecks, state.timetable, state.courses, lectures, events]);
+
+  // On a break, strike or exams, weekly class reminders stop too.
+  const onBreak = !!companion && classesPaused(companion, localDateKey(new Date()));
 
   // Keep the server's reminder lead time in step with the app setting.
   useEffect(() => {
@@ -39,7 +81,7 @@ export function ReminderSync() {
     // Wait for a pause so rapid edits (ticking steps) reschedule once.
     const timer = setTimeout(() => {
     syncLectureReminders({
-      enabled: student && lectureReminders && !serverReminders,
+      enabled: student && lectureReminders && !serverReminders && !onBreak,
       leadMinutes: reminderLeadMinutes,
       timetable: state.timetable,
       courses: state.courses,
@@ -50,13 +92,19 @@ export function ReminderSync() {
     }).catch((e) => console.warn('Reminder sync failed', e));
     }, 800);
     return () => clearTimeout(timer);
-  }, [hydrated, plannerReady, role, lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, studyReminders, studyHour, weeklyStudyHours, state.timetable, state.courses, assessments, serverReminders]);
+  }, [hydrated, plannerReady, role, lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, studyReminders, studyHour, weeklyStudyHours, state.timetable, state.courses, assessments, serverReminders, onBreak]);
 
   useEffect(() => {
     if (!notificationsSupported) return;
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data ?? {};
-      if (data.type === 'daily_recap') {
+      if (typeof data.href === 'string' && data.href.startsWith('/companion')) {
+        router.push(data.href as Href);
+      } else if (data.type === 'class_word' && typeof data.slot_id === 'string') {
+        // Server push: classmates say the class is off or has moved.
+        const date = typeof data.date === 'string' ? data.date : '';
+        router.push({ pathname: '/companion/check-in', params: { serverSlotId: data.slot_id, date } } as unknown as Href);
+      } else if (data.type === 'daily_recap') {
         // Server push "Your day in class" (online classes).
         const date = typeof data.date === 'string' ? data.date : '';
         router.push({ pathname: '/daily-recap', params: date ? { date } : {} } as unknown as Href);

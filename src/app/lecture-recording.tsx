@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, StatusBar, ActivityIndicator, Platform, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { setRecordingBusy } from '@/services/recording/busy';
+import { noteRecordingStarted } from '@/services/companion';
 import { useRouter, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -227,6 +228,11 @@ export default function LectureRecordingScreen() {
       setPhase('error');
     }
   };
+
+  // Recording a class answers "is it holding?".
+  useEffect(() => {
+    if (phase === 'recording' && !isLecturer) noteRecordingStarted(state.timetable, params.courseId);
+  }, [phase, isLecturer, state.timetable, params.courseId]);
 
   // Quick record: start as soon as the microphone is allowed.
   const autoStarted = useRef(false);

@@ -43,6 +43,8 @@ export default function YouScreen() {
   }, [events]);
 
   const profile: Row[] = [
+    { icon: 'sunny-outline', title: 'Today with Zuri', subtitle: 'A question, a fact and a challenge for today', href: '/companion' },
+    { icon: 'stats-chart-outline', title: 'Your week', subtitle: 'What you studied, what’s strong and what to try next', href: '/companion/week' },
     { icon: 'school-outline', title: 'Academic profile', subtitle: `${state.department} · ${state.level} · ${state.semester}`, href: '/profile/academic' },
     { icon: 'analytics-outline', title: 'Learning profile', subtitle: 'Strengths, growth areas and study habits', href: '/profile/learning' },
     { icon: 'flag-outline', title: 'Goals', subtitle: `Target ${p.targetGpa} · ${state.goals.filter((g) => !g.done).length} open goals`, href: '/profile/goals' },
