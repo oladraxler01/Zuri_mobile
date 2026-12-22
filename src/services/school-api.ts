@@ -212,6 +212,19 @@ export function auditLabel(action: string): string {
     student_login_off: 'Switched a student login off',
     student_login_on: 'Switched a student login on',
     student_pin_reset: 'Reset a student’s PIN',
+    person_invited: 'Invited someone by email',
+    invite_accepted: 'Accepted an invitation',
+    invite_cancelled: 'Cancelled an invitation',
+    staff_added: 'Added staff from a file',
+    scores_saved: 'Entered scores',
+    results_published: 'Published results',
+    results_unpublished: 'Unpublished results',
+    record_settings_changed: 'Changed how results or fees work',
+    fee_added: 'Added a fee',
+    fee_removed: 'Removed a fee',
+    payment_recorded: 'Recorded a payment',
+    discount_given: 'Gave a discount',
+    payment_voided: 'Cancelled a receipt',
     parent_code_made: 'Made a code for a parent',
     parent_linked: 'A parent linked to a student',
     parent_unlinked: 'Ended a parent link',
@@ -277,8 +290,9 @@ export const getSchoolOverview = (institutionId: string) => apiRequest<SchoolOve
 export const getSchoolPeople = (institutionId: string) =>
   apiRequest<{ people: SchoolPersonDTO[]; roles: AppointableRole[] }>('/academic/school/people', q(institutionId));
 
+/** Someone without a Zuri account yet is invited by email: the role is waiting when they sign up. */
 export const giveRole = (institutionId: string, r: { email: string; role: string; unit_id?: string; title?: string }) =>
-  apiRequest<SchoolPersonDTO>('/academic/school/people', { method: 'POST', body: { ...r, institution_id: institutionId } });
+  apiRequest<SchoolPersonDTO | { invited: string }>('/academic/school/people', { method: 'POST', body: { ...r, invite: true, institution_id: institutionId } });
 
 export const removeRole = (id: string) => apiRequest(`/academic/school/people/${enc(id)}`, { method: 'DELETE' });
 

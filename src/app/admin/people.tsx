@@ -14,6 +14,7 @@ const ABOUT: Record<string, string> = {
   faculty_admin: 'Runs one faculty: approves its lecturers, hands over courses, answers reviews.',
   department_admin: 'Runs one department: approves its lecturers, hands over courses, answers reviews.',
   registry_officer: 'Sees students, lecturers and courses. Changes nothing.',
+  bursar: 'Sets school fees and records payments. Doesn’t see results.',
 };
 
 /** Who helps run the school, and giving someone a role by email. */
@@ -28,6 +29,7 @@ export default function SchoolPeopleScreen() {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [invited, setInvited] = useState('');
   const [removing, setRemoving] = useState<SchoolPersonDTO | null>(null);
 
   const chosen = data?.roles.find((r) => r.role === role);
@@ -37,8 +39,10 @@ export default function SchoolPeopleScreen() {
   const save = async () => {
     setBusy(true);
     setProblem('');
+    setInvited('');
     try {
-      await giveRole(institutionId!, { email: email.trim(), role, ...(unit ? { unit_id: unit } : {}), ...(title.trim() ? { title: title.trim() } : {}) });
+      const done = await giveRole(institutionId!, { email: email.trim(), role, ...(unit ? { unit_id: unit } : {}), ...(title.trim() ? { title: title.trim() } : {}) });
+      if ('invited' in done) setInvited(done.invited);
       setAdding(false);
       setEmail('');
       setRole('');
@@ -70,7 +74,7 @@ export default function SchoolPeopleScreen() {
       {data && !adding && <Button block icon="person-add-outline" label="Give someone a role" onPress={() => setAdding(true)} />}
       {data && adding && (
         <ListTile title="New role" action={{ label: 'Cancel', onPress: () => setAdding(false) }}>
-          <TextField label="Their email on Zuri" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+          <TextField label="Their email" help="No Zuri account yet? They get an email, and the role is waiting when they sign up." value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
           <Text variant="subhead">Role</Text>
           <View style={styles.chips}>
             {data.roles.map((r) => (
@@ -110,6 +114,11 @@ export default function SchoolPeopleScreen() {
           {!!role && <TextField label="Their title (optional)" help="Your school’s own words, like Rector or Deputy Vice-Chancellor." value={title} onChangeText={setTitle} maxLength={80} />}
           <Button block label="Give role" loading={busy} disabled={!email.trim() || !role || (!!chosen?.unit && !unit)} onPress={save} />
         </ListTile>
+      )}
+      {!!invited && (
+        <Text variant="footnote" color="success" accessibilityLiveRegion="polite">
+          {`Invited ${invited}. Their role is waiting when they sign up with that email.`}
+        </Text>
       )}
       {!!problem && (
         <Text variant="footnote" color="danger" accessibilityLiveRegion="polite">

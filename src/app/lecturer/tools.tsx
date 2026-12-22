@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useLecturer } from '@/context/lecturer-context';
 import { ScreenShell, Grid, Panel, ListRow, Divider, StatusBadge } from '@/components/dashboard';
+import { atSecondary, refreshAccess, useAccess } from '@/services/access-api';
 import type { IoniconName } from '@/types/lecture';
 import { formatDue } from '@/utils/planner';
 import { formatLectureDate } from '@/utils/time';
@@ -13,11 +14,18 @@ import { makeStyles, useTheme } from '@/theme';
 /** Teaching tools: generate quizzes and revision material, assessments, announcements. */
 export default function LecturerToolsScreen() {
   const { courses, quizzes, packs, assessments, announcements } = useLecturer();
+  const access = useAccess();
+  useEffect(() => {
+    if (!access) refreshAccess().catch(() => {});
+  }, [access]);
   const code = (id: string) => courses.find((c) => c.id === id)?.code ?? '';
 
   return (
     <ScreenShell eyebrow="TEACHING TOOLS" title="Tools">
       <Grid min={240}>
+        {atSecondary(access, 'lecturer') && (
+          <Tool icon="ribbon-outline" title="Results" desc="Enter your classes’ scores and comments for the term." onPress={() => router.push('/teach/results' as Href)} />
+        )}
         <Tool
           icon="help-circle-outline"
           title="Generate quiz"

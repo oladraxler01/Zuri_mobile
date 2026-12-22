@@ -23,6 +23,10 @@ import { openMeeting } from '@/utils/meeting-link';
  */
 export function ReminderSync() {
   const { role } = useSession();
+  const roleNow = useRef(role);
+  useEffect(() => {
+    roleNow.current = role;
+  }, [role]);
   const { state, hydrated } = useAcademic();
   const { lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, weeklyStudyHours } = state.preferences;
   const studyReminders = state.preferences.studyReminders !== false;
@@ -122,6 +126,9 @@ export function ReminderSync() {
         router.push('/accounts' as Href);
       } else if (data.type === 'guardian_linked') {
         router.push('/profile/parents' as Href);
+      } else if (data.type === 'results_published' || data.type === 'fee_payment') {
+        // A parent reads their child's; a student their own.
+        router.push((roleNow.current === 'student' && data.type === 'results_published' ? '/profile/results' : '/parent') as Href);
       } else if (data.action_type === 'open_plan') {
         // Server push: the free trial is about to end.
         router.push('/billing' as Href);

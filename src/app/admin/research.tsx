@@ -2,14 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useInstitution } from '@/context/institution-context';
-import { ED, EdPage, Masthead, Rule, PaperRow, edStyles } from '@/components/research/editorial';
+import { EdPage, Masthead, Rule, PaperRow, useEdStyles } from '@/components/research/editorial';
 import { ErrorState } from '@/components/states/state-view';
 import { findInstitution, institutionWorks, type InstitutionInfo, type PaperSort } from '@/services/scholar-api';
 import type { Paper } from '@/types/research';
-import { makeStyles } from '@/theme';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Institutional research search: papers by the university's own authors (OpenAlex). */
 export default function InstitutionResearchScreen() {
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
   const styles = useStyles();
   const { hierarchy, status } = useInstitution();
   const schoolName = hierarchy?.name ?? '';
@@ -64,7 +66,7 @@ export default function InstitutionResearchScreen() {
       />
       <Rule heavy />
       {inst === undefined ? (
-        <ActivityIndicator color={ED.accent} style={{ marginTop: 30 }} />
+        <ActivityIndicator color={colors['accent-text']} style={{ marginTop: 30 }} />
       ) : inst === null ? (
         error ? (
           <ErrorState kind="network" message={error} compact />
@@ -82,23 +84,23 @@ export default function InstitutionResearchScreen() {
               onChangeText={setQuery}
               onSubmitEditing={() => run()}
               placeholder={`Search ${inst.name} research`}
-              placeholderTextColor={ED.muted}
+              placeholderTextColor={colors['text-subtle']}
               returnKeyType="search"
             />
             <Pressable style={styles.go} onPress={() => run()} accessibilityLabel="Search">
-              <Ionicons name="search" size={18} color={ED.paper} />
+              <Ionicons name="search" size={18} color={colors.surface} />
             </Pressable>
           </View>
           <View style={styles.tags}>
             {(['cited', 'newest', 'relevance'] as PaperSort[]).map((s) => (
               <Pressable key={s} style={[edStyles.tag, sort === s && edStyles.tagOn]} onPress={() => setSort(s)}>
-                <Text style={[edStyles.tagText, sort === s && { color: ED.paper }]}>{s === 'cited' ? 'Most cited' : s === 'newest' ? 'Newest' : 'Most relevant'}</Text>
+                <Text style={[edStyles.tagText, sort === s && { color: colors.surface }]}>{s === 'cited' ? 'Most cited' : s === 'newest' ? 'Newest' : 'Most relevant'}</Text>
               </Pressable>
             ))}
           </View>
           {!!error && <ErrorState kind="network" message={error} onRetry={() => run()} compact />}
           {loading ? (
-            <ActivityIndicator color={ED.accent} style={{ marginTop: 20 }} />
+            <ActivityIndicator color={colors['accent-text']} style={{ marginTop: 20 }} />
           ) : (
             <>
               <Text style={edStyles.muted}>{total.toLocaleString()} papers</Text>
@@ -116,7 +118,7 @@ export default function InstitutionResearchScreen() {
 
 const useStyles = makeStyles((t) => ({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3] },
-  go: { width: 46, height: 46, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
+  go: { width: 46, height: 46, backgroundColor: t.colors.text, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
-  credit: { ...t.type.caption, color: ED.muted, textAlign: 'center', marginTop: t.space[3] },
+  credit: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[3] },
 }));

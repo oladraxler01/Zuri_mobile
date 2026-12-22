@@ -4,15 +4,17 @@ import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useResearch } from '@/context/research-context';
-import { ED, EdPage, Masthead, Rule, SectionHead, PaperRow, edStyles } from '@/components/research/editorial';
+import { EdPage, Masthead, Rule, SectionHead, PaperRow, useEdStyles } from '@/components/research/editorial';
 import { ErrorState } from '@/components/states/state-view';
 import { citingPapers, getPaper, referencedPapers } from '@/services/scholar-api';
 import { formatCitation, keyFindings, sentences, STYLE_LABEL } from '@/utils/research';
 import type { CitationStyle, EvidenceStance, Paper } from '@/types/research';
-import { makeStyles } from '@/theme';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Paper reader: metadata, summary, key findings, evidence extraction, citations, related work. */
 export default function PaperScreen() {
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
   const styles = useStyles();
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId?: string }>();
   const research = useResearch();
@@ -44,7 +46,7 @@ export default function PaperScreen() {
   if (!paper) {
     return (
       <EdPage>
-        {error ? <ErrorState kind="network" message={error} compact /> : <ActivityIndicator color={ED.accent} style={{ marginTop: 60 }} />}
+        {error ? <ErrorState kind="network" message={error} compact /> : <ActivityIndicator color={colors['accent-text']} style={{ marginTop: 60 }} />}
       </EdPage>
     );
   }
@@ -66,10 +68,10 @@ export default function PaperScreen() {
       right={
         <>
           <Pressable onPress={() => research.toggleSaved(paper)} hitSlop={10} accessibilityLabel={saved ? 'Unsave' : 'Save'}>
-            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? ED.accent : ED.ink} />
+            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? colors['accent-text'] : colors.text} />
           </Pressable>
           <Pressable onPress={() => setAddOpen(true)} hitSlop={10} accessibilityLabel="Add to project">
-            <Ionicons name="folder-open-outline" size={22} color={ED.ink} />
+            <Ionicons name="folder-open-outline" size={22} color={colors.text} />
           </Pressable>
         </>
       }
@@ -89,7 +91,7 @@ export default function PaperScreen() {
       <View style={styles.actions}>
         {paper.oaUrl ? (
           <Pressable style={edStyles.btn} onPress={() => Linking.openURL(paper.oaUrl!)}>
-            <Ionicons name="reader-outline" size={16} color={ED.paper} />
+            <Ionicons name="reader-outline" size={16} color={colors.surface} />
             <Text style={edStyles.btnText}>Read full text</Text>
           </Pressable>
         ) : null}
@@ -147,7 +149,7 @@ export default function PaperScreen() {
       <View style={styles.tags}>
         {(Object.keys(STYLE_LABEL) as CitationStyle[]).map((s) => (
           <Pressable key={s} style={[edStyles.tag, style === s && edStyles.tagOn]} onPress={() => setStyle(s)}>
-            <Text style={[edStyles.tagText, style === s && { color: ED.paper }]}>{STYLE_LABEL[s]}</Text>
+            <Text style={[edStyles.tagText, style === s && { color: colors.surface }]}>{STYLE_LABEL[s]}</Text>
           </Pressable>
         ))}
       </View>
@@ -157,15 +159,15 @@ export default function PaperScreen() {
         </Text>
       </View>
       <Pressable style={edStyles.btnGhost} onPress={() => Share.share({ message: formatCitation(paper, style) })}>
-        <Ionicons name="share-outline" size={16} color={ED.ink} />
+        <Ionicons name="share-outline" size={16} color={colors.text} />
         <Text style={edStyles.btnGhostText}>Share citation</Text>
       </Pressable>
 
       {/* Related work */}
       <SectionHead title="Cited by (most influential)" />
-      {citing === null ? <ActivityIndicator color={ED.accent} /> : citing.length ? citing.map((p) => <PaperRow key={p.id} paper={p} />) : <Text style={edStyles.muted}>No citing papers found.</Text>}
+      {citing === null ? <ActivityIndicator color={colors['accent-text']} /> : citing.length ? citing.map((p) => <PaperRow key={p.id} paper={p} />) : <Text style={edStyles.muted}>No citing papers found.</Text>}
       <SectionHead title="References (most cited)" />
-      {refs === null ? <ActivityIndicator color={ED.accent} /> : refs.length ? refs.map((p) => <PaperRow key={p.id} paper={p} />) : <Text style={edStyles.muted}>No references listed.</Text>}
+      {refs === null ? <ActivityIndicator color={colors['accent-text']} /> : refs.length ? refs.map((p) => <PaperRow key={p.id} paper={p} />) : <Text style={edStyles.muted}>No references listed.</Text>}
 
       {!!toast && (
         <View style={styles.toast}>
@@ -220,7 +222,7 @@ export default function PaperScreen() {
                   style={styles.projRow}
                   onPress={() => (has ? research.removeSource(proj.id, paper.id) : research.addSource(proj.id, paper))}
                 >
-                  <Ionicons name={has ? 'checkbox' : 'square-outline'} size={22} color={has ? ED.accent : ED.ink} />
+                  <Ionicons name={has ? 'checkbox' : 'square-outline'} size={22} color={has ? colors['accent-text'] : colors.text} />
                   <Text style={styles.projName}>{proj.title}</Text>
                 </Pressable>
               );
@@ -251,26 +253,26 @@ function Meta({ label, value }: { label: string; value: string }) {
 }
 
 const useStyles = makeStyles((t) => ({
-  authors: { ...t.type.subhead, color: ED.inkSoft },
+  authors: { ...t.type.subhead, color: t.colors['text-muted'] },
   metaGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   meta: { width: '50%', paddingVertical: t.space[2] },
-  metaLabel: { ...t.type.eyebrow, color: ED.muted },
-  metaValue: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: ED.ink, marginTop: 2 },
+  metaLabel: { ...t.type.eyebrow, color: t.colors['text-subtle'] },
+  metaValue: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: t.colors.text, marginTop: 2 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3] },
-  picked: { backgroundColor: ED.accentSoft },
+  picked: { backgroundColor: t.colors.tint },
   finding: { flexDirection: 'row', gap: t.space[3] },
-  findingBar: { width: 3, backgroundColor: ED.accent },
+  findingBar: { width: 3, backgroundColor: t.colors['accent-text'] },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
-  citeBox: { borderLeftWidth: 3, borderLeftColor: ED.ink, paddingLeft: t.space[3], paddingVertical: t.space[1] },
-  cite: { fontFamily: 'SourceSerif4_400Regular', fontSize: 14, lineHeight: 21, color: ED.ink },
-  toast: { backgroundColor: ED.ink, padding: t.space[3] },
-  toastText: { ...t.type.caption, color: ED.paper },
+  citeBox: { borderLeftWidth: 3, borderLeftColor: t.colors.text, paddingLeft: t.space[3], paddingVertical: t.space[1] },
+  cite: { fontFamily: 'SourceSerif4_400Regular', fontSize: 14, lineHeight: 21, color: t.colors.text },
+  toast: { backgroundColor: t.colors.text, padding: t.space[3] },
+  toastText: { ...t.type.caption, color: t.colors.surface },
   backdrop: { flex: 1, backgroundColor: t.colors.scrim, justifyContent: 'flex-end' },
-  sheet: { backgroundColor: ED.paper, padding: t.space[6], paddingBottom: t.space[8], gap: t.space[3] },
-  sheetKicker: { ...t.type.eyebrow, color: ED.accent },
-  sheetQuote: { fontFamily: 'SourceSerif4_400Regular', fontSize: 16, lineHeight: 24, color: ED.ink, fontStyle: 'italic' },
-  sheetProject: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: ED.ink },
+  sheet: { backgroundColor: t.colors.surface, padding: t.space[6], paddingBottom: t.space[8], gap: t.space[3] },
+  sheetKicker: { ...t.type.eyebrow, color: t.colors['accent-text'] },
+  sheetQuote: { fontFamily: 'SourceSerif4_400Regular', fontSize: 16, lineHeight: 24, color: t.colors.text, fontStyle: 'italic' },
+  sheetProject: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: t.colors.text },
   stanceRow: { flexDirection: 'row', gap: t.space[2] },
-  projRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
-  projName: { flex: 1, fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: ED.ink },
+  projRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border },
+  projName: { flex: 1, fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: t.colors.text },
 }));

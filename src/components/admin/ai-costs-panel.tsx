@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { useTheme, lightColors, type } from '@/theme';
+import { useTheme, type } from '@/theme';
 import { Panel, Grid, StatTile } from '@/components/dashboard';
 import { useSession } from '@/context/session-context';
 import { apiRequest } from '@/services/api-client';
@@ -78,6 +78,5 @@ export function AICostsPanel() {
 }
 
 const styles = StyleSheet.create({
-  // colour comes from the theme at render time
-  muted: { ...type.footnote, color: lightColors['text-subtle'] },
+  muted: { ...type.footnote },
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StatusBar } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -63,7 +63,6 @@ export default function UpcomingLectureScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={24} color={colors.text} />
@@ -208,7 +207,7 @@ const useStyles = makeStyles((t) => ({
   topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
   scroll: { padding: t.space[5], paddingBottom: t.space[8], maxWidth: 640, width: '100%', alignSelf: 'center' },
   hero: {
-    backgroundColor: t.colors.primary,
+    backgroundColor: t.colors['surface-inverse'],
     borderRadius: t.radius.lg,
     padding: t.space[6],
   },
@@ -226,7 +225,7 @@ const useStyles = makeStyles((t) => ({
   liveDot: { width: 7, height: 7, borderRadius: t.radius.full, backgroundColor: t.colors.danger },
   whenText: { ...t.type.eyebrow, color: t.colors['on-tint'] },
   code: { ...t.type.caption, color: t.colors.accent },
-  title: { ...t.type['title-1'], color: t.colors['on-primary'], marginTop: t.space[1] },
+  title: { ...t.type['title-1'], color: t.colors['text-on-inverse'], marginTop: t.space[1] },
   facts: { marginTop: t.space[4], gap: t.space[2] },
   fact: {
     flexDirection: 'row',

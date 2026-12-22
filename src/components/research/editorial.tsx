@@ -1,38 +1,27 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView, StatusBar } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import type { Paper } from '@/types/research';
-import { lightColors, makeStyles, radius, space, type } from '@/theme';
+import { makeStyles, radius, space, type, useTheme } from '@/theme';
 
 /**
  * The research screens: the same paper, ink and gold as the rest of the app,
  * with serif headlines and hairline rules, a little closer to a journal.
  */
-export const ED = {
-  paper: lightColors.surface,
-  ink: lightColors.text,
-  inkSoft: lightColors['text-muted'],
-  muted: lightColors['text-subtle'],
-  rule: lightColors.border,
-  accent: lightColors['accent-text'],
-  accentSoft: lightColors.tint,
-  card: lightColors['surface-raised'],
-};
-
 export function EdPage({ children, back = true, right, edges = ['top'] }: { children: React.ReactNode; back?: boolean; right?: React.ReactNode; edges?: ('top' | 'bottom')[] }) {
+  const { colors } = useTheme();
   const styles = useStyles();
   return (
     <SafeAreaView edges={edges} style={styles.page}>
-      <StatusBar barStyle="dark-content" />
       {(back || right) && (
         <View style={styles.bar}>
           {back ? (
             <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/research' as Href))} hitSlop={10} accessibilityLabel="Go back">
-              <Ionicons name="arrow-back" size={22} color={ED.ink} />
+              <Ionicons name="arrow-back" size={22} color={colors.text} />
             </Pressable>
           ) : (
             <View />
@@ -48,13 +37,14 @@ export function EdPage({ children, back = true, right, edges = ['top'] }: { chil
 }
 
 export function Masthead({ kicker, title, dek }: { kicker?: string; title: string; dek?: string }) {
+  const { colors } = useTheme();
   const styles = useStyles();
   return (
     <View style={{ marginBottom: 6 }}>
       {!!kicker && <Text style={styles.kicker}>{kicker}</Text>}
       <Text style={styles.title} accessibilityRole="header">
         {title}
-        <Text style={{ color: ED.accent }}>.</Text>
+        <Text style={{ color: colors['accent-text'] }}>.</Text>
       </Text>
       {!!dek && <Text style={styles.dek}>{dek}</Text>}
     </View>
@@ -97,6 +87,7 @@ export function PaperRow({
   right?: React.ReactNode;
   showAbstract?: boolean;
 }) {
+  const { colors } = useTheme();
   const styles = useStyles();
   return (
     <Pressable
@@ -119,7 +110,7 @@ export function PaperRow({
           <Text style={styles.metaText}>Cited by {paper.citedBy.toLocaleString()}</Text>
           {!!paper.oaUrl && (
             <View style={styles.oa}>
-              <Ionicons name="lock-open-outline" size={11} color={ED.accent} />
+              <Ionicons name="lock-open-outline" size={11} color={colors['accent-text']} />
               <Text style={styles.oaText}>Open access</Text>
             </View>
           )}
@@ -130,47 +121,47 @@ export function PaperRow({
   );
 }
 
-export const edStyles = StyleSheet.create({
-  body: { ...type.callout, color: ED.inkSoft },
-  serifBody: { fontFamily: 'SourceSerif4_400Regular', fontSize: 17, lineHeight: 27, color: ED.ink },
-  muted: { ...type.footnote, color: ED.muted },
+export const useEdStyles = makeStyles((t) => ({
+  body: { ...type.callout, color: t.colors['text-muted'] },
+  serifBody: { fontFamily: 'SourceSerif4_400Regular', fontSize: 17, lineHeight: 27, color: t.colors.text },
+  muted: { ...type.footnote, color: t.colors['text-subtle'] },
   input: {
     minHeight: 52,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: lightColors['border-strong'],
-    backgroundColor: ED.card,
+    borderColor: t.colors['border-strong'],
+    backgroundColor: t.colors['surface-raised'],
     ...type.body,
-    color: ED.ink,
+    color: t.colors.text,
     paddingHorizontal: space['4'],
   },
-  btn: { height: 52, borderRadius: radius.md, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
-  btnText: { ...type.headline, color: lightColors['on-primary'] },
-  btnGhost: { height: 52, borderRadius: radius.md, borderWidth: 1, borderColor: ED.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
-  btnGhostText: { ...type.headline, color: ED.ink },
-  tag: { borderWidth: 1, borderColor: ED.rule, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.sm },
-  tagOn: { backgroundColor: ED.ink, borderColor: ED.ink },
-  tagText: { ...type.caption, color: ED.ink },
-});
+  btn: { height: 52, borderRadius: radius.md, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
+  btnText: { ...type.headline, color: t.colors['on-primary'] },
+  btnGhost: { height: 52, borderRadius: radius.md, borderWidth: 1, borderColor: t.colors.text, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
+  btnGhostText: { ...type.headline, color: t.colors.text },
+  tag: { borderWidth: 1, borderColor: t.colors.border, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.sm },
+  tagOn: { backgroundColor: t.colors.primary, borderColor: t.colors.text },
+  tagText: { ...type.caption, color: t.colors.text },
+}));
 
 const useStyles = makeStyles((t) => ({
-  page: { flex: 1, backgroundColor: ED.paper },
+  page: { flex: 1, backgroundColor: t.colors.surface },
   bar: { height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5] },
   scroll: { paddingHorizontal: t.space[5], paddingBottom: 120, maxWidth: 760, width: '100%', alignSelf: 'center', gap: t.space[4] },
-  kicker: { ...t.type.eyebrow, color: ED.accent, marginBottom: t.space[2] },
-  title: { ...t.type.display, color: ED.ink },
-  dek: { ...t.type.callout, color: ED.inkSoft, marginTop: t.space[2] },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: ED.rule },
-  ruleHeavy: { height: 1, backgroundColor: ED.rule },
+  kicker: { ...t.type.eyebrow, color: t.colors['accent-text'], marginBottom: t.space[2] },
+  title: { ...t.type.display, color: t.colors.text },
+  dek: { ...t.type.callout, color: t.colors['text-muted'], marginTop: t.space[2] },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: t.colors.border },
+  ruleHeavy: { height: 1, backgroundColor: t.colors.border },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: t.space[3] },
-  section: { ...t.type.eyebrow, color: ED.muted },
-  sectionAction: { ...t.type.subhead, color: ED.accent },
-  paperRow: { flexDirection: 'row', gap: t.space[3], paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
-  paperTitle: { ...t.type.headline, color: ED.ink },
-  paperBy: { ...t.type.footnote, color: ED.inkSoft, marginTop: t.space[1] },
-  paperAbs: { ...t.type.footnote, color: ED.inkSoft, marginTop: t.space[2] },
+  section: { ...t.type.eyebrow, color: t.colors['text-subtle'] },
+  sectionAction: { ...t.type.subhead, color: t.colors['accent-text'] },
+  paperRow: { flexDirection: 'row', gap: t.space[3], paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border },
+  paperTitle: { ...t.type.headline, color: t.colors.text },
+  paperBy: { ...t.type.footnote, color: t.colors['text-muted'], marginTop: t.space[1] },
+  paperAbs: { ...t.type.footnote, color: t.colors['text-muted'], marginTop: t.space[2] },
   paperMeta: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], marginTop: t.space[2] },
-  metaText: { ...t.type.caption, color: ED.muted },
+  metaText: { ...t.type.caption, color: t.colors['text-subtle'] },
   oa: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },
-  oaText: { ...t.type.caption, color: ED.accent },
+  oaText: { ...t.type.caption, color: t.colors['accent-text'] },
 }));

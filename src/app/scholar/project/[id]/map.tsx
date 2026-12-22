@@ -3,13 +3,15 @@ import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useResearch } from '@/context/research-context';
-import { ED, EdPage, Masthead, Rule, SectionHead, edStyles } from '@/components/research/editorial';
+import { EdPage, Masthead, Rule, SectionHead, useEdStyles } from '@/components/research/editorial';
 import { EmptyState } from '@/components/states/state-view';
 import { connections, deriveThemes, inText } from '@/utils/research';
-import { makeStyles } from '@/theme';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Literature map: themes (clusters of sources) and the strongest links between sources. */
 export default function LiteratureMapScreen() {
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const research = useResearch();
@@ -45,7 +47,7 @@ export default function LiteratureMapScreen() {
                 <Text style={styles.count}>{t.paperIds.length}</Text>
                 {t.custom && (
                   <Pressable onPress={() => research.updateProject(project.id, { themes: project.themes.filter((x) => x !== t.name) })} hitSlop={8} accessibilityLabel="Remove theme">
-                    <Ionicons name="close" size={16} color={ED.muted} />
+                    <Ionicons name="close" size={16} color={colors['text-subtle']} />
                   </Pressable>
                 )}
               </View>
@@ -66,7 +68,7 @@ export default function LiteratureMapScreen() {
             </View>
           ))}
           <View style={styles.addRow}>
-            <TextInput style={[edStyles.input, { flex: 1, fontSize: 16 }]} value={newTheme} onChangeText={setNewTheme} placeholder="Add your own theme" placeholderTextColor={ED.muted} />
+            <TextInput style={[edStyles.input, { flex: 1, fontSize: 16 }]} value={newTheme} onChangeText={setNewTheme} placeholder="Add your own theme" placeholderTextColor={colors['text-subtle']} />
             <Pressable
               style={[styles.addBtn, !newTheme.trim() && { opacity: 0.4 }]}
               disabled={!newTheme.trim()}
@@ -75,7 +77,7 @@ export default function LiteratureMapScreen() {
                 setNewTheme('');
               }}
             >
-              <Ionicons name="add" size={20} color={ED.paper} />
+              <Ionicons name="add" size={20} color={colors.surface} />
             </Pressable>
           </View>
 
@@ -111,19 +113,19 @@ export default function LiteratureMapScreen() {
 }
 
 const useStyles = makeStyles((t) => ({
-  theme: { paddingVertical: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: t.space[2] },
+  theme: { paddingVertical: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border, gap: t.space[2] },
   themeHead: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
-  themeName: { flex: 1, fontFamily: 'SourceSerif4_600SemiBold', fontSize: 18, color: ED.ink },
-  custom: { ...t.type.eyebrow, color: ED.accent },
-  count: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: ED.inkSoft },
-  track: { height: 3, backgroundColor: ED.rule },
-  fill: { height: 3, backgroundColor: ED.accent },
-  member: { ...t.type.footnote, color: ED.inkSoft },
+  themeName: { flex: 1, fontFamily: 'SourceSerif4_600SemiBold', fontSize: 18, color: t.colors.text },
+  custom: { ...t.type.eyebrow, color: t.colors['accent-text'] },
+  count: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: t.colors['text-muted'] },
+  track: { height: 3, backgroundColor: t.colors.border },
+  fill: { height: 3, backgroundColor: t.colors['accent-text'] },
+  member: { ...t.type.footnote, color: t.colors['text-muted'] },
   addRow: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3] },
-  addBtn: { width: 44, height: 44, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
-  hub: { flexDirection: 'row', gap: t.space[4], paddingVertical: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
-  hubN: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 26, color: ED.accent, width: 22 },
-  hubTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, lineHeight: 22, color: ED.ink },
-  link: { paddingVertical: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: 2 },
-  linkPair: { ...t.type.subhead, color: ED.ink },
+  addBtn: { width: 44, height: 44, backgroundColor: t.colors.text, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
+  hub: { flexDirection: 'row', gap: t.space[4], paddingVertical: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border },
+  hubN: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 26, color: t.colors['accent-text'], width: 22 },
+  hubTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, lineHeight: 22, color: t.colors.text },
+  link: { paddingVertical: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border, gap: 2 },
+  linkPair: { ...t.type.subhead, color: t.colors.text },
 }));

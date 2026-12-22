@@ -3,13 +3,17 @@ import { View, Text, Pressable, Share, StyleSheet } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useResearch } from '@/context/research-context';
-import { ED, EdPage, Masthead, Rule, edStyles } from '@/components/research/editorial';
+import { EdPage, Masthead, Rule, useEdStyles } from '@/components/research/editorial';
 import { EmptyState } from '@/components/states/state-view';
 import { formatCitation, STYLE_LABEL } from '@/utils/research';
 import type { CitationStyle } from '@/types/research';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Citation manager: every source in the project, formatted in the chosen style. */
 export default function CitationsScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const research = useResearch();
   const project = research.projects.find((p) => p.id === id);
@@ -25,7 +29,7 @@ export default function CitationsScreen() {
       <View style={styles.tags}>
         {(Object.keys(STYLE_LABEL) as CitationStyle[]).map((s) => (
           <Pressable key={s} style={[edStyles.tag, style === s && edStyles.tagOn]} onPress={() => research.updateProject(project.id, { citationStyle: s })}>
-            <Text style={[edStyles.tagText, style === s && { color: ED.paper }]}>{STYLE_LABEL[s]}</Text>
+            <Text style={[edStyles.tagText, style === s && { color: colors.surface }]}>{STYLE_LABEL[s]}</Text>
           </Pressable>
         ))}
       </View>
@@ -40,12 +44,12 @@ export default function CitationsScreen() {
                 {formatCitation(p, style)}
               </Text>
               <Pressable onPress={() => Share.share({ message: formatCitation(p, style) })} hitSlop={8} accessibilityLabel="Share this citation">
-                <Ionicons name="share-outline" size={16} color={ED.muted} />
+                <Ionicons name="share-outline" size={16} color={colors['text-subtle']} />
               </Pressable>
             </View>
           ))}
           <Pressable style={edStyles.btn} onPress={() => Share.share({ message: all })}>
-            <Ionicons name="share-outline" size={16} color={ED.paper} />
+            <Ionicons name="share-outline" size={16} color={colors.surface} />
             <Text style={edStyles.btnText}>Share all citations</Text>
           </Pressable>
           <Text style={edStyles.muted}>Check author names and capitalisation against your course’s style guide before submitting.</Text>
@@ -55,9 +59,9 @@ export default function CitationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  entry: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
-  cite: { flex: 1, fontFamily: 'SourceSerif4_400Regular', fontSize: 15, lineHeight: 23, color: ED.ink },
-  code: { flex: 1, fontFamily: 'monospace', fontSize: 12, lineHeight: 18, color: ED.ink },
-});
+  entry: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border },
+  cite: { flex: 1, fontFamily: 'SourceSerif4_400Regular', fontSize: 15, lineHeight: 23, color: t.colors.text },
+  code: { flex: 1, fontFamily: 'monospace', fontSize: 12, lineHeight: 18, color: t.colors.text },
+}));

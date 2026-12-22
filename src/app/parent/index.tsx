@@ -52,6 +52,7 @@ function Children() {
       )}
       <ListTile index={(data?.length ?? 0) + 2} title="Account">
         <TileRow icon="swap-horizontal-outline" title="Switch account" meta={user?.email} onPress={() => router.push('/accounts' as Href)} />
+        <TileRow icon="contrast-outline" title="Appearance" meta="Light, dark, or the same as your phone" onPress={() => router.push('/settings/appearance' as Href)} />
         <TileRow icon="person-circle-outline" title="Account settings" meta="Password, sign-in, delete account" onPress={() => router.push('/settings/account' as Href)} />
       </ListTile>
       <Button

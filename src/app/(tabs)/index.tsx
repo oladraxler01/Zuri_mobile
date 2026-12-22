@@ -4,7 +4,6 @@ import {
   Text,
   Pressable,
   ScrollView,
-  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -118,7 +117,6 @@ function AcademicHomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       {/* Top Navigation Header */}
       <View style={styles.header}>

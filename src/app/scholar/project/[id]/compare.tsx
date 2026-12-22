@@ -3,13 +3,15 @@ import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useResearch } from '@/context/research-context';
-import { ED, EdPage, Masthead, Rule, SectionHead, edStyles } from '@/components/research/editorial';
+import { EdPage, Masthead, Rule, SectionHead, useEdStyles } from '@/components/research/editorial';
 import { EmptyState } from '@/components/states/state-view';
 import { inText, keyFindings } from '@/utils/research';
-import { makeStyles } from '@/theme';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Compare 2–3 sources side by side. */
 export default function CompareSourcesScreen() {
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
   const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const research = useResearch();
@@ -49,7 +51,7 @@ export default function CompareSourcesScreen() {
             const on = chosen.some((c) => c.id === p.id);
             return (
               <Pressable key={p.id} style={styles.pickRow} onPress={() => toggle(p.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
-                <Ionicons name={on ? 'checkbox' : 'square-outline'} size={20} color={on ? ED.accent : ED.ink} />
+                <Ionicons name={on ? 'checkbox' : 'square-outline'} size={20} color={on ? colors['accent-text'] : colors.text} />
                 <Text style={styles.pickTitle} numberOfLines={1}>
                   {inText(p)} {p.title}
                 </Text>
@@ -98,13 +100,13 @@ export default function CompareSourcesScreen() {
 
 const useStyles = makeStyles((t) => ({
   pickRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2] },
-  pickTitle: { ...t.type.footnote, flex: 1, color: ED.ink },
-  tr: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
+  pickTitle: { ...t.type.footnote, flex: 1, color: t.colors.text },
+  tr: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border },
   th: { paddingVertical: t.space[3], paddingRight: t.space[3] },
   td: { paddingVertical: t.space[3], paddingRight: t.space[3] },
   labelCol: { width: 100 },
   col: { width: 220 },
-  colTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 15, lineHeight: 20, color: ED.ink },
-  rowLabel: { ...t.type.eyebrow, color: ED.muted },
-  cell: { ...t.type.footnote, color: ED.ink },
+  colTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 15, lineHeight: 20, color: t.colors.text },
+  rowLabel: { ...t.type.eyebrow, color: t.colors['text-subtle'] },
+  cell: { ...t.type.footnote, color: t.colors.text },
 }));

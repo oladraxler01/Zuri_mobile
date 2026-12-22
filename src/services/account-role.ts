@@ -21,6 +21,7 @@ export const SCHOOL_ADMIN_ROLES = new Set([
   'department_admin',
   'faculty_admin',
   'registry_officer',
+  'bursar',
   'super_admin',
   'admin',
 ]);

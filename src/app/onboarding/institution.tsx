@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   FlatList,
-  StatusBar,
   Alert,
   Platform,
 } from 'react-native';
@@ -128,7 +127,6 @@ export default function InstitutionSelectScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       {/* Top App Bar */}
       <View style={styles.header}>

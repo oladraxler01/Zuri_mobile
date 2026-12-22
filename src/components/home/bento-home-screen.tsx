@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { useAcademic } from '@/context/academic-context';
@@ -59,7 +58,6 @@ export function BentoHomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
       {!ready ? (
         <BentoHomeSkeleton />
       ) : (

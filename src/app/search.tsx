@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StatusBar, type TextInputInstance } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView,type TextInputInstance } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -61,7 +61,6 @@ export default function GlobalSearchScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.bar}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Close search">
           <Ionicons name="arrow-back" size={24} color={colors.text} />

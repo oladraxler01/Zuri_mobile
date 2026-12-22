@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Text, TextInput, StyleSheet, Pressable, ScrollView, Platform, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Pressable, ScrollView, Platform,ActivityIndicator } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -67,7 +67,6 @@ export default function ForgotPasswordScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <Pressable onPress={back} style={styles.back} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={size['icon-lg']} color={colors.text} />

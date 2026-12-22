@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, StatusBar, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   darkColors,
@@ -14,13 +14,8 @@ import {
   type ShadowName,
 } from './tokens';
 
-/**
- * Dark mode stays off until every screen in the student loop is on tokens
- * (docs/MOBILE_ROADMAP.md Phase 0; design system migration step 4). Until
- * then useTheme() always returns the light theme, whatever the system or the
- * saved preference says, so migrated and unmigrated screens look the same.
- */
-export const DARK_MODE_ENABLED = false;
+/** Every screen takes its colours from the theme. False puts everyone back on light. */
+export const DARK_MODE_ENABLED = true;
 
 export type AppearancePreference = 'system' | 'light' | 'dark';
 export type ColorScheme = 'light' | 'dark';
@@ -94,12 +89,26 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const scheme = resolveScheme(preference, system);
+  // The keyboard, date pickers and share sheet are the phone's own: tell it what was chosen.
+  useEffect(() => {
+    if (!DARK_MODE_ENABLED) return;
+    try {
+      Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference);
+    } catch {
+      // Not on web: the app's own colours are enough there.
+    }
+  }, [preference]);
   const value = useMemo(
     () => ({ theme: scheme === 'dark' ? DARK : LIGHT, preference, setPreference }),
     [scheme, preference, setPreference],
   );
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+      {children}
+    </ThemeContext.Provider>
+  );
 }
 
 /**

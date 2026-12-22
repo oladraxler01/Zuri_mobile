@@ -109,8 +109,9 @@ export function InstitutionProvider({ children }: { children: React.ReactNode })
       setAllowed(may);
       const [h, cs, ls, rq, ov] = await Promise.all([
         getHierarchy(id).catch(() => null),
-        getSchoolCourses(id),
-        getSchoolLecturers(id),
+        // A bursar sees neither.
+        may.has('courses.view') ? getSchoolCourses(id) : [],
+        may.has('staff.view') ? getSchoolLecturers(id) : [],
         may.has('staff.approve') ? getLecturerRequests(id).catch(() => []) : [],
         may.has('overview.view') ? getSchoolOverview(id) : null,
       ]);

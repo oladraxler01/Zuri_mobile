@@ -44,7 +44,7 @@ export function OfflineBanner() {
       style={[styles.banner, { paddingTop: insets.top + 8 }, online && styles.online, style]}
       accessibilityLiveRegion="polite"
     >
-      <Ionicons name={online ? 'cloud-done-outline' : 'cloud-offline-outline'} size={16} color={colors['on-primary']} />
+      <Ionicons name={online ? 'cloud-done-outline' : 'cloud-offline-outline'} size={16} color={colors['text-on-inverse']} />
       <Text style={styles.text}>
         {online ? 'Back online' : 'You’re offline. Your changes are saved and will upload automatically.'}
       </Text>
@@ -71,7 +71,7 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.success,
   },
   text: { ...t.type.caption,
-    color: t.colors['on-primary'],
+    color: t.colors['text-on-inverse'],
     flexShrink: 1,
   },
 }));

@@ -7,7 +7,7 @@ import { ScreenShell, Panel, StatusBadge } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
 import { FACULTY_OPTIONS } from '@/constants/course-catalogue';
 import { looksLikeMatric } from '@/utils/validation';
-import { lightColors, makeStyles, useTheme } from '@/theme';
+import { makeStyles, useTheme } from '@/theme';
 
 const LEVELS = ['100L', '200L', '300L', '400L', '500L'];
 
@@ -84,7 +84,7 @@ export default function AcademicProfileScreen() {
 
       {!!error && <Text style={styles.error}>{error}</Text>}
       <Pressable style={styles.primary} onPress={save}>
-        <Ionicons name="checkmark" size={18} color={lightColors['on-primary']} />
+        <Ionicons name="checkmark" size={18} color={colors['on-primary']} />
         <Text style={styles.primaryText}>Save changes</Text>
       </Pressable>
     </ScreenShell>

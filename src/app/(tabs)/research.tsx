@@ -7,11 +7,13 @@ import { useResearch } from '@/context/research-context';
 import { useAcademic } from '@/context/academic-context';
 import { useNetwork } from '@/context/network-context';
 import { PreviewBanner } from '@/components/preview-banner';
-import { ED, EdPage, Masthead, SectionHead, PaperRow, edStyles } from '@/components/research/editorial';
-import { makeStyles } from '@/theme';
+import { EdPage, Masthead, SectionHead, PaperRow, useEdStyles } from '@/components/research/editorial';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Research home: search the literature, your projects, saved papers. */
 export default function ResearchHomeScreen() {
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
   const styles = useStyles();
   const { projects, saved, papers } = useResearch();
   const { state } = useAcademic();
@@ -24,7 +26,7 @@ export default function ResearchHomeScreen() {
   const search = (q: string) => q.trim() && router.push({ pathname: '/scholar/search', params: { q: q.trim() } } as any);
 
   return (
-    <EdPage back={false} right={<Pressable onPress={() => router.push('/scholar/library' as Href)} hitSlop={10} accessibilityLabel="Library"><Ionicons name="library-outline" size={22} color={ED.ink} /></Pressable>}>
+    <EdPage back={false} right={<Pressable onPress={() => router.push('/scholar/library' as Href)} hitSlop={10} accessibilityLabel="Library"><Ionicons name="library-outline" size={22} color={colors.text} /></Pressable>}>
       <Masthead kicker="ZURI RESEARCH" title="Research" dek="Search millions of scholarly papers, collect evidence into projects, and draft a synthesis with every source cited." />
       <PreviewBanner message="Search is live. Projects stay on this phone, and syntheses quote your sources rather than writing new text." style={{ marginBottom: 12 }} />
 
@@ -35,11 +37,11 @@ export default function ResearchHomeScreen() {
           onChangeText={setQuery}
           onSubmitEditing={() => search(query)}
           placeholder="Search papers, authors, topics"
-          placeholderTextColor={ED.muted}
+          placeholderTextColor={colors['text-subtle']}
           returnKeyType="search"
         />
         <Pressable onPress={() => search(query)} style={styles.go} accessibilityLabel="Search">
-          <Ionicons name="arrow-forward" size={20} color={ED.paper} />
+          <Ionicons name="arrow-forward" size={20} color={colors.surface} />
         </Pressable>
       </View>
       {!isOnline && <Text style={edStyles.muted}>You’re offline. Saved papers and projects still open; searching needs a connection.</Text>}
@@ -87,11 +89,11 @@ const useStyles = makeStyles((t) => ({
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], marginTop: t.space[2] },
   go: { width: 52, height: 52, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.md },
   suggest: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
-  empty: { backgroundColor: ED.card, borderRadius: t.radius.lg, boxShadow: t.shadows.card, padding: t.space[4], gap: t.space[2] },
-  emptyTitle: { ...t.type['title-2'], color: ED.ink },
-  project: { backgroundColor: ED.card, borderRadius: t.radius.lg, boxShadow: t.shadows.card, padding: t.space[4], gap: t.space[1] },
-  projectTitle: { ...t.type['title-2'], color: ED.ink },
-  projectQ: { ...t.type.callout, color: ED.inkSoft },
-  projectMeta: { ...t.type.caption, color: ED.muted },
-  credit: { ...t.type.caption, color: ED.muted, textAlign: 'center', marginTop: t.space[4] },
+  empty: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, boxShadow: t.shadows.card, padding: t.space[4], gap: t.space[2] },
+  emptyTitle: { ...t.type['title-2'], color: t.colors.text },
+  project: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, boxShadow: t.shadows.card, padding: t.space[4], gap: t.space[1] },
+  projectTitle: { ...t.type['title-2'], color: t.colors.text },
+  projectQ: { ...t.type.callout, color: t.colors['text-muted'] },
+  projectMeta: { ...t.type.caption, color: t.colors['text-subtle'] },
+  credit: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[4] },
 }));
