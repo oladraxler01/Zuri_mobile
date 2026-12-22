@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, StatusBar, type TextInputInstance } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, StatusBar, type TextInputInstance } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
@@ -15,11 +13,14 @@ import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/states/state-view';
 import { globalSearch, RESULT_GROUPS, type ResultKind } from '@/utils/global-search';
 import { loadJSON, saveJSON } from '@/utils/storage';
+import { makeStyles, useTheme } from '@/theme';
 
 const RECENT_KEY = 'lexi.recent-searches.v1';
 
 /** Global search across courses, deadlines, topics, lectures, materials and their contents. */
 export default function GlobalSearchScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { state } = useAcademic();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
@@ -63,10 +64,10 @@ export default function GlobalSearchScreen() {
       <StatusBar barStyle="dark-content" />
       <View style={styles.bar}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Close search">
-          <Ionicons name="arrow-back" size={24} color={UI.ink} />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <View style={styles.inputWrap}>
-          <Ionicons name="search" size={16} color={UI.muted} />
+          <Ionicons name="search" size={16} color={colors['text-subtle']} />
           <TextInput
             ref={inputRef}
             style={styles.input}
@@ -77,13 +78,13 @@ export default function GlobalSearchScreen() {
             }}
             onSubmitEditing={() => remember(query)}
             placeholder="Search courses, topics, lectures, notes…"
-            placeholderTextColor={UI.muted}
+            placeholderTextColor={colors['text-subtle']}
             autoFocus
             returnKeyType="search"
           />
           {!!query && (
             <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear">
-              <Ionicons name="close-circle" size={16} color={UI.muted} />
+              <Ionicons name="close-circle" size={16} color={colors['text-subtle']} />
             </Pressable>
           )}
         </View>
@@ -115,7 +116,7 @@ export default function GlobalSearchScreen() {
               </View>
               {recent.map((r) => (
                 <Pressable key={r} style={styles.recent} onPress={() => setQuery(r)}>
-                  <Ionicons name="time-outline" size={16} color={UI.muted} />
+                  <Ionicons name="time-outline" size={16} color={colors['text-subtle']} />
                   <Text style={styles.recentText}>{r}</Text>
                 </Pressable>
               ))}
@@ -147,7 +148,7 @@ export default function GlobalSearchScreen() {
                       accessibilityRole="button"
                     >
                       <View style={styles.icon}>
-                        <Ionicons name={r.icon} size={17} color={UI.ink} />
+                        <Ionicons name={r.icon} size={17} color={colors.text} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.title, r.kind === 'quote' && styles.quote]} numberOfLines={r.kind === 'quote' ? 3 : 2}>
@@ -169,24 +170,24 @@ export default function GlobalSearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 10 },
-  inputWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 46, borderRadius: 23, borderWidth: 1, borderColor: UI.border, backgroundColor: UI.card, paddingHorizontal: 16 },
-  input: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 15, color: UI.ink },
-  chips: { gap: 8, paddingHorizontal: 20, paddingBottom: 10 },
-  scroll: { padding: 20, paddingTop: 6, paddingBottom: 48, maxWidth: 680, width: '100%', alignSelf: 'center' },
-  group: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginBottom: 8 },
-  card: { backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, paddingHorizontal: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  rowBorder: { borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  icon: { width: 34, height: 34, borderRadius: 10, backgroundColor: UI.cardMuted, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  quote: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, fontStyle: 'italic', color: UI.inkSoft },
-  subtitle: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingHorizontal: t.space[5], paddingVertical: t.space[3] },
+  inputWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[2], height: 46, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors['surface-raised'], paddingHorizontal: t.space[4] },
+  input: { ...t.type.callout, flex: 1, color: t.colors.text },
+  chips: { gap: t.space[2], paddingHorizontal: t.space[5], paddingBottom: t.space[3] },
+  scroll: { padding: t.space[5], paddingTop: t.space[2], paddingBottom: t.space[12], maxWidth: 680, width: '100%', alignSelf: 'center' },
+  group: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginBottom: t.space[2] },
+  card: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingHorizontal: t.space[4] , boxShadow: t.shadows.card },
+  row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] },
+  rowBorder: { borderTopWidth: 1, borderTopColor: t.colors.border },
+  icon: { width: 34, height: 34, borderRadius: t.radius.md, backgroundColor: t.colors['surface-sunken'], alignItems: 'center', justifyContent: 'center' },
+  title: { ...t.type.subhead, color: t.colors.text },
+  quote: { ...t.type.footnote, fontStyle: 'italic', color: t.colors['text-muted'] },
+  subtitle: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
   recentHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  clear: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.amber },
-  recent: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  recentText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, color: UI.ink },
-  hint: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.muted, textAlign: 'center', marginTop: 24 },
-});
+  clear: { ...t.type.caption, color: t.colors['accent-text'] },
+  recent: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] },
+  recentText: { ...t.type.callout, color: t.colors.text },
+  hint: { ...t.type.footnote, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[6] },
+}));

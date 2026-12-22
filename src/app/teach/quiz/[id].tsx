@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { ScreenShell, Panel, StatusBadge } from '@/components/dashboard';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/states/state-view';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Review a generated quiz: rename, keep or drop questions, see answers, publish. */
 export default function QuizReviewScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { quizzes, courses, saveQuiz, deleteQuiz } = useLecturer();
   const quiz = quizzes.find((q) => q.id === id);
@@ -44,7 +45,7 @@ export default function QuizReviewScreen() {
     <ScreenShell back eyebrow={`${course?.code ?? ''} · REVIEW QUIZ`} title="Review questions" edges={['top', 'bottom']}>
       <Panel>
         <Text style={styles.label}>QUIZ TITLE</Text>
-        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholderTextColor={UI.muted} />
+        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholderTextColor={colors['text-subtle']} />
         <View style={styles.metaRow}>
           <Text style={styles.meta}>{quiz.source}</Text>
           <StatusBadge status={quiz.status === 'published' ? 'good' : 'warning'} label={quiz.status === 'published' ? 'Published' : 'Draft'} />
@@ -67,7 +68,7 @@ export default function QuizReviewScreen() {
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={`Include question ${idx + 1}`}
               >
-                <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? UI.success : UI.muted} />
+                <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.success : colors['text-subtle']} />
               </Pressable>
               <Pressable style={{ flex: 1 }} onPress={() => setOpen(open === q.id ? null : q.id)}>
                 <Text style={styles.qText}>
@@ -82,9 +83,9 @@ export default function QuizReviewScreen() {
                     <Ionicons
                       name={oi === q.correctIndex ? 'checkmark-circle' : 'ellipse-outline'}
                       size={16}
-                      color={oi === q.correctIndex ? UI.success : UI.muted}
+                      color={oi === q.correctIndex ? colors.success : colors['text-subtle']}
                     />
-                    <Text style={[styles.optText, oi === q.correctIndex && { color: UI.ink, fontFamily: ZuriFonts.labelSmBold }]}>{o}</Text>
+                    <Text style={[styles.optText, oi === q.correctIndex && { color: colors.text, fontFamily: 'Inter_600SemiBold' }]}>{o}</Text>
                   </View>
                 ))}
                 {!!q.explanation && <Text style={styles.explain}>{q.explanation}</Text>}
@@ -96,7 +97,7 @@ export default function QuizReviewScreen() {
 
       <View style={styles.actions}>
         <Pressable style={[styles.primary, kept.size === 0 && { opacity: 0.4 }]} disabled={kept.size === 0} onPress={() => save('published')}>
-          <Ionicons name="paper-plane-outline" size={18} color="#fff" />
+          <Ionicons name="paper-plane-outline" size={18} color={colors['on-primary']} />
           <Text style={styles.primaryText}>{quiz.status === 'published' ? 'Update published quiz' : 'Publish to students'}</Text>
         </Pressable>
         <Pressable style={styles.secondary} onPress={() => save('draft')}>
@@ -125,35 +126,33 @@ export default function QuizReviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginBottom: 8 },
-  input: {
+const useStyles = makeStyles((t) => ({
+  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginBottom: t.space[2] },
+  input: { ...t.type.subhead,
     height: 48,
-    borderRadius: 12,
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.bg,
-    paddingHorizontal: 14,
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 15,
-    color: UI.ink,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surface,
+    paddingHorizontal: t.space[4],
+    color: t.colors.text,
   },
-  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
-  meta: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted },
-  count: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.muted },
-  q: { backgroundColor: UI.card, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 14 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: t.space[3] },
+  meta: { ...t.type.caption, flex: 1, color: t.colors['text-subtle'] },
+  count: { ...t.type.caption, color: t.colors['text-subtle'] },
+  q: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4] , boxShadow: t.shadows.card },
   qOff: { opacity: 0.55 },
-  qHead: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  qText: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, lineHeight: 21, color: UI.ink },
-  answers: { marginTop: 10, marginLeft: 34, gap: 6 },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  optText: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.inkSoft },
-  explain: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: UI.muted, marginTop: 4 },
-  actions: { gap: 10, marginTop: 8 },
-  primary: { height: 52, borderRadius: 26, backgroundColor: UI.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-  secondary: { height: 52, borderRadius: 26, borderWidth: 1, borderColor: UI.border, alignItems: 'center', justifyContent: 'center' },
-  secondaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  delete: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.error },
-  note: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, textAlign: 'center' },
-});
+  qHead: { flexDirection: 'row', gap: t.space[3], alignItems: 'flex-start' },
+  qText: { ...t.type.subhead, color: t.colors.text },
+  answers: { marginTop: t.space[3], marginLeft: t.space[8], gap: t.space[2] },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+  optText: { ...t.type.footnote, flex: 1, color: t.colors['text-muted'] },
+  explain: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: t.space[1] },
+  actions: { gap: t.space[3], marginTop: t.space[2] },
+  primary: { height: 52, borderRadius: t.radius.md, backgroundColor: t.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space[2] },
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  secondary: { height: 52, borderRadius: t.radius.full, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center' },
+  secondaryText: { ...t.type.subhead, color: t.colors.text },
+  delete: { ...t.type.subhead, color: t.colors.danger },
+  note: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center' },
+}));

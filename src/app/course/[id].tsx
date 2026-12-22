@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, type ScrollViewInstance } from 'react-native';
+import { View, Text, Pressable, ScrollView, StatusBar, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { FEATURES } from '@/constants/features';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useAcademic, type TimetableSlot } from '@/context/academic-context';
@@ -25,6 +23,7 @@ import { MasteryMap } from '@/components/academic/mastery-map';
 import { ClassEditorSheet } from '@/components/academic/class-editor-sheet';
 import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
 import { describeStart, formatDuration, upcomingClasses } from '@/utils/time';
+import { makeStyles, useTheme } from '@/theme';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
@@ -49,6 +48,8 @@ const DAY_NAME: Record<TimetableSlot['day'], string> = {
 };
 
 export default function CourseDetailScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string; tab?: string }>();
   const [fontsLoaded] = useZuriFonts();
@@ -134,17 +135,17 @@ export default function CourseDetailScreen() {
       <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color={UI.ink} />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Pressable onPress={record} hitSlop={10} style={styles.recordPill} accessibilityLabel="Record a lecture">
-          <Ionicons name="mic" size={14} color="#fff" />
+          <Ionicons name="mic" size={14} color={colors['on-primary']} />
           <Text style={styles.recordPillText}>Record</Text>
         </Pressable>
       </View>
 
       {/* Header */}
       <View style={styles.header}>
-        <View style={[styles.codePill, { backgroundColor: course.color ?? UI.ink }]}>
+        <View style={[styles.codePill, { backgroundColor: course.color ?? colors.primary }]}>
           <Text style={styles.codePillText}>{course.code}</Text>
         </View>
         <Text style={styles.title}>{course.title}</Text>
@@ -167,13 +168,13 @@ export default function CourseDetailScreen() {
           accessibilityLabel={`Ask Zuri about ${course.code}`}
         >
           <View style={styles.askIcon}>
-            <Ionicons name="sparkles" size={18} color={UI.ink} />
+            <Ionicons name="sparkles" size={18} color={colors.text} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.askTitle}>Ask Zuri about {course.code}</Text>
             <Text style={styles.askSub}>Answers from your lectures and notes for this course</Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color="#ffffff" />
+          <Ionicons name="chevron-forward" size={18} color={colors['on-primary']} />
         </Pressable>
       </View>
 
@@ -187,7 +188,7 @@ export default function CourseDetailScreen() {
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === t.key }}
           >
-            <Text style={[styles.tabText, tab === t.key && { color: '#fff' }]}>{t.label}</Text>
+            <Text style={[styles.tabText, tab === t.key && { color: colors['on-primary'] }]}>{t.label}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -220,7 +221,7 @@ export default function CourseDetailScreen() {
                   <Text style={styles.standingBig}>{overall === null ? '—' : `${overall}%`}</Text>
                   <Text style={styles.cardMeta}>{overall === null ? 'Take a lecture quiz to measure mastery' : 'average mastery across tested topics'}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={UI.muted} />
+                <Ionicons name="chevron-forward" size={18} color={colors['text-subtle']} />
               </View>
               <View style={styles.standingRow}>
                 <Text style={styles.standingItem}>
@@ -249,7 +250,7 @@ export default function CourseDetailScreen() {
               >
                 <View style={styles.rowBetween}>
                   <Text style={styles.cardTitle}>{describeStart(next)}</Text>
-                  <Ionicons name="chevron-forward" size={18} color={UI.muted} />
+                  <Ionicons name="chevron-forward" size={18} color={colors['text-subtle']} />
                 </View>
                 <Text style={styles.cardMeta}>
                   {DAY_NAME[next.slot.day]} · {next.slot.startTime} – {next.slot.endTime}
@@ -281,7 +282,7 @@ export default function CourseDetailScreen() {
               </>
             ) : (
               <View style={[styles.card, { alignItems: 'center', paddingVertical: 24 }]}>
-                <Ionicons name="mic-outline" size={24} color={UI.amber} />
+                <Ionicons name="mic-outline" size={24} color={colors['accent-text']} />
                 <Text style={[styles.cardMeta, { textAlign: 'center', marginVertical: 8 }]}>
                   No lectures recorded for {course.code} yet.
                 </Text>
@@ -315,7 +316,7 @@ export default function CourseDetailScreen() {
             }}
             accessibilityRole="button"
           >
-            <Ionicons name="add-circle-outline" size={18} color={UI.ink} />
+            <Ionicons name="add-circle-outline" size={18} color={colors.text} />
             <Text style={styles.inlineActionText}>Add a class for {course.code}</Text>
           </Pressable>
         )}
@@ -336,7 +337,7 @@ export default function CourseDetailScreen() {
                       {s.startTime} – {s.endTime}
                     </Text>
                     <View style={styles.venueRow}>
-                      <Ionicons name="location-outline" size={14} color={UI.muted} />
+                      <Ionicons name="location-outline" size={14} color={colors['text-subtle']} />
                       <Text style={styles.cardMeta}>{s.venue}</Text>
                     </View>
                   </View>
@@ -348,7 +349,7 @@ export default function CourseDetailScreen() {
                       accessibilityLabel={`Join the ${s.day} ${s.startTime} class on ${meetingPlatform(s.meetingUrl)}`}
                       style={styles.editSlot}
                     >
-                      <Ionicons name="videocam-outline" size={19} color={UI.ink} />
+                      <Ionicons name="videocam-outline" size={19} color={colors.text} />
                     </Pressable>
                   ) : null}
                   <Pressable
@@ -361,9 +362,9 @@ export default function CourseDetailScreen() {
                     accessibilityLabel={`Edit the ${s.day} ${s.startTime} class`}
                     style={styles.editSlot}
                   >
-                    <Ionicons name="create-outline" size={18} color={UI.ink} />
+                    <Ionicons name="create-outline" size={18} color={colors.text} />
                   </Pressable>
-                  <Ionicons name="chevron-forward" size={18} color={UI.muted} />
+                  <Ionicons name="chevron-forward" size={18} color={colors['text-subtle']} />
                 </Pressable>
               ))}
             </View>
@@ -384,7 +385,7 @@ export default function CourseDetailScreen() {
                 onPress={() => router.push({ pathname: '/classmates/new', params: { courseId: course.id } } as any)}
                 accessibilityRole="button"
               >
-                <Ionicons name="people-outline" size={18} color={UI.ink} />
+                <Ionicons name="people-outline" size={18} color={colors.text} />
                 <Text style={styles.inlineActionText}>Missed a lecture? Ask classmates</Text>
               </Pressable>
             )}
@@ -408,7 +409,7 @@ export default function CourseDetailScreen() {
         {tab === 'materials' && (
           <>
             <Pressable style={styles.inlineAction} onPress={() => pickAndUploadMaterial(course.id)}>
-              <Ionicons name="cloud-upload-outline" size={18} color={UI.ink} />
+              <Ionicons name="cloud-upload-outline" size={18} color={colors.text} />
               <Text style={styles.inlineActionText}>Upload material</Text>
             </Pressable>
             {courseMaterials.length ? (
@@ -443,7 +444,7 @@ export default function CourseDetailScreen() {
               style={styles.inlineAction}
               onPress={() => router.push({ pathname: '/assessment/edit', params: { courseId: course.id } } as any)}
             >
-              <Ionicons name="add" size={18} color={UI.ink} />
+              <Ionicons name="add" size={18} color={colors.text} />
               <Text style={styles.inlineActionText}>Add assignment, test or exam</Text>
             </Pressable>
             {courseAssessments.length ? (
@@ -473,6 +474,7 @@ export default function CourseDetailScreen() {
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
+  const styles = useStyles();
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Text style={styles.statValue}>{value}</Text>
@@ -481,126 +483,121 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  editSlot: { padding: 6, marginRight: 4 },
+const useStyles = makeStyles((t) => ({
+  editSlot: { padding: t.space[2], marginRight: t.space[1] },
   askCard: {
-    marginTop: 14,
-    marginBottom: 10,
+    marginTop: t.space[4],
+    marginBottom: t.space[3],
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: UI.ink,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    gap: t.space[3],
+    backgroundColor: t.colors.primary,
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[3],
   },
   askIcon: {
     width: 34,
     height: 34,
-    borderRadius: 17,
-    backgroundColor: '#e9c349',
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  askTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, fontWeight: '700', color: '#ffffff' },
-  askSub: { fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
-  container: { flex: 1, backgroundColor: UI.bg },
+  askTitle: { ...t.type.subhead, color: t.colors['on-primary'] },
+  askSub: { ...t.type.caption, color: t.colors['text-on-inverse-muted'], marginTop: 2 },
+  container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: t.space[5],
   },
   recordPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: UI.ink,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    gap: t.space[2],
+    backgroundColor: t.colors.primary,
+    borderRadius: t.radius.full,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[2],
   },
-  recordPillText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: '#fff' },
-  header: { paddingHorizontal: 20, paddingBottom: 16, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  codePill: { alignSelf: 'flex-start', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 10 },
-  codePillText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, letterSpacing: 1, color: '#fff' },
-  title: { fontFamily: ZuriFonts.headlineLg, fontSize: 28, lineHeight: 34, color: UI.ink },
-  meta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted, marginTop: 6 },
+  recordPillText: { ...t.type.caption, color: t.colors['on-primary'] },
+  header: { paddingHorizontal: t.space[5], paddingBottom: t.space[4], maxWidth: 640, width: '100%', alignSelf: 'center' },
+  codePill: { alignSelf: 'flex-start', borderRadius: t.radius.sm, paddingHorizontal: t.space[3], paddingVertical: t.space[1], marginBottom: t.space[3] },
+  codePillText: { ...t.type.caption, color: t.colors['on-primary'] },
+  title: { ...t.type['title-1'], color: t.colors.text },
+  meta: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: t.space[2] },
   stats: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    paddingVertical: 14,
-    marginTop: 16,
-  },
-  statDivider: { width: 1, height: 28, backgroundColor: UI.border },
-  statValue: { fontFamily: ZuriFonts.headlineMd, fontSize: 20, color: UI.ink },
-  statLabel: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    paddingVertical: t.space[4],
+    marginTop: t.space[4],
+   boxShadow: t.shadows.card },
+  statDivider: { width: 1, height: 28, backgroundColor: t.colors.border },
+  statValue: { ...t.type['title-2'], color: t.colors.text },
+  statLabel: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
   tabs: {
     flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 20,
-    paddingBottom: 10,
+    gap: t.space[2],
+    paddingHorizontal: t.space[5],
+    paddingBottom: t.space[3],
     borderBottomWidth: 1,
-    borderBottomColor: UI.borderSoft,
+    borderBottomColor: t.colors.border,
   },
-  tab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  standingBig: { fontFamily: ZuriFonts.headlineLg, fontSize: 30, color: UI.ink },
-  standingRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  standingItem: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.muted },
-  standingN: { fontFamily: ZuriFonts.labelSmBold, color: UI.ink },
-  standingHint: { fontFamily: ZuriFonts.bodyMedium, fontSize: 13, color: UI.error, marginTop: 8 },
+  tab: { paddingHorizontal: t.space[4], paddingVertical: t.space[2], borderRadius: t.radius.full },
+  standingBig: { ...t.type['title-1'], color: t.colors.text },
+  standingRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[4], marginTop: t.space[3], paddingTop: t.space[3], borderTopWidth: 1, borderTopColor: t.colors.border },
+  standingItem: { ...t.type.footnote, color: t.colors['text-subtle'] },
+  standingN: { fontFamily: 'Inter_600SemiBold', color: t.colors.text },
+  standingHint: { ...t.type.caption, color: t.colors.danger, marginTop: t.space[2] },
   inlineAction: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: t.space[2],
     height: 46,
-    borderRadius: 23,
+    borderRadius: t.radius.lg,
     borderWidth: 1,
-    borderColor: UI.border,
+    borderColor: t.colors.border,
     borderStyle: 'dashed',
-    marginBottom: 12,
+    marginBottom: t.space[3],
   },
-  inlineActionText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink },
-  tabOn: { backgroundColor: UI.ink },
-  tabText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.inkSoft },
-  scroll: { padding: 20, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  sectionLabel: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: UI.muted,
-    marginTop: 18,
-    marginBottom: 10,
+  inlineActionText: { ...t.type.subhead, color: t.colors.text },
+  tabOn: { backgroundColor: t.colors.primary },
+  tabText: { ...t.type.caption, color: t.colors['text-muted'] },
+  scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
+  sectionLabel: { ...t.type.eyebrow,
+    color: t.colors['text-subtle'],
+    marginTop: t.space[5],
+    marginBottom: t.space[3],
   },
-  card: { backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, padding: 16 },
+  card: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4] , boxShadow: t.shadows.card },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 16, color: UI.ink },
-  cardMeta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted, marginTop: 2 },
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 22, color: UI.inkSoft },
-  darkBtn: { backgroundColor: UI.ink, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 10 },
-  darkBtnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: '#fff' },
-  outlineBtn: { borderWidth: 1, borderColor: UI.border, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 10 },
-  outlineBtnText: { fontFamily: ZuriFonts.labelSmBold, color: UI.ink },
-  topicWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  topic: { backgroundColor: UI.cardMuted, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  topicText: { fontFamily: ZuriFonts.bodyMedium, fontSize: 13, color: UI.ink },
-  slot: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  cardTitle: { ...t.type.headline, color: t.colors.text },
+  cardMeta: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: 2 },
+  body: { ...t.type.callout, color: t.colors['text-muted'] },
+  darkBtn: { backgroundColor: t.colors.primary, borderRadius: t.radius.md, paddingHorizontal: t.space[5], paddingVertical: t.space[3] },
+  darkBtnText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  outlineBtn: { borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[5], paddingVertical: t.space[3] },
+  outlineBtnText: { fontFamily: 'Inter_600SemiBold', color: t.colors.text },
+  topicWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  topic: { backgroundColor: t.colors['surface-sunken'], borderRadius: t.radius.full, paddingHorizontal: t.space[3], paddingVertical: t.space[2] },
+  topicText: { ...t.type.caption, color: t.colors.text },
+  slot: { flexDirection: 'row', alignItems: 'center', gap: t.space[4] },
   dayBox: {
     width: 48,
     height: 48,
-    borderRadius: 12,
-    backgroundColor: UI.amberSoft,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: '#7a4f12' },
-  venueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  emptyText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted, textAlign: 'center', marginTop: 24 },
-});
+  dayText: { ...t.type.caption, color: t.colors['on-tint'] },
+  venueRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },
+  emptyText: { ...t.type.footnote, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[6] },
+}));

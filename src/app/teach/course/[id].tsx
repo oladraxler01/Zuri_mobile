@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
@@ -17,11 +15,14 @@ import { describeStart, upcomingClasses } from '@/utils/time';
 import { teachingTimetable } from '@/utils/lecturer';
 import { useClassSignals } from '@/hooks/use-class-signals';
 import { pickAndUploadMaterial } from '@/utils/pick-material';
+import { makeStyles, useTheme } from '@/theme';
 
 type Tab = 'overview' | 'lectures' | 'materials' | 'schedule';
 
 /** Lecturer's view of one course: overview, lecture archive, materials, schedule. */
 export default function TeachCourseScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { courses } = useLecturer();
   const { lectures } = useLectures();
@@ -69,7 +70,7 @@ export default function TeachCourseScreen() {
                 {next.slot.day} {next.slot.startTime} – {next.slot.endTime} · {next.slot.venue}
               </Text>
               <Pressable style={styles.recordBtn} onPress={record}>
-                <Ionicons name="mic" size={16} color="#fff" />
+                <Ionicons name="mic" size={16} color={colors['on-primary']} />
                 <Text style={styles.recordText}>Record this lecture</Text>
               </Pressable>
             </Panel>
@@ -91,7 +92,7 @@ export default function TeachCourseScreen() {
       {tab === 'lectures' && (
         <>
           <Pressable style={styles.inline} onPress={record}>
-            <Ionicons name="mic-outline" size={18} color={UI.ink} />
+            <Ionicons name="mic-outline" size={18} color={colors.text} />
             <Text style={styles.inlineText}>Record a lecture</Text>
           </Pressable>
           {courseLectures.length ? (
@@ -109,7 +110,7 @@ export default function TeachCourseScreen() {
       {tab === 'materials' && (
         <>
           <Pressable style={styles.inline} onPress={() => pickAndUploadMaterial(course.id)}>
-            <Ionicons name="cloud-upload-outline" size={18} color={UI.ink} />
+            <Ionicons name="cloud-upload-outline" size={18} color={colors.text} />
             <Text style={styles.inlineText}>Upload lecture material</Text>
           </Pressable>
           {courseMaterials.length ? (
@@ -142,38 +143,39 @@ export default function TeachCourseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  big: { fontFamily: ZuriFonts.headlineMd, fontSize: 22, color: UI.ink },
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.muted, marginTop: 2 },
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.inkSoft },
+const useStyles = makeStyles((t) => ({
+  big: { ...t.type['title-2'], color: t.colors.text },
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: 2 },
+  body: { ...t.type.footnote, color: t.colors['text-muted'] },
   recordBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: t.space[2],
     alignSelf: 'flex-start',
-    backgroundColor: UI.ink,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    marginTop: 14,
+    backgroundColor: t.colors.primary,
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[3],
+    marginTop: t.space[4],
   },
-  recordText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: '#fff' },
+  recordText: { ...t.type.subhead, color: t.colors['on-primary'] },
   inline: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: t.space[2],
     height: 46,
-    borderRadius: 23,
+    borderRadius: t.radius.lg,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: UI.border,
+    borderColor: t.colors.border,
   },
-  inlineText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink },
-});
+  inlineText: { ...t.type.subhead, color: t.colors.text },
+}));
 
 /** One line from the real class signals, or an honest "nothing yet". */
 function CourseSignalsSummary({ code }: { code: string }) {
+  const styles = useStyles();
   const signals = useClassSignals([code])[code];
   if (signals === undefined) return <Text style={styles.muted}>Loading class data…</Text>;
   if (signals === null) return <Text style={styles.muted}>Class data isn't available for this course yet.</Text>;

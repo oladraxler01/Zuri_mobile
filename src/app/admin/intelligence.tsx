@@ -1,19 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
+import { View, Text, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { ScreenShell, Panel, InfoNote } from '@/components/dashboard';
 import { SourceCard } from '@/components/source-card';
 import { AICostsPanel } from '@/components/admin/ai-costs-panel';
 import { searchSources } from '@/utils/source-search';
+import { makeStyles, useTheme } from '@/theme';
 
 /** University-wide intelligence: AI cost, research output, knowledge search. Real data only. */
 export default function UniversityIntelligenceScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
   const [query, setQuery] = useState('');
@@ -28,8 +29,8 @@ export default function UniversityIntelligenceScreen() {
 
       <Panel title="Knowledge search" subtitle="Search the lectures and materials on this device">
         <View style={styles.search}>
-          <Ionicons name="search" size={16} color={UI.muted} />
-          <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="Search a concept, method or topic" placeholderTextColor={UI.muted} />
+          <Ionicons name="search" size={16} color={colors['text-subtle']} />
+          <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="Search a concept, method or topic" placeholderTextColor={colors['text-subtle']} />
         </View>
         {!!query.trim() && (
           <View style={{ gap: 8, marginTop: 12 }}>
@@ -43,18 +44,18 @@ export default function UniversityIntelligenceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   search: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: t.space[2],
     height: 44,
-    borderRadius: 22,
+    borderRadius: t.radius.lg,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.bg,
-    paddingHorizontal: 16,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surface,
+    paddingHorizontal: t.space[4],
   },
-  searchInput: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.ink },
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.muted },
-});
+  searchInput: { ...t.type.footnote, flex: 1, color: t.colors.text },
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'] },
+}));

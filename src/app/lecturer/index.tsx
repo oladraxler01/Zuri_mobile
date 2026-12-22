@@ -1,10 +1,8 @@
 import React, { useMemo } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
 import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge } from '@/components/dashboard';
@@ -13,9 +11,12 @@ import { describeStart, upcomingClasses, parseTimeOfDay } from '@/utils/time';
 import { teachingTimetable } from '@/utils/lecturer';
 import { PlanMessageCard } from '@/components/billing/plan-message-card';
 import { useClassSignals } from '@/hooks/use-class-signals';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Lecturer Today: next class, today's teaching, alerts, class signals, top intervention. */
 export default function LecturerTodayScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { profile, courses } = useLecturer();
   const { lectures } = useLectures();
 
@@ -55,9 +56,9 @@ export default function LecturerTodayScreen() {
       <PlanMessageCard />
       {!profile.onboarded && (
         <Pressable style={styles.setup} onPress={() => router.push('/onboarding/lecturer-setup' as Href)}>
-          <Ionicons name="person-circle-outline" size={20} color="#7a4f12" />
+          <Ionicons name="person-circle-outline" size={20} color={colors['on-tint']} />
           <Text style={styles.setupText}>Finish setting up your teaching profile</Text>
-          <Ionicons name="chevron-forward" size={18} color="#7a4f12" />
+          <Ionicons name="chevron-forward" size={18} color={colors['on-tint']} />
         </Pressable>
       )}
 
@@ -74,7 +75,7 @@ export default function LecturerTodayScreen() {
           </Text>
           <View style={styles.heroActions}>
             <Pressable style={styles.heroPrimary} onPress={() => record(nextCourse.id)}>
-              <Ionicons name="mic" size={16} color={UI.ink} />
+              <Ionicons name="mic" size={16} color={colors.text} />
               <Text style={styles.heroPrimaryText}>Record lecture</Text>
             </Pressable>
             <Pressable style={styles.heroGhost} onPress={() => router.push(`/teach/course/${nextCourse.id}` as Href)}>
@@ -170,37 +171,37 @@ export default function LecturerTodayScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  setup: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.amberSoft, borderRadius: 14, padding: 14 },
-  setupText: { flex: 1, fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: '#7a4f12' },
-  hero: { backgroundColor: UI.ink, borderRadius: 22, padding: 20 },
+const useStyles = makeStyles((t) => ({
+  setup: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.colors.tint, borderRadius: t.radius.md, padding: t.space[4] },
+  setupText: { ...t.type.subhead, flex: 1, color: t.colors['on-tint'] },
+  hero: { backgroundColor: t.colors.primary, borderRadius: t.radius.lg, padding: t.space[5] },
   heroPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: t.space[2],
     alignSelf: 'flex-start',
-    backgroundColor: '#fdf1df',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    backgroundColor: t.colors.tint,
+    borderRadius: t.radius.full,
+    paddingHorizontal: t.space[3],
+    paddingVertical: t.space[1],
   },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: UI.error },
-  heroPillText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1, color: '#7a4f12' },
-  heroCode: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, letterSpacing: 1.4, color: '#e9c349', marginTop: 14 },
-  heroTitle: { fontFamily: ZuriFonts.headlineLg, fontSize: 24, lineHeight: 30, color: '#fff', marginTop: 2 },
-  heroMeta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: 'rgba(255,255,255,0.75)', marginTop: 6 },
-  heroActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  heroPrimary: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10 },
-  heroPrimaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink },
-  heroGhost: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10 },
-  heroGhostText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: '#fff' },
-  section: { fontFamily: ZuriFonts.headlineMd, fontSize: 19, color: UI.ink, marginTop: 6 },
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted },
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 22, color: UI.inkSoft },
-  bold: { fontFamily: ZuriFonts.labelSmBold, color: UI.ink },
-  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
-  darkBtn: { backgroundColor: UI.ink, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10 },
-  darkBtnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: '#fff' },
-  outlineBtn: { borderWidth: 1, borderColor: UI.border, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10 },
-  outlineBtnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink },
-});
+  liveDot: { width: 7, height: 7, borderRadius: t.radius.full, backgroundColor: t.colors.danger },
+  heroPillText: { ...t.type.eyebrow, color: t.colors['on-tint'] },
+  heroCode: { ...t.type.caption, color: t.colors.accent, marginTop: t.space[4] },
+  heroTitle: { ...t.type['title-1'], color: t.colors['on-primary'], marginTop: 2 },
+  heroMeta: { ...t.type.footnote, color: t.colors['text-on-inverse-muted'], marginTop: t.space[2] },
+  heroActions: { flexDirection: 'row', gap: t.space[3], marginTop: t.space[4] },
+  heroPrimary: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.md, paddingHorizontal: t.space[4], paddingVertical: t.space[3] },
+  heroPrimaryText: { ...t.type.subhead, color: t.colors.text },
+  heroGhost: { borderWidth: 1, borderColor: t.colors['text-on-inverse-muted'], borderRadius: t.radius.lg, paddingHorizontal: t.space[4], paddingVertical: t.space[3] },
+  heroGhostText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  section: { ...t.type['title-2'], color: t.colors.text, marginTop: t.space[2] },
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'] },
+  body: { ...t.type.callout, color: t.colors['text-muted'] },
+  bold: { fontFamily: 'Inter_600SemiBold', color: t.colors.text },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3], marginTop: t.space[4] },
+  darkBtn: { backgroundColor: t.colors.primary, borderRadius: t.radius.md, paddingHorizontal: t.space[4], paddingVertical: t.space[3] },
+  darkBtnText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  outlineBtn: { borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[4], paddingVertical: t.space[3] },
+  outlineBtnText: { ...t.type.subhead, color: t.colors.text },
+}));

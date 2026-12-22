@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, Share, StyleSheet, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { ED, EdPage, Masthead, Rule, SectionHead, edStyles } from '@/components/research/editorial';
 import { EmptyState } from '@/components/states/state-view';
@@ -10,9 +9,11 @@ import { ReportAnswer } from '@/components/report-answer';
 import { buildSynthesis, formatCitation, inText } from '@/utils/research';
 import { askZuri } from '@/services/ai-api';
 import { MarkdownText } from '@/components/markdown-text';
+import { makeStyles } from '@/theme';
 
 /** Synthesis: evidence organised by theme (agreeing, disagreeing, context), gaps, and references. */
 export default function SynthesisScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const research = useResearch();
   const project = research.projects.find((p) => p.id === id);
@@ -157,12 +158,12 @@ export default function SynthesisScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  overview: { gap: 8, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
-  summary: { borderLeftWidth: 3, borderLeftColor: ED.accent, paddingLeft: 12 },
-  section: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
+const useStyles = makeStyles((t) => ({
+  overview: { gap: t.space[2], paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
+  summary: { borderLeftWidth: 3, borderLeftColor: ED.accent, paddingLeft: t.space[3] },
+  section: { paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
   theme: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 22, color: ED.ink },
-  groupLabel: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1.4, color: ED.accent },
-  cite: { fontFamily: ZuriFonts.bodyMedium, fontSize: 13, fontStyle: 'normal', color: ED.inkSoft },
+  groupLabel: { ...t.type.eyebrow, color: ED.accent },
+  cite: { ...t.type.caption, fontStyle: 'normal', color: ED.inkSoft },
   ref: { fontFamily: 'SourceSerif4_400Regular', fontSize: 14, lineHeight: 21, color: ED.ink, paddingLeft: 18, textIndent: -18 } as any,
-});
+}));

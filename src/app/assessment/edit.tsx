@@ -1,23 +1,24 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, StatusBar } from 'react-native';
+import { View, Text, TextInput, Pressable, StatusBar } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useAcademic } from '@/context/academic-context';
 import { usePlanner, defaultSteps } from '@/context/planner-context';
 import { Chip } from '@/components/ui/chip';
 import { DateTimeField } from '@/components/ui/date-time-field';
 import { ASSESSMENT_KINDS, type AssessmentKind } from '@/types/planner';
 import { resolveTypedCourse } from '@/utils/course-match';
+import { makeStyles, useTheme } from '@/theme';
 
 const NEW = '__new__';
 
 /** Add a new assignment/test/exam/project, or edit one (?id=). */
 export default function EditAssessmentScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ id?: string; courseId?: string; kind?: string }>();
   const { state, addCourse } = useAcademic();
   const { getAssessment, addAssessment, updateAssessment } = usePlanner();
@@ -99,7 +100,7 @@ export default function EditAssessmentScreen() {
       <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Cancel">
-          <Ionicons name="close" size={24} color={UI.ink} />
+          <Ionicons name="close" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.topTitle}>{existing ? 'Edit' : 'New deadline'}</Text>
         <Pressable onPress={save} hitSlop={10} accessibilityRole="button">
@@ -134,7 +135,7 @@ export default function EditAssessmentScreen() {
                   setError('');
                 }}
                 placeholder="Course code or name, e.g. CSC 101"
-                placeholderTextColor={UI.muted}
+                placeholderTextColor={colors['text-subtle']}
                 autoCapitalize="characters"
                 accessibilityLabel="Course code or name"
               />
@@ -143,7 +144,7 @@ export default function EditAssessmentScreen() {
                 value={newTitle}
                 onChangeText={setNewTitle}
                 placeholder="Course title (optional)"
-                placeholderTextColor={UI.muted}
+                placeholderTextColor={colors['text-subtle']}
                 accessibilityLabel="Course title"
               />
               <Text style={styles.small}>It will be added to your courses too.</Text>
@@ -159,7 +160,7 @@ export default function EditAssessmentScreen() {
               setError('');
             }}
             placeholder={isTimed ? 'e.g. Mid-semester exam' : 'e.g. Linked list implementation'}
-            placeholderTextColor={UI.muted}
+            placeholderTextColor={colors['text-subtle']}
           />
 
           <Text style={styles.label}>{isTimed ? 'DATE & START TIME' : 'DUE'}</Text>
@@ -173,7 +174,7 @@ export default function EditAssessmentScreen() {
                 value={venue}
                 onChangeText={setVenue}
                 placeholder="e.g. Auditorium 1"
-                placeholderTextColor={UI.muted}
+                placeholderTextColor={colors['text-subtle']}
               />
             </>
           )}
@@ -185,7 +186,7 @@ export default function EditAssessmentScreen() {
             onChangeText={(t) => setWeight(t.replace(/[^0-9]/g, '').slice(0, 3))}
             keyboardType="number-pad"
             placeholder="e.g. 15"
-            placeholderTextColor={UI.muted}
+            placeholderTextColor={colors['text-subtle']}
           />
 
           <Text style={styles.label}>NOTES</Text>
@@ -194,7 +195,7 @@ export default function EditAssessmentScreen() {
             value={notes}
             onChangeText={setNotes}
             placeholder="Instructions, topics covered, submission link…"
-            placeholderTextColor={UI.muted}
+            placeholderTextColor={colors['text-subtle']}
             multiline
             textAlignVertical="top"
           />
@@ -213,45 +214,43 @@ export default function EditAssessmentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: t.space[5],
     borderBottomWidth: 1,
-    borderBottomColor: UI.borderSoft,
+    borderBottomColor: t.colors.border,
   },
-  topTitle: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  save: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.amber },
-  scroll: { padding: 20, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginTop: 20, marginBottom: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  newCourse: { gap: 8, marginTop: 10 },
-  small: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted },
-  input: {
+  topTitle: { ...t.type.subhead, color: t.colors.text },
+  save: { ...t.type.subhead, color: t.colors['accent-text'] },
+  scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
+  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginTop: t.space[5], marginBottom: t.space[2] },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  newCourse: { gap: t.space[2], marginTop: t.space[3] },
+  small: { ...t.type.caption, color: t.colors['text-subtle'] },
+  input: { ...t.type.callout,
     height: 50,
-    borderRadius: 12,
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
-    paddingHorizontal: 14,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    color: UI.ink,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'],
+    paddingHorizontal: t.space[4],
+    color: t.colors.text,
   },
-  notes: { height: 110, paddingTop: 12 },
-  error: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.error, marginTop: 14 },
+  notes: { height: 110, paddingTop: t.space[3] },
+  error: { ...t.type.subhead, color: t.colors.danger, marginTop: t.space[4] },
   primary: {
     height: 54,
-    borderRadius: 27,
-    backgroundColor: UI.ink,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 28,
+    marginTop: t.space[6],
   },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-  hint: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, textAlign: 'center', marginTop: 10 },
-});
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  hint: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[3] },
+}));

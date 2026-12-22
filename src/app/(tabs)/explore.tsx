@@ -1,13 +1,5 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Pressable,
-  TextInput,
-  Modal,
-} from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, Modal } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,9 +17,11 @@ const TIMES = [
   { start: '04:00 PM', end: '06:00 PM' },
 ];
 import { useLectures } from '@/context/lectures-context';
-import { ZuriColors, ZuriFonts } from '@/constants/zuri-theme';
+import { makeStyles, useTheme } from '@/theme';
 
 export default function CoursesScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { state, addCourse, removeCourse, addTimetableSlot, editCourse } = useAcademicContext();
   const [editing, setEditing] = useState<CourseItem | null>(null);
@@ -65,7 +59,7 @@ export default function CoursesScreen() {
       title: newTitle.trim(),
       units: parseInt(newUnits, 10) || 3,
       lecturer: newLecturer.trim() || 'Department Lecturer',
-      color: '#272e0a',
+      color: colors.text,
     });
     for (const day of newDays) {
       addTimetableSlot({ courseId, courseCode: code, day, startTime: newTime.start, endTime: newTime.end, venue: newVenue.trim() });
@@ -93,7 +87,7 @@ export default function CoursesScreen() {
           style={styles.addCourseButton}
           onPress={() => setIsAddModalOpen(true)}
         >
-          <Ionicons name="add" size={20} color="#ffffff" />
+          <Ionicons name="add" size={20} color={colors['on-primary']} />
           <Text style={styles.addCourseButtonText}>Add Course</Text>
         </Pressable>
       </View>
@@ -161,7 +155,7 @@ export default function CoursesScreen() {
               )}
 
               <View style={styles.lecturerRow}>
-                <Ionicons name="person-outline" size={14} color="#77786c" />
+                <Ionicons name="person-outline" size={14} color={colors['text-subtle']} />
                 {course.lecturer ? (
                   <Text style={styles.lecturerText}>{course.lecturer}</Text>
                 ) : (
@@ -176,12 +170,12 @@ export default function CoursesScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Edit ${course.code}`}
                 >
-                  <Ionicons name="create-outline" size={16} color="#77786c" />
+                  <Ionicons name="create-outline" size={16} color={colors['text-subtle']} />
                 </Pressable>
               </View>
 
               <View style={styles.slotsRow}>
-                <Ionicons name="time-outline" size={14} color="#77786c" />
+                <Ionicons name="time-outline" size={14} color={colors['text-subtle']} />
                 <Text style={styles.slotsText}>
                   {slots.length > 0
                     ? `${slots.length} weekly lecture session${slots.length > 1 ? 's' : ''}`
@@ -194,7 +188,7 @@ export default function CoursesScreen() {
                   style={styles.inspectButton}
                   onPress={() => router.push({ pathname: '/course/[id]', params: { id: course.id, tab: 'lectures' } } as any)}
                 >
-                  <Ionicons name="albums-outline" size={14} color="#c5832b" />
+                  <Ionicons name="albums-outline" size={14} color={colors['accent-text']} />
                   <Text style={styles.inspectButtonText}>
                     Lectures{lectureCounts[course.id] ? ` · ${lectureCounts[course.id]}` : ''}
                   </Text>
@@ -206,7 +200,7 @@ export default function CoursesScreen() {
                   accessibilityLabel={`Ask Zuri about ${course.code}`}
                   onPress={() => router.push({ pathname: '/ask', params: { courseId: course.id } } as any)}
                 >
-                  <Ionicons name="sparkles" size={14} color="#ffffff" />
+                  <Ionicons name="sparkles" size={14} color={colors['on-primary']} />
                   <Text style={styles.askButtonText}>Ask Zuri</Text>
                 </Pressable>
               </View>
@@ -221,7 +215,7 @@ export default function CoursesScreen() {
           <View style={styles.modalHeader}>
             <Text style={styles.modalHeading}>Edit {editing?.code}</Text>
             <Pressable onPress={() => setEditing(null)} accessibilityLabel="Close">
-              <Ionicons name="close" size={22} color="#1b1c19" />
+              <Ionicons name="close" size={22} color={colors.text} />
             </Pressable>
           </View>
           <Text style={styles.inputLabel}>Course name</Text>
@@ -230,7 +224,7 @@ export default function CoursesScreen() {
             value={editTitle}
             onChangeText={setEditTitle}
             placeholder="e.g. Introduction to Software Engineering"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors['text-subtle']}
           />
           <Text style={styles.inputLabel}>Lecturer</Text>
           <TextInput
@@ -238,7 +232,7 @@ export default function CoursesScreen() {
             value={editLecturer}
             onChangeText={setEditLecturer}
             placeholder="e.g. Dr. Okafor"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors['text-subtle']}
           />
           <Pressable
             style={styles.saveModalButton}
@@ -258,7 +252,7 @@ export default function CoursesScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalHeading}>Enroll New Course</Text>
               <Pressable onPress={() => setIsAddModalOpen(false)}>
-                <Ionicons name="close" size={22} color="#1b1c19" />
+                <Ionicons name="close" size={22} color={colors.text} />
               </Pressable>
             </View>
 
@@ -268,7 +262,7 @@ export default function CoursesScreen() {
               value={newCode}
               onChangeText={setNewCode}
               placeholder="e.g. CSC 305"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors['text-subtle']}
               autoCapitalize="characters"
             />
 
@@ -278,7 +272,7 @@ export default function CoursesScreen() {
               value={newTitle}
               onChangeText={setNewTitle}
               placeholder="e.g. Software Engineering Methods"
-              placeholderTextColor="#999"
+              placeholderTextColor={colors['text-subtle']}
             />
 
             <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -299,7 +293,7 @@ export default function CoursesScreen() {
                   value={newLecturer}
                   onChangeText={setNewLecturer}
                   placeholder="e.g. Dr. Okafor"
-                  placeholderTextColor="#999"
+                  placeholderTextColor={colors['text-subtle']}
                 />
               </View>
             </View>
@@ -347,7 +341,7 @@ export default function CoursesScreen() {
                   value={newVenue}
                   onChangeText={setNewVenue}
                   placeholder="e.g. Lecture Theatre A"
-                  placeholderTextColor="#999"
+                  placeholderTextColor={colors['text-subtle']}
                 />
               </>
             )}
@@ -361,300 +355,254 @@ export default function CoursesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   screen: {
     flex: 1,
-    backgroundColor: '#fbf9f4',
+    backgroundColor: t.colors.surface,
   },
   topAppBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingHorizontal: t.space[5],
+    paddingVertical: t.space[4],
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(199, 199, 185, 0.25)',
-    backgroundColor: '#fbf9f4',
+    borderBottomColor: t.colors.border,
+    backgroundColor: t.colors.surface,
   },
   appBarLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: t.space[3],
   },
-  appTitle: {
-    fontFamily: ZuriFonts.displayBold,
-    fontSize: 26,
-    color: '#272e0a',
+  appTitle: { ...t.type['title-1'],
+    color: t.colors.text,
   },
   semesterBadge: {
-    backgroundColor: '#f5f3ee',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    backgroundColor: t.colors['surface-sunken'],
+    paddingHorizontal: t.space[2],
+    paddingVertical: t.space[1],
+    borderRadius: t.radius.sm,
     borderWidth: 1,
-    borderColor: 'rgba(199, 199, 185, 0.3)',
+    borderColor: t.colors.border,
   },
-  semesterBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#5b6239',
+  semesterBadgeText: { ...t.type.caption,
+    color: t.colors['text-muted'],
   },
   addCourseButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#272e0a',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
+    gap: t.space[1],
+    backgroundColor: t.colors.primary,
+    paddingHorizontal: t.space[3],
+    paddingVertical: t.space[2],
+    borderRadius: t.radius.md,
   },
-  addCourseButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#ffffff',
+  addCourseButtonText: { ...t.type.caption,
+    color: t.colors['on-primary'],
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: t.space[5],
+    paddingTop: t.space[4],
   },
   summaryBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    paddingVertical: 16,
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.md,
+    paddingVertical: t.space[4],
     borderWidth: 1,
-    borderColor: 'rgba(199, 199, 185, 0.25)',
-    marginBottom: 20,
+    borderColor: t.colors.border,
+    marginBottom: t.space[5],
   },
   summaryCol: {
     alignItems: 'center',
   },
-  summaryLabel: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    color: '#77786c',
-    marginBottom: 4,
+  summaryLabel: { ...t.type.eyebrow,
+    color: t.colors['text-subtle'],
+    marginBottom: t.space[1],
   },
-  summaryValue: {
-    fontFamily: ZuriFonts.headlineMedium,
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#272e0a',
+  summaryValue: { ...t.type['title-2'],
+    color: t.colors.text,
   },
   summaryDivider: {
     width: 1,
     height: 28,
-    backgroundColor: 'rgba(199, 199, 185, 0.3)',
+    backgroundColor: t.colors.border,
   },
   sectionHeader: {
-    marginBottom: 14,
+    marginBottom: t.space[4],
   },
-  sectionTitle: {
-    fontFamily: ZuriFonts.headlineMedium,
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1b1c19',
+  sectionTitle: { ...t.type['title-2'],
+    color: t.colors.text,
   },
-  sectionSubtitle: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    color: '#77786c',
+  sectionSubtitle: { ...t.type.footnote,
+    color: t.colors['text-subtle'],
     marginTop: 2,
   },
   courseCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 18,
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.md,
+    padding: t.space[5],
     borderWidth: 1,
-    borderColor: 'rgba(199, 199, 185, 0.25)',
-    marginBottom: 14,
+    borderColor: t.colors.border,
+    marginBottom: t.space[4],
   },
   courseCardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: t.space[2],
   },
   codePill: {
-    backgroundColor: '#3d441e',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    backgroundColor: t.colors['primary-pressed'],
+    paddingHorizontal: t.space[2],
+    paddingVertical: t.space[1],
+    borderRadius: t.radius.sm,
   },
-  codePillText: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#dfe7b3',
+  codePillText: { ...t.type.caption,
+    color: t.colors['text-on-inverse-muted'],
   },
   unitsBadge: {
-    backgroundColor: '#f5f3ee',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    backgroundColor: t.colors['surface-sunken'],
+    paddingHorizontal: t.space[2],
+    paddingVertical: t.space[1],
+    borderRadius: t.radius.sm,
   },
-  unitsBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#46483d',
+  unitsBadgeText: { ...t.type.caption,
+    color: t.colors['text-muted'],
   },
-  courseTitle: {
-    fontFamily: ZuriFonts.headlineMedium,
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#1b1c19',
-    lineHeight: 23,
-    marginBottom: 8,
+  courseTitle: { ...t.type['title-2'],
+    color: t.colors.text,
+    marginBottom: t.space[2],
   },
   lecturerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
+    gap: t.space[2],
+    marginBottom: t.space[1],
   },
-  addInfoLink: { fontSize: 15, fontWeight: '700', color: '#735c00', marginBottom: 6 },
-  addInfoLinkSmall: { fontSize: 13, fontWeight: '600', color: '#735c00' },
-  lecturerText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    color: '#46483d',
+  addInfoLink: { ...t.type.callout, color: t.colors['accent-text'], marginBottom: t.space[2] },
+  addInfoLinkSmall: { ...t.type.footnote, color: t.colors['accent-text'] },
+  lecturerText: { ...t.type.footnote,
+    color: t.colors['text-muted'],
   },
   slotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 14,
+    gap: t.space[2],
+    marginBottom: t.space[4],
   },
-  slotsText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    color: '#77786c',
+  slotsText: { ...t.type.footnote,
+    color: t.colors['text-subtle'],
   },
   courseActions: {
     flexDirection: 'row',
-    gap: 10,
+    gap: t.space[3],
     borderTopWidth: 1,
-    borderTopColor: 'rgba(199, 199, 185, 0.2)',
-    paddingTop: 12,
+    borderTopColor: t.colors.border,
+    paddingTop: t.space[3],
   },
   inspectButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#fbf5ed',
-    paddingVertical: 9,
-    borderRadius: 8,
+    gap: t.space[2],
+    backgroundColor: t.colors['surface-sunken'],
+    paddingVertical: t.space[2],
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(197, 131, 43, 0.25)',
+    borderColor: t.colors.accent,
   },
-  inspectButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#c5832b',
+  inspectButtonText: { ...t.type.caption,
+    color: t.colors['accent-text'],
   },
   askButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#272e0a',
-    paddingVertical: 9,
-    borderRadius: 8,
+    gap: t.space[2],
+    backgroundColor: t.colors.primary,
+    paddingVertical: t.space[2],
+    borderRadius: t.radius.md,
   },
-  askButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#ffffff',
+  askButtonText: { ...t.type.caption,
+    color: t.colors['on-primary'],
   },
   recordButton: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#f5f3ee',
-    paddingVertical: 9,
-    borderRadius: 8,
+    gap: t.space[2],
+    backgroundColor: t.colors['surface-sunken'],
+    paddingVertical: t.space[2],
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(199, 199, 185, 0.35)',
+    borderColor: t.colors.border,
   },
-  recordButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#272e0a',
+  recordButtonText: { ...t.type.caption,
+    color: t.colors.text,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: t.colors.scrim,
     justifyContent: 'center',
-    padding: 20,
+    padding: t.space[5],
   },
   modalCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    padding: 20,
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[5],
     borderWidth: 1,
-    borderColor: '#c7c7b9',
+    borderColor: t.colors['border-strong'],
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: t.space[4],
   },
-  modalHeading: {
-    fontFamily: ZuriFonts.headlineMedium,
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1b1c19',
+  modalHeading: { ...t.type['title-2'],
+    color: t.colors.text,
   },
-  inputLabel: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#46483d',
-    marginBottom: 6,
-    marginTop: 8,
+  inputLabel: { ...t.type.caption,
+    color: t.colors['text-muted'],
+    marginBottom: t.space[2],
+    marginTop: t.space[2],
   },
-  textInput: {
-    backgroundColor: '#f5f3ee',
+  textInput: { ...t.type.callout,
+    backgroundColor: t.colors['surface-sunken'],
     borderWidth: 1,
-    borderColor: '#e4e2dd',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 15,
-    color: '#1b1c19',
+    borderColor: t.colors.border,
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[3],
+    color: t.colors.text,
   },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: '#f5f3ee',
+    paddingHorizontal: t.space[3],
+    paddingVertical: t.space[2],
+    borderRadius: t.radius.sm,
+    backgroundColor: t.colors['surface-sunken'],
     borderWidth: 1,
-    borderColor: '#e4e2dd',
+    borderColor: t.colors.border,
   },
-  chipOn: { backgroundColor: '#272e0a', borderColor: '#272e0a' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#1b1c19' },
-  chipTextOn: { color: '#ffffff' },
+  chipOn: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
+  chipText: { ...t.type.footnote, color: t.colors.text },
+  chipTextOn: { color: t.colors['on-primary'] },
   saveModalButton: {
-    backgroundColor: '#272e0a',
-    borderRadius: 12,
-    paddingVertical: 12,
+    backgroundColor: t.colors.primary,
+    borderRadius: t.radius.md,
+    paddingVertical: t.space[3],
     alignItems: 'center',
-    marginTop: 18,
+    marginTop: t.space[5],
   },
-  saveModalButtonText: {
-    color: '#ffffff',
-    fontWeight: '700',
-    fontSize: 15,
+  saveModalButtonText: { ...t.type.callout,
+    color: t.colors['on-primary'],
   },
-});
+}));

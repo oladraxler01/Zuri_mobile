@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useAcademic } from '@/context/academic-context';
 import { useSession } from '@/context/session-context';
 import { useLectures } from '@/context/lectures-context';
@@ -16,11 +14,14 @@ import { formatDuration } from '@/utils/time';
 import { buildDescription } from '@/constants/build';
 import { checkForAppUpdate, onUpdateStatus, restartIntoUpdate, updateStatus, type UpdateStatus } from '@/services/app-updates';
 import type { IoniconName } from '@/types/lecture';
+import { makeStyles, useTheme } from '@/theme';
 
 type Row = { icon: IoniconName; title: string; subtitle: string; href?: string; onPress?: () => void };
 
 /** Profile hub: identity, quick stats, and every profile, preference and account screen. */
 export default function YouScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { state } = useAcademic();
   const { signOut } = useSession();
   const { lectures } = useLectures();
@@ -90,7 +91,7 @@ export default function YouScreen() {
             <StatusBadge status={verification.status} label={verification.label} />
           </View>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={UI.muted} />
+        <Ionicons name="chevron-forward" size={18} color={colors['text-subtle']} />
       </Pressable>
 
       <View style={styles.stats}>
@@ -112,7 +113,7 @@ export default function YouScreen() {
           router.replace('/onboarding/welcome' as Href);
         }}
       >
-        <Ionicons name="log-out-outline" size={18} color={UI.error} />
+        <Ionicons name="log-out-outline" size={18} color={colors.danger} />
         <Text style={styles.signOutText}>Sign out</Text>
       </Pressable>
       <Text style={styles.build}>{buildDescription()}</Text>
@@ -132,6 +133,7 @@ const UPDATE_WORDS: Record<UpdateStatus, string> = {
 
 /** Testers can pull the newest update by hand (it also happens on its own). */
 function UpdateCheck() {
+  const styles = useStyles();
   const [status, setStatus] = useState<UpdateStatus>(updateStatus());
   useEffect(() => onUpdateStatus(setStatus), []);
   if (__DEV__) return null;
@@ -151,6 +153,7 @@ function UpdateCheck() {
 }
 
 function Section({ title, rows }: { title: string; rows: Row[] }) {
+  const styles = useStyles();
   return (
     <View>
       <Text style={styles.sectionLabel}>{title.toUpperCase()}</Text>
@@ -167,6 +170,7 @@ function Section({ title, rows }: { title: string; rows: Row[] }) {
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
+  const styles = useStyles();
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Text style={styles.statValue}>{value}</Text>
@@ -175,20 +179,20 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  idCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: UI.card, borderRadius: 18, borderWidth: 1, borderColor: UI.border, padding: 16 },
-  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: UI.amberSoft, alignItems: 'center', justifyContent: 'center' },
-  initials: { fontFamily: ZuriFonts.headlineMd, fontSize: 22, color: UI.ink },
-  name: { fontFamily: ZuriFonts.headlineMd, fontSize: 21, color: UI.ink },
-  uni: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.muted, marginTop: 2 },
-  stats: { flexDirection: 'row', alignItems: 'center', backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, paddingVertical: 14 },
-  divider: { width: 1, height: 28, backgroundColor: UI.border },
-  statValue: { fontFamily: ZuriFonts.headlineMd, fontSize: 20, color: UI.ink },
-  statLabel: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-  sectionLabel: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginBottom: 8, marginTop: 4 },
-  signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50, borderRadius: 25, borderWidth: 1, borderColor: UI.errorSoft, backgroundColor: '#fff8f7' },
-  build: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: UI.muted, textAlign: 'center', marginTop: 4 },
-  signOutText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.error },
+const useStyles = makeStyles((t) => ({
+  idCard: { flexDirection: 'row', alignItems: 'center', gap: t.space[4], backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4] , boxShadow: t.shadows.card },
+  avatar: { width: 60, height: 60, borderRadius: t.radius.full, backgroundColor: t.colors.tint, alignItems: 'center', justifyContent: 'center' },
+  initials: { ...t.type['title-2'], color: t.colors.text },
+  name: { ...t.type['title-2'], color: t.colors.text },
+  uni: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: 2 },
+  stats: { flexDirection: 'row', alignItems: 'center', backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingVertical: t.space[4] , boxShadow: t.shadows.card },
+  divider: { width: 1, height: 28, backgroundColor: t.colors.border },
+  statValue: { ...t.type['title-2'], color: t.colors.text },
+  statLabel: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
+  sectionLabel: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginBottom: t.space[2], marginTop: t.space[1] },
+  signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space[2], height: 50, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors['danger-container'], backgroundColor: t.colors['danger-container'] },
+  build: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[1] },
+  signOutText: { ...t.type.subhead, color: t.colors.danger },
   updateBtn: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  updateText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.inkSoft, textDecorationLine: 'underline' },
-});
+  updateText: { ...t.type.caption, color: t.colors['text-muted'], textDecorationLine: 'underline' },
+}));

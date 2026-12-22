@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import type { LectureQuestion } from '@/types/lecture';
 import { ReportAnswer } from '@/components/report-answer';
-import { tabStyles as t } from './tab-styles';
+import { useTabStyles } from './tab-styles';
+import { makeStyles, useTheme } from '@/theme';
 
 interface Props {
   questions: LectureQuestion[];
@@ -29,6 +28,9 @@ export function questionText(q: LectureQuestion): string {
 
 /** One question at a time → instant feedback → results with review. */
 export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
+  const t = useTabStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [started, setStarted] = useState(false);
   const [idx, setIdx] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -39,7 +41,7 @@ export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
   if (!questions.length) {
     return (
       <View style={t.empty}>
-        <Ionicons name="help-circle-outline" size={28} color={UI.muted} />
+        <Ionicons name="help-circle-outline" size={28} color={colors['text-subtle']} />
         <Text style={t.emptyText}>No questions for this lecture yet.</Text>
       </View>
     );
@@ -60,7 +62,7 @@ export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
       <ScrollView contentContainerStyle={t.scroll}>
         <View style={[t.card, { alignItems: 'center', paddingVertical: 28 }]}>
           <View style={styles.introIcon}>
-            <Ionicons name="help" size={26} color={UI.ink} />
+            <Ionicons name="help" size={26} color={colors.text} />
           </View>
           <Text style={styles.introTitle}>Check what you remember</Text>
           <Text style={[t.body, { textAlign: 'center', marginBottom: 18 }]}>
@@ -74,7 +76,7 @@ export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
           )}
           <Pressable style={({ pressed }) => [t.primaryBtn, { alignSelf: 'stretch' }, pressed && t.pressed]} onPress={restart}>
             <Text style={t.primaryBtnText}>{best ? 'Retake quiz' : 'Start quiz'}</Text>
-            <Ionicons name="arrow-forward" size={18} color="#fff" />
+            <Ionicons name="arrow-forward" size={18} color={colors['on-primary']} />
           </Pressable>
         </View>
       </ScrollView>
@@ -107,17 +109,17 @@ export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
                   <Ionicons
                     name={right ? 'checkmark-circle' : 'close-circle'}
                     size={20}
-                    color={right ? UI.success : UI.error}
+                    color={right ? colors.success : colors.danger}
                   />
                   <Text style={styles.reviewQ}>{q.question}</Text>
                 </View>
                 {!right && (
                   <Text style={styles.reviewLine}>
-                    You said: <Text style={{ color: UI.error }}>{q.options[answers[i]]}</Text>
+                    You said: <Text style={{ color: colors.danger }}>{q.options[answers[i]]}</Text>
                   </Text>
                 )}
                 <Text style={styles.reviewLine}>
-                  Answer: <Text style={{ color: UI.success }}>{q.options[q.correctIndex]}</Text>
+                  Answer: <Text style={{ color: colors.success }}>{q.options[q.correctIndex]}</Text>
                 </Text>
                 <Text style={styles.reviewExplain}>{q.explanation}</Text>
                 <ReportAnswer text={questionText(q)} surface="quiz" refId={refId} />
@@ -127,7 +129,7 @@ export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
         </View>
 
         <Pressable style={({ pressed }) => [t.primaryBtn, { marginTop: 20 }, pressed && t.pressed]} onPress={restart}>
-          <Ionicons name="refresh" size={18} color="#fff" />
+          <Ionicons name="refresh" size={18} color={colors['on-primary']} />
           <Text style={t.primaryBtnText}>Retake quiz</Text>
         </Pressable>
       </ScrollView>
@@ -192,21 +194,21 @@ export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
               accessibilityState={{ checked: isSel }}
             >
               <View style={[styles.letter, isSel && !checked && styles.letterSel]}>
-                <Text style={[styles.letterText, isSel && !checked && { color: '#fff' }]}>
+                <Text style={[styles.letterText, isSel && !checked && { color: colors['on-primary'] }]}>
                   {String.fromCharCode(65 + i)}
                 </Text>
               </View>
               <Text style={styles.optionText}>{opt}</Text>
-              {showRight && <Ionicons name="checkmark-circle" size={20} color={UI.success} />}
-              {showWrong && <Ionicons name="close-circle" size={20} color={UI.error} />}
+              {showRight && <Ionicons name="checkmark-circle" size={20} color={colors.success} />}
+              {showWrong && <Ionicons name="close-circle" size={20} color={colors.danger} />}
             </Pressable>
           );
         })}
       </View>
 
       {checked && (
-        <View style={[styles.feedback, { backgroundColor: correct ? '#eef5e0' : '#fff1ef' }]}>
-          <Text style={[styles.feedbackTitle, { color: correct ? UI.success : UI.error }]}>
+        <View style={[styles.feedback, { backgroundColor: correct ? colors['success-container'] : colors['danger-container'] }]}>
+          <Text style={[styles.feedbackTitle, { color: correct ? colors.success : colors.danger }]}>
             {correct ? 'Correct' : 'Not quite'}
           </Text>
           <Text style={styles.feedbackText}>{q.explanation}</Text>
@@ -225,150 +227,121 @@ export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   introIcon: {
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: UI.amberSoft,
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: t.space[4],
   },
-  introTitle: {
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 22,
-    color: UI.ink,
-    marginBottom: 6,
+  introTitle: { ...t.type['title-2'],
+    color: t.colors.text,
+    marginBottom: t.space[2],
   },
-  best: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 13,
-    color: UI.amber,
-    marginBottom: 14,
+  best: { ...t.type.caption,
+    color: t.colors['accent-text'],
+    marginBottom: t.space[4],
   },
   progressRow: {
-    gap: 8,
-    marginBottom: 18,
+    gap: t.space[2],
+    marginBottom: t.space[5],
   },
-  progressText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 12,
-    color: UI.muted,
+  progressText: { ...t.type.caption,
+    color: t.colors['text-subtle'],
   },
   progressTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: UI.cardMuted,
+    backgroundColor: t.colors['surface-sunken'],
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: UI.amber,
+    backgroundColor: t.colors.accent,
   },
-  question: {
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 21,
-    lineHeight: 29,
-    color: UI.ink,
-    marginBottom: 18,
+  question: { ...t.type['title-2'],
+    color: t.colors.text,
+    marginBottom: t.space[5],
   },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: UI.card,
-    borderRadius: 14,
+    gap: t.space[3],
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.md,
     borderWidth: 1.5,
-    borderColor: UI.border,
-    padding: 14,
+    borderColor: t.colors.border,
+    padding: t.space[4],
   },
   optionSel: {
-    borderColor: UI.ink,
+    borderColor: t.colors.primary,
   },
   optionRight: {
-    borderColor: UI.success,
-    backgroundColor: '#f3f8ea',
+    borderColor: t.colors.success,
+    backgroundColor: t.colors['success-container'],
   },
   optionWrong: {
-    borderColor: UI.error,
-    backgroundColor: '#fff6f5',
+    borderColor: t.colors.danger,
+    backgroundColor: t.colors['danger-container'],
   },
   letter: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: t.radius.full,
     borderWidth: 1,
-    borderColor: UI.border,
+    borderColor: t.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   letterSel: {
-    backgroundColor: UI.ink,
-    borderColor: UI.ink,
+    backgroundColor: t.colors.primary,
+    borderColor: t.colors.primary,
   },
-  letterText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 13,
-    color: UI.ink,
+  letterText: { ...t.type.caption,
+    color: t.colors.text,
   },
-  optionText: {
+  optionText: { ...t.type.subhead,
     flex: 1,
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 15,
-    color: UI.ink,
+    color: t.colors.text,
   },
   feedback: {
-    borderRadius: 14,
-    padding: 14,
-    marginTop: 16,
+    borderRadius: t.radius.md,
+    padding: t.space[4],
+    marginTop: t.space[4],
   },
-  feedbackTitle: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 14,
-    marginBottom: 4,
+  feedbackTitle: { ...t.type.subhead,
+    marginBottom: t.space[1],
   },
-  feedbackText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: UI.inkSoft,
+  feedbackText: { ...t.type.footnote,
+    color: t.colors['text-muted'],
   },
-  scoreBig: {
-    fontFamily: ZuriFonts.headlineLg,
-    fontSize: 56,
-    color: UI.ink,
+  scoreBig: { ...t.type.display,
+    color: t.colors.text,
   },
-  scoreOf: {
-    fontSize: 28,
-    color: UI.muted,
+  scoreOf: { ...t.type.stat,
+    color: t.colors['text-subtle'],
   },
   reviewTop: {
     flexDirection: 'row',
-    gap: 10,
+    gap: t.space[3],
     alignItems: 'flex-start',
-    marginBottom: 6,
+    marginBottom: t.space[2],
   },
-  reviewQ: {
+  reviewQ: { ...t.type.subhead,
     flex: 1,
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 15,
-    lineHeight: 21,
-    color: UI.ink,
+    color: t.colors.text,
   },
-  reviewLine: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    color: UI.inkSoft,
-    marginLeft: 30,
+  reviewLine: { ...t.type.footnote,
+    color: t.colors['text-muted'],
+    marginLeft: t.space[8],
     marginTop: 2,
   },
-  reviewExplain: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    lineHeight: 19,
-    color: UI.muted,
-    marginLeft: 30,
-    marginTop: 6,
+  reviewExplain: { ...t.type.footnote,
+    color: t.colors['text-subtle'],
+    marginLeft: t.space[8],
+    marginTop: t.space[2],
   },
-});
+}));

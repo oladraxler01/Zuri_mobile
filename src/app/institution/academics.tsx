@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
+import { View, Text, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge, InfoNote } from '@/components/dashboard';
 import { Segmented } from '@/components/ui/chip';
@@ -12,7 +10,7 @@ import { EmptyState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
 import { to12h } from '@/services/lecturer-api';
 import { addUnit } from '@/services/school-api';
-import { Button, Chip, TextField } from '@/theme';
+import { Button, Chip, TextField, makeStyles, useTheme } from '@/theme';
 
 type View_ = 'structure' | 'courses' | 'timetable';
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -40,6 +38,7 @@ export default function InstitutionAcademicsScreen() {
 }
 
 function Structure() {
+  const styles = useStyles();
   const { hierarchy, can } = useInstitution();
   const faculties = hierarchy?.faculties ?? [];
   const departments = faculties.flatMap((f) => f.departments);
@@ -128,6 +127,8 @@ function AddUnit() {
 }
 
 function Courses() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { courses } = useInstitution();
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -139,8 +140,8 @@ function Courses() {
   return (
     <Panel title="Courses taught" subtitle={`${courses.length} on Zuri · tap to manage`}>
       <View style={styles.search}>
-        <Ionicons name="search" size={16} color={UI.muted} />
-        <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="Find a course, code or lecturer" placeholderTextColor={UI.muted} />
+        <Ionicons name="search" size={16} color={colors['text-subtle']} />
+        <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="Find a course, code or lecturer" placeholderTextColor={colors['text-subtle']} />
       </View>
       {list.length ? (
         list.map((c, i) => (
@@ -197,8 +198,8 @@ function Timetable() {
   );
 }
 
-const styles = StyleSheet.create({
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: UI.border, borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 8 },
-  searchInput: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.ink },
-});
+const useStyles = makeStyles((t) => ({
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'] },
+  search: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[3], height: 44, marginBottom: t.space[2] },
+  searchInput: { ...t.type.footnote, flex: 1, color: t.colors.text },
+}));

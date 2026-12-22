@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, Alert, StyleSheet } from 'react-native';
+import { View, Text, Alert } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
@@ -11,9 +9,11 @@ import { SchoolState } from '@/components/admin/school-state';
 import { ClassSignals } from '@/components/lecturer/class-signals';
 import { lecturerLabel, setCourseDepartment } from '@/services/school-api';
 import { to12h } from '@/services/lecturer-api';
+import { makeStyles } from '@/theme';
 
 /** One course taught at the school: who teaches it, class times, real class signals, hand-over. */
 export default function AdminCourseScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { courses, lecturers, reassign, can, hierarchy, reload } = useInstitution();
   const c = courses.find((x) => x.id === id);
@@ -119,9 +119,9 @@ export default function AdminCourseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: { fontFamily: ZuriFonts.labelSmBold, fontSize: 16, color: UI.ink, flex: 1 },
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted, marginTop: 6 },
-  pick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-});
+const useStyles = makeStyles((t) => ({
+  row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3] },
+  name: { ...t.type.headline, color: t.colors.text, flex: 1 },
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: t.space[2] },
+  pick: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], marginTop: t.space[3] },
+}));

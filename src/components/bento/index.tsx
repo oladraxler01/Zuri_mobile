@@ -31,6 +31,7 @@ export function BentoScreen({
   right,
   onRefresh,
   edges = ['top'],
+  maxWidth = 720,
   children,
 }: {
   eyebrow?: string;
@@ -42,6 +43,7 @@ export function BentoScreen({
   right?: React.ReactNode;
   onRefresh?: () => Promise<unknown>;
   edges?: ('top' | 'bottom')[];
+  maxWidth?: number;
   children: React.ReactNode;
 }) {
   const styles = useStyles();
@@ -59,7 +61,7 @@ export function BentoScreen({
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { maxWidth }]}
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} /> : undefined}
       >
         {back && (
@@ -291,7 +293,6 @@ const useStyles = makeStyles((t) => ({
     paddingBottom: t.space[12] * 2,
     gap: t.space[3],
     width: '100%',
-    maxWidth: 720,
     alignSelf: 'center',
   },
   back: { width: t.size['touch-target'], height: t.size['touch-target'], justifyContent: 'center' },

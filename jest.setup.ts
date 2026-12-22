@@ -12,3 +12,10 @@ jest.mock('expo-haptics', () => ({
 }));
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+
+// Entrance animations (components/bento): render the final state straight away.
+jest.mock('react-native-reanimated', () => {
+  const chain: Record<string, unknown> = {};
+  for (const k of ['delay', 'duration', 'reduceMotion']) chain[k] = () => chain;
+  return { __esModule: true, default: { View: jest.requireActual('react-native').View }, FadeInDown: chain, ReduceMotion: { System: 'system' } };
+});

@@ -27,8 +27,7 @@ import { OnboardingStatusSync } from '@/components/onboarding-status-sync';
 import { SyncBanner } from '@/components/states/sync-banner';
 import { UpdateBanner } from '@/components/update-banner';
 import { StateView } from '@/components/states/state-view';
-import { UI } from '@/constants/zuri-ui';
-import { ThemeProvider } from '@/theme';
+import { lightColors, ThemeProvider } from '@/theme';
 import { initMonitoring, reportError, withMonitoring } from '@/services/monitoring';
 
 // Keep the native launch screen up until fonts and saved data are ready,
@@ -87,7 +86,7 @@ function AppShell() {
   // The window behind every screen shows during screen changes. Left unset, it's black
   // on phones in dark mode, so screens flashed black when opening (BUG-011).
   useEffect(() => {
-    SystemUI.setBackgroundColorAsync(UI.bg).catch(() => {});
+    SystemUI.setBackgroundColorAsync(lightColors.surface).catch(() => {});
   }, []);
 
   if (!ready) return null;
@@ -95,7 +94,7 @@ function AppShell() {
   return (
     <View style={styles.root}>
       <ShareQueueSync />
-      <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.bg } }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: lightColors.surface } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="(tabs)" />
@@ -181,7 +180,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: lightColors.surface,
   },
   center: {
     justifyContent: 'center',

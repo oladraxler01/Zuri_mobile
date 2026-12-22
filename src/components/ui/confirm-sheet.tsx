@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, View, Text, Pressable, StyleSheet, Platform } from 'react-native';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { Modal, View, Text, Pressable, Platform } from 'react-native';
+import { makeStyles } from '@/theme';
 
 interface ConfirmSheetProps {
   visible: boolean;
@@ -34,6 +33,7 @@ export function ConfirmSheet({
   onConfirm,
   onCancel,
 }: ConfirmSheetProps) {
+  const styles = useStyles();
   const [closing, setClosing] = useState(false);
   const pending = useRef<(() => void) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -98,61 +98,52 @@ export function ConfirmSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: t.colors.scrim,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: UI.bg,
+    backgroundColor: t.colors.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: 36,
-    gap: 10,
+    padding: t.space[6],
+    paddingBottom: t.space[8],
+    gap: t.space[3],
   },
-  title: {
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 22,
-    color: UI.ink,
+  title: { ...t.type['title-2'],
+    color: t.colors.text,
   },
-  message: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    lineHeight: 22,
-    color: UI.inkSoft,
-    marginBottom: 10,
+  message: { ...t.type.callout,
+    color: t.colors['text-muted'],
+    marginBottom: t.space[3],
   },
   confirm: {
     height: 52,
-    borderRadius: 26,
-    backgroundColor: UI.ink,
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   confirmDestructive: {
-    backgroundColor: UI.error,
+    backgroundColor: t.colors.danger,
   },
-  confirmText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 15,
-    color: '#fff',
+  confirmText: { ...t.type.subhead,
+    color: t.colors['on-primary'],
   },
   cancel: {
     height: 52,
-    borderRadius: 26,
+    borderRadius: t.radius.full,
     borderWidth: 1,
-    borderColor: UI.border,
+    borderColor: t.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cancelText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 15,
-    color: UI.ink,
+  cancelText: { ...t.type.subhead,
+    color: t.colors.text,
   },
   pressed: {
     opacity: 0.85,
   },
-});
+}));

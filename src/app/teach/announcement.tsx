@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Switch } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, Switch } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { ScreenShell, Panel, Divider } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
 import { formatLectureDate } from '@/utils/time';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Compose a course announcement and see announcement history. */
 export default function AnnouncementScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ courseId?: string }>();
   const { courses, announcements, addAnnouncement, deleteAnnouncement } = useLecturer();
   const [courseId, setCourseId] = useState(params.courseId ?? courses[0]?.id ?? '');
@@ -40,7 +41,7 @@ export default function AnnouncementScreen() {
       </ScrollView>
 
       <Panel>
-        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="Subject" placeholderTextColor={UI.muted} />
+        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="Subject" placeholderTextColor={colors['text-subtle']} />
         <TextInput
           style={[styles.input, styles.body]}
           value={body}
@@ -48,17 +49,17 @@ export default function AnnouncementScreen() {
           multiline
           textAlignVertical="top"
           placeholder={`Write to ${course?.cohortSize ?? ''} ${course?.code ?? ''} students…`}
-          placeholderTextColor={UI.muted}
+          placeholderTextColor={colors['text-subtle']}
         />
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Mark as important</Text>
             <Text style={styles.rowSub}>Sends a notification, not just an inbox message</Text>
           </View>
-          <Switch value={important} onValueChange={setImportant} trackColor={{ false: '#e4e2dd', true: '#c5832b' }} />
+          <Switch value={important} onValueChange={setImportant} trackColor={{ false: colors.border, true: colors['accent-text'] }} />
         </View>
         <Pressable style={[styles.primary, (!title.trim() || !body.trim()) && { opacity: 0.4 }]} disabled={!title.trim() || !body.trim()} onPress={send}>
-          <Ionicons name="paper-plane-outline" size={18} color="#fff" />
+          <Ionicons name="paper-plane-outline" size={18} color={colors['on-primary']} />
           <Text style={styles.primaryText}>Send to {course?.code ?? 'class'}</Text>
         </Pressable>
         {sent && <Text style={styles.sent}>Sent. Students see it once their app is connected.</Text>}
@@ -75,7 +76,7 @@ export default function AnnouncementScreen() {
                   {a.title}
                 </Text>
                 <Pressable onPress={() => deleteAnnouncement(a.id)} hitSlop={10} accessibilityLabel="Delete announcement">
-                  <Ionicons name="trash-outline" size={16} color={UI.muted} />
+                  <Ionicons name="trash-outline" size={16} color={colors['text-subtle']} />
                 </Pressable>
               </View>
               <Text style={styles.hMeta}>
@@ -90,29 +91,27 @@ export default function AnnouncementScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  input: {
+const useStyles = makeStyles((t) => ({
+  input: { ...t.type.callout,
     height: 48,
-    borderRadius: 12,
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.bg,
-    paddingHorizontal: 14,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    color: UI.ink,
-    marginBottom: 10,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surface,
+    paddingHorizontal: t.space[4],
+    color: t.colors.text,
+    marginBottom: t.space[3],
   },
-  body: { height: 130, paddingTop: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  rowTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  rowSub: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted },
-  primary: { height: 50, borderRadius: 25, backgroundColor: UI.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10 },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-  sent: { fontFamily: ZuriFonts.bodyMedium, fontSize: 13, color: UI.success, textAlign: 'center', marginTop: 10 },
-  hItem: { paddingVertical: 12 },
-  hHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  hTitle: { flex: 1, fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  hMeta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-  hBody: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 20, color: UI.inkSoft, marginTop: 6 },
-});
+  body: { height: 130, paddingTop: t.space[3] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2] },
+  rowTitle: { ...t.type.subhead, color: t.colors.text },
+  rowSub: { ...t.type.caption, color: t.colors['text-subtle'] },
+  primary: { height: 50, borderRadius: t.radius.md, backgroundColor: t.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space[2], marginTop: t.space[3] },
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  sent: { ...t.type.caption, color: t.colors.success, textAlign: 'center', marginTop: t.space[3] },
+  hItem: { paddingVertical: t.space[3] },
+  hHead: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+  hTitle: { ...t.type.subhead, flex: 1, color: t.colors.text },
+  hMeta: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
+  hBody: { ...t.type.footnote, color: t.colors['text-muted'], marginTop: t.space[2] },
+}));

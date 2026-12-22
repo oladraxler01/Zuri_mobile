@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, Alert, StyleSheet } from 'react-native';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { View, Text, Pressable, Alert } from 'react-native';
 import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, Divider, StatusBadge } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
 import { lecturerLabel } from '@/services/school-api';
+import { makeStyles } from '@/theme';
 
 const BADGE = {
   verified: { status: 'good', label: 'Verified' },
@@ -16,6 +15,7 @@ const BADGE = {
 
 /** The school's active lecturers on Zuri, what they teach, and staff ID checks. */
 export default function LecturerOverviewScreen() {
+  const styles = useStyles();
   const { lecturers, courses, setVerified, requests, decideRequest, can } = useInstitution();
   const [busy, setBusy] = useState<string | null>(null);
   const verified = lecturers.filter((l) => l.verification === 'verified').length;
@@ -116,13 +116,13 @@ export default function LecturerOverviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  name: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  sub: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-  btn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: UI.border, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, marginBottom: 10 },
-  btnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink },
-  actions: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  btnDark: { backgroundColor: UI.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
-  btnDarkText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: '#fff' },
-});
+const useStyles = makeStyles((t) => ({
+  row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] },
+  name: { ...t.type.subhead, color: t.colors.text },
+  sub: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
+  btn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[4], paddingVertical: t.space[2], marginBottom: t.space[3] },
+  btnText: { ...t.type.caption, color: t.colors.text },
+  actions: { flexDirection: 'row', gap: t.space[2], marginBottom: t.space[3] },
+  btnDark: { backgroundColor: t.colors.primary, borderRadius: t.radius.md, paddingHorizontal: t.space[4], paddingVertical: t.space[2] },
+  btnDarkText: { ...t.type.caption, color: t.colors['on-primary'] },
+}));

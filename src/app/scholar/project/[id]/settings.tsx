@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { useAcademic } from '@/context/academic-context';
 import { ED, EdPage, Masthead, Rule, edStyles } from '@/components/research/editorial';
@@ -10,9 +9,11 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/states/state-view';
 import { STYLE_LABEL } from '@/utils/research';
 import type { CitationStyle } from '@/types/research';
+import { makeStyles } from '@/theme';
 
 /** Project settings: rename, question, keywords, course, citation style, archive, delete. */
 export default function ProjectSettingsScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const research = useResearch();
   const { state } = useAcademic();
@@ -93,8 +94,8 @@ export default function ProjectSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.6, color: ED.muted, marginTop: 14 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  delete: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: '#ba1a1a' },
-});
+const useStyles = makeStyles((t) => ({
+  label: { ...t.type.eyebrow, color: ED.muted, marginTop: t.space[4] },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  delete: { ...t.type.subhead, color: t.colors.danger },
+}));

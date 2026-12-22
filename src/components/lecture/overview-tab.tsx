@@ -1,16 +1,15 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, Modal, TextInput, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, Modal, TextInput } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import type { Lecture, LectureConcept, TranscriptSegment } from '@/types/lecture';
 import { formatClock } from '@/utils/time';
 import { searchTranscript } from '@/utils/transcript-search';
 import { ReportAnswer } from '@/components/report-answer';
-import { tabStyles as t } from './tab-styles';
+import { useTabStyles } from './tab-styles';
 import { formatDueDate } from '@/utils/daily-recap';
 import { lectureRef } from './lecture-card';
+import { makeStyles, useTheme } from '@/theme';
 
 interface Props {
   lecture: Lecture;
@@ -25,6 +24,9 @@ type ChatMsg = { role: 'user' | 'zuri'; text: string; refs?: TranscriptSegment[]
 
 /** Summary, "what you need to know", knowledge gap and study actions. */
 export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Props) {
+  const t = useTabStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const a = lecture.analysis!;
   const refId = lectureRef(lecture);
   // Everything AI-written below the summary, as one report.
@@ -45,7 +47,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
       <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={t.scroll} showsVerticalScrollIndicator={false}>
         {a.source === 'sample' && (
           <View style={t.banner}>
-            <Ionicons name="information-circle-outline" size={18} color={UI.amber} />
+            <Ionicons name="information-circle-outline" size={18} color={colors['accent-text']} />
             <Text style={t.bannerText}>
               Sample results. The transcription server isn't connected yet, so this shows example content instead of
               your recording's.
@@ -55,7 +57,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
 
         {lecture.classSessionId && (
           <View style={styles.onlineBadge}>
-            <Ionicons name="videocam-outline" size={14} color={UI.ink} />
+            <Ionicons name="videocam-outline" size={14} color={colors.text} />
             <Text style={styles.onlineBadgeText}>Online class · notes taken by Zuri</Text>
           </View>
         )}
@@ -70,7 +72,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
             <View style={styles.todoBox}>
               {a.todos.map((td, i) => (
                 <View key={`${td.text}-${i}`} style={styles.todoRow}>
-                  <Ionicons name="checkbox-outline" size={18} color={UI.amber} />
+                  <Ionicons name="checkbox-outline" size={18} color={colors['accent-text']} />
                   <View style={{ flex: 1 }}>
                     <Text style={t.body}>{td.text}</Text>
                     {td.dueDate ? <Text style={styles.todoDue}>Due {formatDueDate(td.dueDate)}</Text> : null}
@@ -98,7 +100,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
                 <Text style={styles.conceptTitle}>
                   {i + 1}. {c.title}
                 </Text>
-                <Ionicons name={c.icon} size={18} color="rgba(39,46,10,0.45)" />
+                <Ionicons name={c.icon} size={18} color={colors['text-subtle']} />
               </View>
               <Text style={styles.conceptSummary}>{c.summary}</Text>
             </Pressable>
@@ -108,7 +110,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
         {a.knowledgeGap && (
           <View style={styles.gap}>
             <View style={styles.gapIcon}>
-              <Ionicons name="flag" size={14} color={UI.error} />
+              <Ionicons name="flag" size={14} color={colors.danger} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.gapLabel}>WORTH REVISITING</Text>
@@ -116,7 +118,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
               <Text style={styles.gapReason}>{a.knowledgeGap.reason}</Text>
               <Pressable style={styles.gapLink} onPress={() => setGapOpen(true)}>
                 <Text style={styles.gapLinkText}>Review concept</Text>
-                <Ionicons name="arrow-forward" size={14} color={UI.ink} />
+                <Ionicons name="arrow-forward" size={14} color={colors.text} />
               </Pressable>
             </View>
           </View>
@@ -127,19 +129,19 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
         <Text style={[t.sectionHeading, { marginTop: 28 }]}>Study this lecture</Text>
         <View style={{ gap: 10 }}>
           <Pressable style={({ pressed }) => [t.primaryBtn, pressed && t.pressed]} onPress={onOpenQuiz}>
-            <Ionicons name="help-circle-outline" size={18} color="#fff" />
+            <Ionicons name="help-circle-outline" size={18} color={colors['on-primary']} />
             <Text style={t.primaryBtnText}>Take the quiz · {a.questions.length} questions</Text>
           </Pressable>
           <Pressable style={({ pressed }) => [t.secondaryBtn, pressed && t.pressed]} onPress={() => setCardsOpen(true)}>
-            <Ionicons name="albums-outline" size={18} color={UI.ink} />
+            <Ionicons name="albums-outline" size={18} color={colors.text} />
             <Text style={t.secondaryBtnText}>Flashcards · {a.flashcards.length}</Text>
           </Pressable>
           <Pressable
-            style={({ pressed }) => [t.secondaryBtn, { borderColor: UI.amber }, pressed && t.pressed]}
+            style={({ pressed }) => [t.secondaryBtn, { borderColor: colors.accent }, pressed && t.pressed]}
             onPress={() => setAskOpen(true)}
           >
-            <Ionicons name="chatbubble-ellipses-outline" size={18} color={UI.amber} />
-            <Text style={[t.secondaryBtnText, { color: '#7a4f12' }]}>Ask about this lecture</Text>
+            <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors['accent-text']} />
+            <Text style={[t.secondaryBtnText, { color: colors['on-tint'] }]}>Ask about this lecture</Text>
           </Pressable>
         </View>
       </KeyboardAwareScrollView>
@@ -162,7 +164,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
               <View style={t.sheetHeader}>
                 <Text style={t.sheetTitle}>{a.knowledgeGap.concept}</Text>
                 <Pressable onPress={() => setGapOpen(false)} hitSlop={10} accessibilityLabel="Close">
-                  <Ionicons name="close" size={24} color={UI.ink} />
+                  <Ionicons name="close" size={24} color={colors.text} />
                 </Pressable>
               </View>
               <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled">
@@ -203,6 +205,9 @@ function TranscriptRef({
   canSeek: boolean;
   onSeek: (s: number) => void;
 }) {
+  const t = useTabStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable
       disabled={!canSeek}
@@ -215,7 +220,7 @@ function TranscriptRef({
         <Text style={t.timeChipText}>{formatClock(seg.start)}</Text>
       </View>
       <Text style={styles.refText}>"{seg.text}"</Text>
-      {canSeek && <Ionicons name="play-circle-outline" size={18} color={UI.amber} />}
+      {canSeek && <Ionicons name="play-circle-outline" size={18} color={colors['accent-text']} />}
     </Pressable>
   );
 }
@@ -233,6 +238,9 @@ function ConceptSheet({
   onSeek: (s: number) => void;
   onClose: () => void;
 }) {
+  const t = useTabStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const mentions = concept ? searchTranscript(lecture.analysis!.transcript, concept.title, 3) : [];
   return (
     <Modal statusBarTranslucent navigationBarTranslucent visible={!!concept} transparent animationType="slide" onRequestClose={onClose}>
@@ -241,7 +249,7 @@ function ConceptSheet({
           <View style={t.sheetHeader}>
             <Text style={t.sheetTitle}>{concept?.title}</Text>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close">
-              <Ionicons name="close" size={24} color={UI.ink} />
+              <Ionicons name="close" size={24} color={colors.text} />
             </Pressable>
           </View>
           <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled">
@@ -274,6 +282,9 @@ function FlashcardSheet({
   onClose: () => void;
   onCard?: (card: { question: string; answer: string }, knew: boolean) => void;
 }) {
+  const t = useTabStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const cards = lecture.analysis!.flashcards;
   const [idx, setIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -297,7 +308,7 @@ function FlashcardSheet({
               Flashcards · {idx + 1}/{cards.length}
             </Text>
             <Pressable onPress={close} hitSlop={10} accessibilityLabel="Close">
-              <Ionicons name="close" size={24} color={UI.ink} />
+              <Ionicons name="close" size={24} color={colors.text} />
             </Pressable>
           </View>
 
@@ -313,10 +324,10 @@ function FlashcardSheet({
             accessibilityRole="button"
             accessibilityHint="Tap to flip"
           >
-            <Text style={[styles.flashTag, flipped && { color: UI.amber }]}>
+            <Text style={[styles.flashTag, flipped && { color: colors['accent-text'] }]}>
               {flipped ? 'ANSWER' : 'QUESTION · TAP TO FLIP'}
             </Text>
-            <Text style={[styles.flashText, flipped && { color: '#fff' }]}>
+            <Text style={[styles.flashText, flipped && { color: colors['on-primary'] }]}>
               {flipped ? card.answer : card.question}
             </Text>
           </Pressable>
@@ -333,7 +344,7 @@ function FlashcardSheet({
                 setIdx((i) => i + 1);
               }}
             >
-              <Ionicons name="refresh" size={18} color={UI.ink} />
+              <Ionicons name="refresh" size={18} color={colors.text} />
               <Text style={t.secondaryBtnText}>Still learning</Text>
             </Pressable>
             <Pressable
@@ -345,7 +356,7 @@ function FlashcardSheet({
                 setIdx((i) => i + 1);
               }}
             >
-              <Ionicons name="checkmark" size={18} color="#fff" />
+              <Ionicons name="checkmark" size={18} color={colors['on-primary']} />
               <Text style={t.primaryBtnText}>Got it</Text>
             </Pressable>
           </View>
@@ -359,7 +370,7 @@ function FlashcardSheet({
                 setIdx((i) => i - 1);
               }}
             >
-              <Ionicons name="arrow-back" size={18} color={UI.ink} />
+              <Ionicons name="arrow-back" size={18} color={colors.text} />
               <Text style={t.secondaryBtnText}>Back</Text>
             </Pressable>
             <Pressable
@@ -371,7 +382,7 @@ function FlashcardSheet({
               }}
             >
               <Text style={t.primaryBtnText}>{last ? 'Done' : 'Next'}</Text>
-              {!last && <Ionicons name="arrow-forward" size={18} color="#fff" />}
+              {!last && <Ionicons name="arrow-forward" size={18} color={colors['on-primary']} />}
             </Pressable>
           </View>
           )}
@@ -394,6 +405,9 @@ function AskSheet({
   onSeek: (s: number) => void;
   onClose: () => void;
 }) {
+  const t = useTabStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const transcript = lecture.analysis!.transcript;
   const [input, setInput] = useState('');
   const [msgs, setMsgs] = useState<ChatMsg[]>([
@@ -426,7 +440,7 @@ function AskSheet({
           <View style={t.sheetHeader}>
             <Text style={t.sheetTitle}>Ask about this lecture</Text>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close">
-              <Ionicons name="close" size={24} color={UI.ink} />
+              <Ionicons name="close" size={24} color={colors.text} />
             </Pressable>
           </View>
           <Text style={styles.askNote}>Answers come from this lecture's transcript.</Text>
@@ -434,7 +448,7 @@ function AskSheet({
           <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingVertical: 8 }}>
             {msgs.map((m, i) => (
               <View key={i} style={[styles.bubble, m.role === 'user' ? styles.bubbleUser : styles.bubbleZuri]}>
-                <Text style={[styles.bubbleText, m.role === 'user' && { color: '#fff' }]}>{m.text}</Text>
+                <Text style={[styles.bubbleText, m.role === 'user' && { color: colors['on-primary'] }]}>{m.text}</Text>
                 {m.refs?.map((r) => (
                   <View key={r.start} style={{ marginTop: 8 }}>
                     <TranscriptRef seg={r} canSeek={canSeek} onSeek={onSeek} />
@@ -456,14 +470,14 @@ function AskSheet({
             <TextInput
               style={styles.input}
               placeholder="Ask a question…"
-              placeholderTextColor={UI.muted}
+              placeholderTextColor={colors['text-subtle']}
               value={input}
               onChangeText={setInput}
               onSubmitEditing={() => send()}
               returnKeyType="send"
             />
             <Pressable style={styles.send} onPress={() => send()} accessibilityLabel="Send">
-              <Ionicons name="arrow-up" size={20} color="#fff" />
+              <Ionicons name="arrow-up" size={20} color={colors['on-primary']} />
             </Pressable>
           </View>
         </View>
@@ -473,243 +487,203 @@ function AskSheet({
 }
 
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   onlineBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: t.space[2],
     alignSelf: 'flex-start',
-    backgroundColor: UI.amberSoft,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    marginBottom: 14,
+    backgroundColor: t.colors.tint,
+    borderRadius: t.radius.sm,
+    paddingHorizontal: t.space[3],
+    paddingVertical: t.space[1],
+    marginBottom: t.space[4],
   },
-  onlineBadgeText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.ink },
-  todoBox: { gap: 12, backgroundColor: UI.card, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 14 },
-  todoRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  todoDue: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.amber, marginTop: 2 },
+  onlineBadgeText: { ...t.type.caption, color: t.colors.text },
+  todoBox: { gap: t.space[3], backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4] , boxShadow: t.shadows.card },
+  todoRow: { flexDirection: 'row', gap: t.space[3], alignItems: 'flex-start' },
+  todoDue: { ...t.type.caption, color: t.colors['accent-text'], marginTop: 2 },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: t.space[3],
   },
   concept: {
     flexBasis: '47%',
     flexGrow: 1,
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 14,
-  },
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[4],
+   boxShadow: t.shadows.card },
   conceptFull: {
     flexBasis: '100%',
   },
   conceptTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 6,
+    gap: t.space[2],
+    marginBottom: t.space[2],
   },
-  conceptTitle: {
+  conceptTitle: { ...t.type.subhead,
     flex: 1,
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 14,
-    color: UI.ink,
+    color: t.colors.text,
   },
-  conceptSummary: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    lineHeight: 19,
-    color: UI.inkSoft,
+  conceptSummary: { ...t.type.footnote,
+    color: t.colors['text-muted'],
   },
   gap: {
     flexDirection: 'row',
-    gap: 12,
-    backgroundColor: '#fff8f6',
-    borderRadius: 16,
+    gap: t.space[3],
+    backgroundColor: t.colors['danger-container'],
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: UI.errorSoft,
-    padding: 16,
-    marginTop: 20,
+    borderColor: t.colors['danger-container'],
+    padding: t.space[4],
+    marginTop: t.space[5],
   },
   gapIcon: {
     width: 30,
     height: 30,
-    borderRadius: 15,
-    backgroundColor: UI.errorSoft,
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors['danger-container'],
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gapLabel: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    color: UI.error,
+  gapLabel: { ...t.type.eyebrow,
+    color: t.colors.danger,
   },
-  gapTitle: {
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 18,
-    color: UI.ink,
+  gapTitle: { ...t.type['title-2'],
+    color: t.colors.text,
     marginTop: 2,
-    marginBottom: 4,
+    marginBottom: t.space[1],
   },
-  gapReason: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: UI.inkSoft,
+  gapReason: { ...t.type.footnote,
+    color: t.colors['text-muted'],
   },
   gapLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
+    gap: t.space[2],
+    marginTop: t.space[3],
   },
-  gapLinkText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 14,
-    color: UI.ink,
+  gapLinkText: { ...t.type.subhead,
+    color: t.colors.text,
     textDecorationLine: 'underline',
   },
-  subLabel: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: UI.muted,
-    marginTop: 20,
-    marginBottom: 10,
+  subLabel: { ...t.type.eyebrow,
+    color: t.colors['text-subtle'],
+    marginTop: t.space[5],
+    marginBottom: t.space[3],
   },
   ref: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: UI.card,
-    borderRadius: 12,
+    gap: t.space[3],
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: UI.borderSoft,
-    padding: 10,
+    borderColor: t.colors.border,
+    padding: t.space[3],
   },
-  refText: {
+  refText: { ...t.type.footnote,
     flex: 1,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    lineHeight: 19,
-    color: UI.inkSoft,
+    color: t.colors['text-muted'],
     fontStyle: 'italic',
   },
   dots: {
     flexDirection: 'row',
-    gap: 4,
-    marginBottom: 14,
+    gap: t.space[1],
+    marginBottom: t.space[4],
   },
   dot: {
     flex: 1,
     height: 3,
     borderRadius: 2,
-    backgroundColor: UI.cardMuted,
+    backgroundColor: t.colors['surface-sunken'],
   },
   dotOn: {
-    backgroundColor: UI.amber,
+    backgroundColor: t.colors.accent,
   },
   flashcard: {
     minHeight: 200,
-    borderRadius: 20,
-    backgroundColor: UI.card,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 22,
+    borderRadius: t.radius.lg,
+    backgroundColor: t.colors['surface-raised'],
+    padding: t.space[6],
     justifyContent: 'center',
-  },
+   boxShadow: t.shadows.card },
   flashcardFlipped: {
-    backgroundColor: UI.ink,
-    borderColor: UI.ink,
+    backgroundColor: t.colors.primary,
+    borderColor: t.colors.primary,
   },
-  flashTag: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: UI.muted,
-    marginBottom: 12,
+  flashTag: { ...t.type.eyebrow,
+    color: t.colors['text-subtle'],
+    marginBottom: t.space[3],
   },
-  flashText: {
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 19,
-    lineHeight: 27,
-    color: UI.ink,
+  flashText: { ...t.type['title-2'],
+    color: t.colors.text,
   },
   flashNav: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
+    gap: t.space[3],
+    marginTop: t.space[4],
   },
-  askNote: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 12,
-    color: UI.muted,
+  askNote: { ...t.type.caption,
+    color: t.colors['text-subtle'],
     marginTop: -8,
-    marginBottom: 6,
+    marginBottom: t.space[2],
   },
   bubble: {
     maxWidth: '88%',
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: t.radius.md,
+    padding: t.space[3],
   },
   bubbleUser: {
     alignSelf: 'flex-end',
-    backgroundColor: UI.ink,
+    backgroundColor: t.colors.primary,
   },
   bubbleZuri: {
     alignSelf: 'flex-start',
-    backgroundColor: UI.cardMuted,
+    backgroundColor: t.colors['surface-sunken'],
   },
-  bubbleText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: UI.ink,
+  bubbleText: { ...t.type.footnote,
+    color: t.colors.text,
   },
   chips: {
-    gap: 8,
-    paddingVertical: 8,
+    gap: t.space[2],
+    paddingVertical: t.space[2],
   },
   chip: {
     borderWidth: 1,
-    borderColor: UI.border,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: UI.card,
+    borderColor: t.colors.border,
+    borderRadius: t.radius.full,
+    paddingHorizontal: t.space[3],
+    paddingVertical: t.space[2],
+    backgroundColor: t.colors['surface-raised'],
   },
-  chipText: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 13,
-    color: UI.ink,
+  chipText: { ...t.type.caption,
+    color: t.colors.text,
   },
   inputRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: t.space[2],
     alignItems: 'center',
   },
-  input: {
+  input: { ...t.type.callout,
     flex: 1,
     height: 48,
-    borderRadius: 24,
+    borderRadius: t.radius.lg,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
-    paddingHorizontal: 16,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    color: UI.ink,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'],
+    paddingHorizontal: t.space[4],
+    color: t.colors.text,
   },
   send: {
     width: 48,
     height: 48,
-    borderRadius: 24,
-    backgroundColor: UI.ink,
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

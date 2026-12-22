@@ -3,16 +3,17 @@ import { View, Text, Pressable, Modal, ActivityIndicator, Linking, Share, StyleS
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { ED, EdPage, Masthead, Rule, SectionHead, PaperRow, edStyles } from '@/components/research/editorial';
 import { ErrorState } from '@/components/states/state-view';
 import { citingPapers, getPaper, referencedPapers } from '@/services/scholar-api';
 import { formatCitation, keyFindings, sentences, STYLE_LABEL } from '@/utils/research';
 import type { CitationStyle, EvidenceStance, Paper } from '@/types/research';
+import { makeStyles } from '@/theme';
 
 /** Paper reader: metadata, summary, key findings, evidence extraction, citations, related work. */
 export default function PaperScreen() {
+  const styles = useStyles();
   const { id, projectId } = useLocalSearchParams<{ id: string; projectId?: string }>();
   const research = useResearch();
   const [paper, setPaper] = useState<Paper | undefined>(research.papers[id]);
@@ -238,6 +239,7 @@ export default function PaperScreen() {
 }
 
 function Meta({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.meta}>
       <Text style={styles.metaLabel}>{label.toUpperCase()}</Text>
@@ -248,27 +250,27 @@ function Meta({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  authors: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, lineHeight: 20, color: ED.inkSoft },
+const useStyles = makeStyles((t) => ({
+  authors: { ...t.type.subhead, color: ED.inkSoft },
   metaGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  meta: { width: '50%', paddingVertical: 8 },
-  metaLabel: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1.4, color: ED.muted },
+  meta: { width: '50%', paddingVertical: t.space[2] },
+  metaLabel: { ...t.type.eyebrow, color: ED.muted },
   metaValue: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: ED.ink, marginTop: 2 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3] },
   picked: { backgroundColor: ED.accentSoft },
-  finding: { flexDirection: 'row', gap: 12 },
+  finding: { flexDirection: 'row', gap: t.space[3] },
   findingBar: { width: 3, backgroundColor: ED.accent },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  citeBox: { borderLeftWidth: 3, borderLeftColor: ED.ink, paddingLeft: 12, paddingVertical: 4 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  citeBox: { borderLeftWidth: 3, borderLeftColor: ED.ink, paddingLeft: t.space[3], paddingVertical: t.space[1] },
   cite: { fontFamily: 'SourceSerif4_400Regular', fontSize: 14, lineHeight: 21, color: ED.ink },
-  toast: { backgroundColor: ED.ink, padding: 12 },
-  toastText: { fontFamily: ZuriFonts.bodyMedium, fontSize: 13, color: ED.paper },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: ED.paper, padding: 22, paddingBottom: 32, gap: 12 },
-  sheetKicker: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.8, color: ED.accent },
+  toast: { backgroundColor: ED.ink, padding: t.space[3] },
+  toastText: { ...t.type.caption, color: ED.paper },
+  backdrop: { flex: 1, backgroundColor: t.colors.scrim, justifyContent: 'flex-end' },
+  sheet: { backgroundColor: ED.paper, padding: t.space[6], paddingBottom: t.space[8], gap: t.space[3] },
+  sheetKicker: { ...t.type.eyebrow, color: ED.accent },
   sheetQuote: { fontFamily: 'SourceSerif4_400Regular', fontSize: 16, lineHeight: 24, color: ED.ink, fontStyle: 'italic' },
   sheetProject: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: ED.ink },
-  stanceRow: { flexDirection: 'row', gap: 8 },
-  projRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
+  stanceRow: { flexDirection: 'row', gap: t.space[2] },
+  projRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule },
   projName: { flex: 1, fontFamily: 'SourceSerif4_600SemiBold', fontSize: 16, color: ED.ink },
-});
+}));

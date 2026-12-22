@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { EmptyState } from '@/components/states/state-view';
 import { ClassSignals } from '@/components/lecturer/class-signals';
 import type { Lecture } from '@/types/lecture';
-import { tabStyles as t } from './tab-styles';
+import { useTabStyles } from './tab-styles';
 
 /**
  * Lecturer-only: how the class is doing on this lecture's course. Per-question
@@ -12,6 +12,7 @@ import { tabStyles as t } from './tab-styles';
  * course's real struggle signals and says plainly what isn't available.
  */
 export function ClassTab({ lecture, courseId }: { lecture: Lecture; courseId?: string }) {
+  const t = useTabStyles();
   return (
     <ScrollView contentContainerStyle={t.scroll}>
       {lecture.courseCode ? <ClassSignals courseCode={lecture.courseCode} /> : null}

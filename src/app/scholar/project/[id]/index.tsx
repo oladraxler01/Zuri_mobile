@@ -3,7 +3,6 @@ import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { useAcademic } from '@/context/academic-context';
 import { ED, EdPage, Masthead, Rule, SectionHead, PaperRow, edStyles } from '@/components/research/editorial';
@@ -11,12 +10,14 @@ import { EmptyState } from '@/components/states/state-view';
 import { deriveThemes, inText } from '@/utils/research';
 import type { EvidenceStance } from '@/types/research';
 import type { IoniconName } from '@/types/lecture';
+import { makeStyles } from '@/theme';
 
 type Tab = 'sources' | 'evidence' | 'notes';
 const STANCE_ICON: Record<EvidenceStance, IoniconName> = { supports: 'add-circle-outline', contradicts: 'remove-circle-outline', background: 'ellipse-outline' };
 
 /** Research workspace: question, tools, and the project's sources, evidence and notes. */
 export default function ProjectWorkspaceScreen() {
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const research = useResearch();
   const { state } = useAcademic();
@@ -183,6 +184,7 @@ export default function ProjectWorkspaceScreen() {
 }
 
 function Stat({ n, label }: { n: number; label: string }) {
+  const styles = useStyles();
   return (
     <View style={{ flex: 1 }}>
       <Text style={styles.statN}>{n}</Text>
@@ -191,26 +193,26 @@ function Stat({ n, label }: { n: number; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  stats: { flexDirection: 'row', marginTop: 4 },
+const useStyles = makeStyles((t) => ({
+  stats: { flexDirection: 'row', marginTop: t.space[1] },
   statN: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 24, color: ED.ink },
-  statL: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1.2, color: ED.muted },
+  statL: { ...t.type.eyebrow, color: ED.muted },
   tools: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: ED.rule },
-  tool: { width: '50%', padding: 14, gap: 4, borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: ED.rule },
+  tool: { width: '50%', padding: t.space[4], gap: t.space[1], borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: ED.rule },
   toolLabel: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 15, color: ED.ink },
-  toolMeta: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1, color: ED.muted },
-  tabs: { flexDirection: 'row', gap: 22, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, marginTop: 8 },
-  tab: { paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  toolMeta: { ...t.type.eyebrow, color: ED.muted },
+  tabs: { flexDirection: 'row', gap: t.space[6], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, marginTop: t.space[2] },
+  tab: { paddingVertical: t.space[3], borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: ED.ink },
-  tabText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: ED.muted },
-  evidence: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: 6 },
-  evHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  evStance: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1.4, color: ED.accent },
-  evTheme: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, color: ED.muted },
+  tabText: { ...t.type.subhead, color: ED.muted },
+  evidence: { paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: t.space[2] },
+  evHead: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+  evStance: { ...t.type.eyebrow, color: ED.accent },
+  evTheme: { ...t.type.caption, color: ED.muted },
   evQuote: { fontFamily: 'SourceSerif4_400Regular', fontSize: 16, lineHeight: 24, color: ED.ink, fontStyle: 'italic' },
-  evCite: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: ED.inkSoft },
-  themeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  note: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: 8 },
-  noteActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  noteAction: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: ED.accent },
-});
+  evCite: { ...t.type.caption, color: ED.inkSoft },
+  themeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  note: { paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: t.space[2] },
+  noteActions: { flexDirection: 'row', alignItems: 'center', gap: t.space[4] },
+  noteAction: { ...t.type.caption, color: ED.accent },
+}));

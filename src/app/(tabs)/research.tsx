@@ -3,15 +3,16 @@ import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { useAcademic } from '@/context/academic-context';
 import { useNetwork } from '@/context/network-context';
 import { PreviewBanner } from '@/components/preview-banner';
 import { ED, EdPage, Masthead, Rule, SectionHead, PaperRow, edStyles } from '@/components/research/editorial';
+import { makeStyles } from '@/theme';
 
 /** Research home: search the literature, your projects, saved papers. */
 export default function ResearchHomeScreen() {
+  const styles = useStyles();
   const { projects, saved, papers } = useResearch();
   const { state } = useAcademic();
   const { isOnline } = useNetwork();
@@ -83,15 +84,15 @@ export default function ResearchHomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  searchRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 8 },
+const useStyles = makeStyles((t) => ({
+  searchRow: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space[3], marginTop: t.space[2] },
   go: { width: 46, height: 46, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
-  suggest: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  empty: { borderWidth: 1, borderColor: ED.rule, borderStyle: 'dashed', padding: 18, gap: 6 },
+  suggest: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  empty: { borderWidth: 1, borderColor: ED.rule, borderStyle: 'dashed', padding: t.space[5], gap: t.space[2] },
   emptyTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 19, color: ED.ink },
-  project: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: 4 },
+  project: { paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: t.space[1] },
   projectTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 21, lineHeight: 27, color: ED.ink },
   projectQ: { fontFamily: 'SourceSerif4_400Regular', fontSize: 15, lineHeight: 22, color: ED.inkSoft, fontStyle: 'italic' },
-  projectMeta: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 0.6, color: ED.muted },
-  credit: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: ED.muted, textAlign: 'center', marginTop: 16 },
-});
+  projectMeta: { ...t.type.eyebrow, color: ED.muted },
+  credit: { ...t.type.caption, color: ED.muted, textAlign: 'center', marginTop: t.space[4] },
+}));
