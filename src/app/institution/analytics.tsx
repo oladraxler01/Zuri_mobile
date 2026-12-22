@@ -5,6 +5,7 @@ import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, HBarList, InfoNote } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
 import { AICostsPanel } from '@/components/admin/ai-costs-panel';
+import { SchoolReportPanel } from '@/components/admin/school-report-panel';
 import { SchoolState } from '@/components/admin/school-state';
 
 /** School analytics: only figures the server has (enrolment, published work, AI cost). */
@@ -49,9 +50,11 @@ export default function InstitutionAnalyticsScreen() {
           <EmptyState compact icon="bar-chart-outline" title="No courses yet" message="Figures appear once your lecturers add the courses they teach." />
         )}
 
+        <SchoolReportPanel />
+
         <AICostsPanel />
 
-        <InfoNote text="Mastery, engagement over time and system health for the whole school aren't available yet." />
+        <InfoNote text="Engagement over time and system health for the whole school aren't available yet." />
       </SchoolState>
     </ScreenShell>
   );

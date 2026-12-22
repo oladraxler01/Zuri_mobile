@@ -201,6 +201,27 @@ function Notifications() {
           />
         )}
       </Panel>
+      <Panel title="Zuri checks in" subtitle="Your day ahead, a question or a fact, your streak, and your week. Never at night.">
+        <Options
+          label="HOW OFTEN"
+          options={[{ key: 'full', label: 'Up to 4 a day' }, { key: 'light', label: 'Up to 2 a day' }, { key: 'off', label: 'Off' }]}
+          value={p.companionLevel ?? 'full'}
+          onChange={(v) => updatePreferences({ companionLevel: v as 'full' | 'light' | 'off' })}
+        />
+        {p.companionLevel !== 'off' && (
+          <>
+            <Divider />
+            <Toggle
+              title="Ask if my class is holding"
+              desc="Ten minutes after a class should have started, unless you’re already recording it"
+              value={p.classCheckIns !== false}
+              onChange={(v) => updatePreferences({ classCheckIns: v })}
+            />
+          </>
+        )}
+        <Divider />
+        <ListRow icon="calendar-outline" title="Is school in session?" subtitle="Pause class messages for a break, strike or exams" onPress={() => router.push('/companion/school' as Href)} />
+      </Panel>
       {Platform.OS === 'android' && perm === 'granted' && <OnTimeOnAndroid />}
       <ServerNotificationPrefs />
     </>

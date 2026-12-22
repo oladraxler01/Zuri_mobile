@@ -106,6 +106,10 @@ function AppShell() {
           options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: false }}
         />
         <Stack.Screen name="lecture/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="companion/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="companion/check-in" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="companion/school" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="companion/week" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="lectures" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="course/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="upcoming-lecture" options={{ animation: 'slide_from_right' }} />

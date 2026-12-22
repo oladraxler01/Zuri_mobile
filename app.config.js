@@ -30,5 +30,8 @@ module.exports = ({ config }) => {
         ...config.android,
         blockedPermissions: [...(config.android?.blockedPermissions ?? []), DEV_ONLY_PERMISSION],
       };
-  return { ...config, android, plugins };
+  // Android push needs Firebase's google-services.json. EAS gives its path in this
+  // variable (a "file" environment variable); without it the app still builds.
+  const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
+  return { ...config, android: googleServicesFile ? { ...android, googleServicesFile } : android, plugins };
 };
