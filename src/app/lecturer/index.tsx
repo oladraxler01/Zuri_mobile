@@ -11,6 +11,7 @@ import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge } fro
 import { EmptyState } from '@/components/states/state-view';
 import { describeStart, upcomingClasses, parseTimeOfDay } from '@/utils/time';
 import { teachingTimetable } from '@/utils/lecturer';
+import { PlanMessageCard } from '@/components/billing/plan-message-card';
 import { useClassSignals } from '@/hooks/use-class-signals';
 
 /** Lecturer Today: next class, today's teaching, alerts, class signals, top intervention. */
@@ -51,6 +52,7 @@ export default function LecturerTodayScreen() {
       eyebrow={today.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase()}
       title={`${greet}${surname ? `, ${profile.title} ${surname}` : ''}`}
     >
+      <PlanMessageCard />
       {!profile.onboarded && (
         <Pressable style={styles.setup} onPress={() => router.push('/onboarding/lecturer-setup' as Href)}>
           <Ionicons name="person-circle-outline" size={20} color="#7a4f12" />

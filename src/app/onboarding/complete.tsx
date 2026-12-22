@@ -8,6 +8,8 @@ import Animated, { useSharedValue, useAnimatedStyle, withSpring, withDelay, with
 import { getRecordingPermissionsAsync } from 'expo-audio';
 import { useAcademic } from '@/context/academic-context';
 import { getNotificationPermission } from '@/services/notifications';
+import { useSession } from '@/context/session-context';
+import { requestTutorial } from '@/components/tutorial/tutorial-store';
 import type { IoniconName } from '@/types/lecture';
 import { makeStyles, useTheme } from '@/theme';
 
@@ -16,6 +18,7 @@ export default function OnboardingCompleteScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const { state } = useAcademic();
+  const { user } = useSession();
   const [mic, setMic] = useState<boolean | null>(null);
   const [notif, setNotif] = useState<boolean | null>(null);
   const pop = useSharedValue(0);
@@ -74,7 +77,11 @@ export default function OnboardingCompleteScreen() {
             ))}
           </View>
 
-          <Pressable style={({ pressed }) => [styles.primary, pressed && { opacity: 0.88 }]} onPress={() => router.replace('/(tabs)' as Href)}>
+          <Pressable style={({ pressed }) => [styles.primary, pressed && { opacity: 0.88 }]} onPress={() => {
+              requestTutorial(user?.id);
+              router.replace('/(tabs)' as Href);
+            }}
+          >
             <Text style={styles.primaryText}>Go to Home</Text>
             <Ionicons name="arrow-forward" size={18} color={colors['on-primary']} />
           </Pressable>

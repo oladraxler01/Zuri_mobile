@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useLecturer, type TaughtCourse } from '@/context/lecturer-context';
+import { requestTutorial } from '@/components/tutorial/tutorial-store';
 import { useSession } from '@/context/session-context';
 import { Chip } from '@/components/ui/chip';
 import { StateView } from '@/components/states/state-view';
@@ -20,7 +21,7 @@ export default function LecturerSetupScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const lecturer = useLecturer();
-  const { completeOnboarding } = useSession();
+  const { completeOnboarding, user } = useSession();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [error, setError] = useState('');
 
@@ -72,6 +73,7 @@ export default function LecturerSetupScreen() {
   const finish = () => {
     lecturer.updateProfile({ onboarded: true });
     completeOnboarding('lecturer');
+    requestTutorial(user?.id);
     router.replace('/lecturer' as Href);
   };
 

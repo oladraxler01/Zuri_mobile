@@ -21,6 +21,7 @@ import { useMaterials } from '@/context/materials-context';
 import { describeDue, daysUntil, localDateKey } from '@/utils/planner';
 import { kindMeta } from '@/components/planner/assessment-card';
 import { TodayFromZuri } from '@/components/academic/from-zuri';
+import { PlanMessageCard } from '@/components/billing/plan-message-card';
 import { MissingInfoPrompts } from '@/components/academic/missing-info';
 import { FAB_CLEARANCE } from '@/components/record-fab';
 import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
@@ -217,6 +218,8 @@ function AcademicHomeScreen() {
             )}
           </Pressable>
         )}
+
+        <PlanMessageCard />
 
         {/* Today's cards from Zuri's academic service (hidden when there are none) */}
         <TodayFromZuri />

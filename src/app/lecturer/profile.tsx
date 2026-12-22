@@ -7,6 +7,7 @@ import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useSession } from '@/context/session-context';
+import { openTutorial } from '@/components/tutorial/tutorial-store';
 import { ScreenShell, Panel, ListRow, Divider, StatusBadge } from '@/components/dashboard';
 
 /** Lecturer profile, verification and account. */
@@ -73,6 +74,8 @@ export default function LecturerProfileScreen() {
         />
         <Divider />
         <ListRow icon="person-outline" title="Edit profile" subtitle="Title, name, department" onPress={() => router.push('/onboarding/lecturer-setup' as Href)} />
+        <Divider />
+        <ListRow icon="bulb-outline" title="How Zuri works" subtitle="A short tour of the main features" onPress={openTutorial} />
       </Panel>
 
       <Pressable
