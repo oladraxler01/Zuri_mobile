@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, ActivityIndicator, StyleSheet } from 'react-native';
+import { router, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ZuriFonts } from '@/constants/zuri-theme';
 import { UI } from '@/constants/zuri-ui';
@@ -21,7 +22,9 @@ export default function StudentOverviewScreen() {
 }
 
 function Directory() {
-  const { institutionId, courses } = useInstitution();
+  const { institutionId, courses, can, overview } = useInstitution();
+  // In a secondary school the office links parents; a university student does it themselves.
+  const linksParents = can('school.manage') && overview?.institution_kind === 'secondary';
   const [students, setStudents] = useState<SchoolStudentDTO[] | null>(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -50,7 +53,7 @@ function Directory() {
         <StatTile label="Course enrolments" value={enrolments.toLocaleString()} icon="library-outline" />
       </Grid>
       {students.length ? (
-        <Panel title="Directory" subtitle="Students who joined your school on Zuri">
+        <Panel title="Directory" subtitle={linksParents ? 'Tap a student to link their parents' : 'Students who joined your school on Zuri'}>
           <View style={styles.search}>
             <Ionicons name="search" size={16} color={UI.muted} />
             <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="Name, email or matric number" placeholderTextColor={UI.muted} />
@@ -63,6 +66,11 @@ function Directory() {
                   icon="person-outline"
                   title={s.name || s.email || 'Student (no name yet)'}
                   subtitle={[s.matric_number, `${s.courses} ${s.courses === 1 ? 'course' : 'courses'}`, s.name ? s.email : null].filter(Boolean).join(' · ')}
+                  onPress={
+                    linksParents
+                      ? () => router.push({ pathname: '/admin/parents/[student]', params: { student: s.user_id, name: s.name ?? '' } } as unknown as Href)
+                      : undefined
+                  }
                 />
               </View>
             ))

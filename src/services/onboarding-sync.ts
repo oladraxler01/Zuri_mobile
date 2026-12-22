@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiError, apiRequest, currentUser, updateStoredUser, type AuthUser } from '@/services/api-client';
-import { ONBOARDING_ROLES as ROLES, roleForOnboardedUser } from '@/services/account-role';
+import { ONBOARDING_ROLES as ROLES, roleForOnboardedUser, roleFromAccess } from '@/services/account-role';
+import { refreshAccess } from '@/services/access-api';
 import { listMemberships, type Membership } from '@/services/membership-api';
 import type { UserRole } from '@/context/session-context';
 
@@ -9,7 +10,7 @@ import type { UserRole } from '@/context/session-context';
  * account opens straight into the app on any phone and on the web.
  *
  *   user.onboarded_at      ISO time onboarding first finished, or null
- *   user.onboarding_role   "student" | "lecturer" | "institution" | null
+ *   user.onboarding_role   "student" | "lecturer" | "institution" | "parent" | null
  *   PUT /users/me/onboarding { role } → { data: user }
  *       Sets onboarding_role, and onboarded_at the first time. Never changes
  *       the RBAC role or memberships.
@@ -30,8 +31,11 @@ export function serverKnowsOnboarding(user: AuthUser | null | undefined): boolea
 /** Look up memberships and pick the role (see roleForOnboardedUser). Never throws. */
 export async function serverOnboardedRole(user: AuthUser): Promise<UserRole | null> {
   if (!user.onboarded_at) return null;
-  const memberships = await listMemberships().catch(() => [] as Membership[]);
-  return roleForOnboardedUser(user, memberships);
+  const [memberships, access] = await Promise.all([
+    listMemberships().catch(() => [] as Membership[]),
+    refreshAccess().catch(() => null),
+  ]);
+  return roleFromAccess(access, null) ?? roleForOnboardedUser(user, memberships);
 }
 
 export async function pendingRole(userId: string): Promise<UserRole | null> {

@@ -10,7 +10,7 @@ import { SchoolState } from '@/components/admin/school-state';
 
 /** School analytics: only figures the server has (enrolment, published work, AI cost). */
 export default function InstitutionAnalyticsScreen() {
-  const { courses } = useInstitution();
+  const { courses, can } = useInstitution();
   const byEnrolment = [...courses].sort((a, b) => (b.enrolled_count || 0) - (a.enrolled_count || 0));
   const maxEnrolled = Math.max(1, ...courses.map((c) => c.enrolled_count || 0));
   const byPublished = [...courses].sort((a, b) => (b.published_items || 0) - (a.published_items || 0));
@@ -50,9 +50,9 @@ export default function InstitutionAnalyticsScreen() {
           <EmptyState compact icon="bar-chart-outline" title="No courses yet" message="Figures appear once your lecturers add the courses they teach." />
         )}
 
-        <SchoolReportPanel />
+        {can('report.view') && <SchoolReportPanel />}
 
-        <AICostsPanel />
+        {can('school.manage') && <AICostsPanel />}
 
         <InfoNote text="Engagement over time and system health for the whole school aren't available yet." />
       </SchoolState>

@@ -16,7 +16,7 @@ const BADGE = {
 
 /** The school's active lecturers on Zuri, what they teach, and staff ID checks. */
 export default function LecturerOverviewScreen() {
-  const { lecturers, courses, setVerified, requests, decideRequest } = useInstitution();
+  const { lecturers, courses, setVerified, requests, decideRequest, can } = useInstitution();
   const [busy, setBusy] = useState<string | null>(null);
   const verified = lecturers.filter((l) => l.verification === 'verified').length;
   const pending = lecturers.filter((l) => l.verification === 'pending').length;
@@ -95,7 +95,7 @@ export default function LecturerOverviewScreen() {
                     </View>
                     <StatusBadge status={b.status} label={b.label} />
                   </View>
-                  {l.verification !== 'unverified' && (
+                  {can('staff.approve') && l.verification !== 'unverified' && (
                     <Pressable
                       style={[styles.btn, busy === l.user_id && { opacity: 0.5 }]}
                       disabled={busy === l.user_id}

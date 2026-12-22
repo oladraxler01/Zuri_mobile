@@ -115,6 +115,13 @@ export function ReminderSync() {
             router.push({ pathname: '/upcoming-lecture', params: { slotId: data.slotId } } as unknown as Href);
           }
         });
+      } else if (data.type === 'school_review') {
+        router.push('/admin/reviews' as Href);
+      } else if (data.type === 'school_role') {
+        // They may be in the student or lecturer app: let them choose.
+        router.push('/accounts' as Href);
+      } else if (data.type === 'guardian_linked') {
+        router.push('/profile/parents' as Href);
       } else if (data.action_type === 'open_plan') {
         // Server push: the free trial is about to end.
         router.push('/billing' as Href);

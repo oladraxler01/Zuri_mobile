@@ -1,91 +1,101 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
-import { useInstitution } from '@/context/institution-context';
-import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge } from '@/components/dashboard';
-import { EmptyState } from '@/components/states/state-view';
+import { BentoScreen, ListTile, NumberTile, Pair, Tile, TileRow, type IconName } from '@/components/bento';
+import { Chip, StateView, Text } from '@/theme';
 import { SchoolState } from '@/components/admin/school-state';
+import { useInstitution } from '@/context/institution-context';
+import { roleLine } from '@/services/access-api';
 
-/** Institution dashboard: the university at a glance, from the server. */
+const go = (href: string) => () => router.push(href as Href);
+const n = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+
+/**
+ * The school at a glance, for whoever is looking: a VC sees all of it, a dean
+ * their faculty, a head of department their department. What needs someone
+ * comes first.
+ */
 export default function InstitutionOverviewScreen() {
-  const { hierarchy, courses, lecturers, requests } = useInstitution();
-  const faculties = hierarchy?.faculties ?? [];
-  const departments = faculties.flatMap((f) => f.departments);
-  const enrolled = courses.reduce((n, c) => n + (c.enrolled_count || 0), 0);
+  const { hierarchy, courses, lecturers, requests, overview, accounts, can, reload } = useInstitution();
+  const secondary = overview?.institution_kind === 'secondary';
+  const teacher = secondary ? 'teacher' : 'lecturer';
+  const course = secondary ? 'subject' : 'course';
+  const role = accounts.map(roleLine).join(', ');
+  const t = overview?.totals;
+  const checks = can('staff.approve') ? lecturers.filter((l) => l.verification === 'pending').length : 0;
   const unowned = courses.filter((c) => c.former_staff);
-  const pending = lecturers.filter((l) => l.verification === 'pending');
+  const reviews = t?.open_reviews ?? 0;
+
+  const todo: { icon: IconName; title: string; meta?: string; href: string }[] = [
+    ...(requests.length ? [{ icon: 'person-add-outline' as const, title: `${n(requests.length, 'person wants', 'people want')} to teach here`, meta: 'Approve only people you know are staff', href: '/admin/lecturers' }] : []),
+    ...(checks ? [{ icon: 'id-card-outline' as const, title: `${n(checks, 'staff ID')} to check`, href: '/admin/lecturers' }] : []),
+    ...(unowned.length ? [{ icon: 'swap-horizontal-outline' as const, title: `${n(unowned.length, `${course} has`, `${course}s have`)} no ${teacher}`, meta: can('courses.manage') ? `Hand ${unowned.length === 1 ? 'it' : 'them'} to someone else` : undefined, href: `/admin/course/${unowned[0].id}` }] : []),
+    ...(reviews ? [{ icon: 'eye-outline' as const, title: `${n(reviews, 'review')} not closed`, href: '/admin/reviews' }] : []),
+  ];
+  const unplaced = can('school.manage') ? (overview?.unplaced_courses ?? 0) : 0;
+  const needsUnit = accounts.length > 0 && accounts.every((a) => a.needs_unit);
+  const departments = overview?.departments ?? [];
 
   return (
-    <ScreenShell eyebrow={(hierarchy?.code || 'SCHOOL BOARD').toUpperCase()} title={hierarchy?.name || 'Institution overview'}>
+    <BentoScreen eyebrow={role || hierarchy?.code || 'School'} title={overview?.institution_name || hierarchy?.name || 'Your school'} onRefresh={reload}>
       <SchoolState>
-        <Grid min={160}>
-          <StatTile label="Lecturers" value={`${lecturers.length}`} icon="person-outline" />
-          <StatTile label="Courses taught" value={`${courses.length}`} icon="library-outline" />
-          <StatTile label="Enrolments" value={enrolled.toLocaleString()} icon="people-outline" />
-          <StatTile label="Departments" value={`${departments.length}`} icon="business-outline" />
-        </Grid>
+        {needsUnit && <StateView kind="empty" icon="git-branch-outline" title="Your department isn’t set yet" body="Ask your school’s administrator to give you the role again and choose your faculty or department." />}
 
-        {(unowned.length > 0 || pending.length > 0 || requests.length > 0) && (
-          <Panel title="Needs attention">
-            {requests.length > 0 && (
-              <ListRow
-                icon="person-add-outline"
-                title={`${requests.length} ${requests.length === 1 ? 'person wants' : 'people want'} to teach here`}
-                right={<StatusBadge status="warning" label="Review" />}
-                onPress={() => router.push('/admin/lecturers' as Href)}
-              />
-            )}
-            {requests.length > 0 && (pending.length > 0 || unowned.length > 0) && <Divider />}
-            {pending.length > 0 && (
-              <ListRow
-                icon="id-card-outline"
-                title={`${pending.length} ${pending.length === 1 ? 'lecturer is' : 'lecturers are'} waiting for staff ID verification`}
-                right={<StatusBadge status="warning" label="Pending" />}
-                onPress={() => router.push('/admin/lecturers' as Href)}
-              />
-            )}
-            {pending.length > 0 && unowned.length > 0 && <Divider />}
-            {unowned.length > 0 && (
-              <ListRow
-                icon="swap-horizontal-outline"
-                title={`${unowned.length} ${unowned.length === 1 ? 'course has' : 'courses have'} no lecturer`}
-                subtitle="Their lecturer left Zuri. Hand them to someone else."
-                right={<StatusBadge status="critical" label="Reassign" />}
-                onPress={() => router.push(`/admin/course/${unowned[0].id}` as Href)}
-              />
-            )}
-          </Panel>
+        {todo.length > 0 ? (
+          <ListTile index={1} title="Needs someone">
+            {todo.map((x) => (
+              <TileRow key={x.title} icon={x.icon} title={x.title} meta={x.meta} onPress={go(x.href)} />
+            ))}
+          </ListTile>
+        ) : (
+          !needsUnit && (
+            <Tile index={1} tone="inverse">
+              <Text variant="title-2" color="text-on-inverse">
+                Nothing is waiting
+              </Text>
+              <Text variant="footnote" color="text-on-inverse-muted">
+                New requests, checks and reviews show here first.
+              </Text>
+            </Tile>
+          )
         )}
 
-        <Panel title="Faculties" subtitle={faculties.length ? 'Tap to see departments and programmes' : undefined}>
-          {faculties.length ? (
-            faculties.map((f, i) => (
-              <View key={f.id}>
-                {i > 0 && <Divider />}
-                <ListRow
-                  icon="business-outline"
-                  title={f.name}
-                  subtitle={`${f.departments.length} ${f.departments.length === 1 ? 'department' : 'departments'}`}
-                  onPress={() => router.push(`/admin/faculty/${f.id}` as Href)}
-                />
-              </View>
-            ))
-          ) : (
-            <EmptyState compact icon="business-outline" title="No faculties yet" message="Your school's faculties and departments appear here once they're on Zuri." />
-          )}
-        </Panel>
+        <Pair>
+          {t && <NumberTile index={2} tone="tint" label="Students" value={t.students.toLocaleString()} onPress={go('/admin/students')} />}
+          <NumberTile index={3} label={`${teacher}s`} value={(t?.lecturers ?? lecturers.length).toLocaleString()} onPress={go('/admin/lecturers')} />
+        </Pair>
+        <Pair>
+          <NumberTile index={4} label={`${course}s`} value={(t?.courses ?? courses.length).toLocaleString()} note="taught on Zuri" onPress={go('/institution/academics')} />
+          {t && <NumberTile index={5} label="Gone quiet" value={t.quiet.toLocaleString()} note={`nothing posted in ${overview!.quiet_after_days} days`} onPress={go('/institution/analytics')} />}
+        </Pair>
 
-        <Panel title="University-wide intelligence" action={{ label: 'Open', onPress: () => router.push('/admin/intelligence' as Href) }}>
-          <Text style={styles.body}>AI usage and cost, your university's research, and a search across lectures and materials.</Text>
-        </Panel>
+        <ListTile index={6} title="Work with your school">
+          {can('reviews.view') && <TileRow icon="eye-outline" title="Reviews" meta="Ask about a course or department, and keep the answer" onPress={go('/admin/reviews')} />}
+          {can('people.appoint') && <TileRow icon="key-outline" title="Roles" meta="Deans, heads of department, quality assurance, registry" onPress={go('/admin/people')} />}
+          {can('notices.view') && <TileRow icon="megaphone-outline" title="Notices" meta={can('notices.send') ? 'Write to students and staff' : 'What was sent'} onPress={go('/admin/settings/notifications')} />}
+          {can('audit.view') && <TileRow icon="list-outline" title="Activity log" meta="Who did what, and when" onPress={go('/admin/settings/audit')} />}
+        </ListTile>
+
+        {departments.length > 0 && (
+          <ListTile index={7} title={overview!.whole_school ? 'Departments' : 'Your departments'}>
+            {departments.map((d) => (
+              <TileRow
+                key={d.id}
+                icon="git-branch-outline"
+                title={d.name}
+                meta={[n(d.lecturers, teacher), n(d.courses, course), d.quiet ? `${d.quiet} quiet` : null].filter(Boolean).join(' · ')}
+                trailing={d.without_lecturer ? <Chip label={`${d.without_lecturer} with no ${teacher}`} status="warning" /> : d.open_reviews ? <Chip label={n(d.open_reviews, 'review')} icon="eye-outline" /> : undefined}
+                onPress={go(`/admin/faculty/${d.faculty_id}`)}
+              />
+            ))}
+          </ListTile>
+        )}
+        {unplaced > 0 && (
+          <Text variant="footnote" color="text-muted">
+            {n(unplaced, `${course} isn’t`, `${course}s aren’t`)} in a department, so no head of department sees {unplaced === 1 ? 'it' : 'them'}. Open the {course} to place it.
+          </Text>
+        )}
       </SchoolState>
-    </ScreenShell>
+    </BentoScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 22, color: UI.inkSoft },
-});
