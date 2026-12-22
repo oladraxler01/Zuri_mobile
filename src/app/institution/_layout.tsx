@@ -2,7 +2,6 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { ZuriBottomTabBar, type ZuriTabIcon } from '@/components/zuri-bottom-tab-bar';
 import { RoleGate } from '@/components/role-gate';
-import { PreviewBanner } from '@/components/preview-banner';
 
 const ICONS: Record<string, ZuriTabIcon> = {
   index: { outline: 'grid-outline', filled: 'grid' },
@@ -16,10 +15,7 @@ export default function InstitutionTabsLayout() {
     <RoleGate role="institution">
       <Tabs
         tabBar={(props) => (
-          <>
-            <PreviewBanner edge="top" message="Preview. Some School Board tools aren’t available yet." />
-            <ZuriBottomTabBar {...props} icons={ICONS} />
-          </>
+          <ZuriBottomTabBar {...props} icons={ICONS} />
         )}
         screenOptions={{ headerShown: false }}
       >

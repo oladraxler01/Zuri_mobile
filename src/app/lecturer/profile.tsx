@@ -75,6 +75,8 @@ export default function LecturerProfileScreen() {
         <Divider />
         <ListRow icon="person-outline" title="Edit profile" subtitle="Title, name, department" onPress={() => router.push('/onboarding/lecturer-setup' as Href)} />
         <Divider />
+        <ListRow icon="swap-horizontal-outline" title="Switch account" subtitle="Every way you use Zuri" onPress={() => router.push('/accounts' as Href)} />
+        <Divider />
         <ListRow icon="bulb-outline" title="How Zuri works" subtitle="A short tour of the main features" onPress={openTutorial} />
       </Panel>
 

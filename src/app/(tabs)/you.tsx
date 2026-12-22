@@ -64,6 +64,8 @@ export default function YouScreen() {
     { icon: 'shield-checkmark-outline', title: 'Privacy & data', subtitle: 'Export or delete your data, privacy policy, terms', href: '/settings/privacy' },
     { icon: 'diamond-outline', title: 'Your plan', subtitle: 'Free or Zuri Plus, and your AI use this month', href: '/billing' },
     { icon: 'person-circle-outline', title: 'Account', subtitle: state.email || 'Email, password, sign out', href: '/settings/account' },
+    { icon: 'swap-horizontal-outline', title: 'Switch account', subtitle: 'Lecturer, school roles or parent', href: '/accounts' },
+    { icon: 'heart-outline', title: 'Parents and guardians', subtitle: 'Who can follow how you’re doing', href: '/profile/parents' },
     { icon: 'bulb-outline', title: 'How Zuri works', subtitle: 'A short tour of the main features', onPress: openTutorial },
     { icon: 'help-circle-outline', title: 'Help & support', subtitle: 'FAQs, report a problem, app version', href: '/settings/help' },
   ];

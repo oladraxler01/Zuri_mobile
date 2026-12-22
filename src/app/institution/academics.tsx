@@ -11,6 +11,8 @@ import { Segmented } from '@/components/ui/chip';
 import { EmptyState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
 import { to12h } from '@/services/lecturer-api';
+import { addUnit } from '@/services/school-api';
+import { Button, Chip, TextField } from '@/theme';
 
 type View_ = 'structure' | 'courses' | 'timetable';
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -38,7 +40,7 @@ export default function InstitutionAcademicsScreen() {
 }
 
 function Structure() {
-  const { hierarchy } = useInstitution();
+  const { hierarchy, can } = useInstitution();
   const faculties = hierarchy?.faculties ?? [];
   const departments = faculties.flatMap((f) => f.departments);
   const programmes = departments.flatMap((d) => d.programs ?? []);
@@ -56,6 +58,8 @@ function Structure() {
         <Divider />
         <ListRow icon="person-outline" title="Lecturer overview" subtitle="Who teaches what, staff ID checks" onPress={() => router.push('/admin/lecturers' as Href)} />
       </Panel>
+
+      {can('school.manage') && <AddUnit />}
 
       {faculties.length ? (
         faculties.map((f) => (
@@ -80,6 +84,46 @@ function Structure() {
         <EmptyState compact icon="business-outline" title="No faculties yet" message="Your school's faculties and departments appear here once they're on Zuri." />
       )}
     </>
+  );
+}
+
+/** The administrator adds a faculty, or a department in one, so deans and heads can be given it. */
+function AddUnit() {
+  const { hierarchy, institutionId, reload } = useInstitution();
+  const faculties = hierarchy?.faculties ?? [];
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [faculty, setFaculty] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const save = async () => {
+    setBusy(true);
+    setProblem('');
+    try {
+      await addUnit(institutionId!, name.trim(), faculty || undefined);
+      setName('');
+      setOpen(false);
+      await reload();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'Couldn’t add it. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!open) return <Button variant="tonal" icon="add-outline" label="Add a faculty or department" onPress={() => setOpen(true)} />;
+  return (
+    <Panel title="Add a faculty or department" action={{ label: 'Cancel', onPress: () => setOpen(false) }}>
+      <View style={{ gap: 12 }}>
+        <TextField label="Name" value={name} onChangeText={setName} placeholder="Computer Science" maxLength={200} error={problem || undefined} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Chip role="radio" label="A new faculty" selected={!faculty} onPress={() => setFaculty('')} />
+          {faculties.map((f) => (
+            <Chip key={f.id} role="radio" label={`Department in ${f.name}`} selected={faculty === f.id} onPress={() => setFaculty(f.id)} />
+          ))}
+        </View>
+        <Button label="Add" loading={busy} disabled={!name.trim()} onPress={save} />
+      </View>
+    </Panel>
   );
 }
 

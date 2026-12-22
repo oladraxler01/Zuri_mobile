@@ -10,17 +10,19 @@ import { rememberRole } from '@/services/account-role';
 import { markOnboarded } from '@/services/onboarding-sync';
 
 /**
- * The three products. Each role gets its own navigation tree:
+ * The four products. Each role gets its own navigation tree:
  *  - student     → /(tabs)
  *  - lecturer    → /lecturer
- *  - institution → /institution  (the "School Board" option in onboarding)
+ *  - institution → /institution  (everyone who helps run a school: VC, dean, head of department…)
+ *  - parent      → /parent
  */
-export type UserRole = 'student' | 'lecturer' | 'institution';
+export type UserRole = 'student' | 'lecturer' | 'institution' | 'parent';
 
 export const ROLE_HOME: Record<UserRole, Href> = {
   student: '/(tabs)' as Href,
   lecturer: '/lecturer' as Href,
   institution: '/institution' as Href,
+  parent: '/parent' as Href,
 };
 
 interface SessionContextType {

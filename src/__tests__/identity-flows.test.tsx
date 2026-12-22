@@ -1,7 +1,7 @@
 /**
  * Simulated walk-throughs of the identity screens with a fake server:
- * sign-up on an existing email (BUG-02), role select (School Board for admins
- * only, #10; lecturer request), and where sign-in lands (#3).
+ * sign-up on an existing email (BUG-02), role select (the school app for people
+ * with a role only, #10; lecturer request), and where sign-in lands (#3).
  */
 import React from 'react';
 import { Alert } from 'react-native';
@@ -144,39 +144,40 @@ describe('Age and terms', () => {
 // ─── #10 and lecturer request: role select ────────────────────────
 
 describe('Role select', () => {
-  it('a student account does not see School Board', async () => {
-    mockSession.user = account('student');
+  const SCHOOL = 'School leader or staff';
+  const pickSchool = async () => {
     await render(<RoleSelectScreen />);
-    await waitFor(() => expect(mockList).toHaveBeenCalled());
-    expect(screen.queryByText('School Board')).toBeNull();
-    expect(screen.getByText('Student')).toBeTruthy();
-    expect(screen.getByText('Lecturer')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(SCHOOL));
+    await fireEvent.press(screen.getByLabelText('Get Started'));
+  };
+
+  it.each([
+    ['a student account', []],
+    ['a pending admin membership', [{ role: 'institution_admin', status: 'pending' }]],
+  ])('%s does not open the school app; it says how to get a role', async (_who, memberships) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockSession.user = account('student');
+    mockList.mockResolvedValue(memberships);
+    await pickSchool();
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Your school hasn’t added you yet', expect.any(String)));
+    expect(mockSession.completeOnboarding).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/institution');
   });
 
-  it('a pending admin membership does not unlock School Board', async () => {
-    mockSession.user = account('student');
-    mockList.mockResolvedValue([{ role: 'institution_admin', status: 'pending' }]);
-    await render(<RoleSelectScreen />);
-    await waitFor(() => expect(mockList).toHaveBeenCalled());
-    expect(screen.queryByText('School Board')).toBeNull();
-  });
-
-  it('a confirmed school admin sees School Board, and it opens straight away (no sign-in loop)', async () => {
+  it('a confirmed school admin goes straight in (no sign-in loop)', async () => {
     mockSession.user = account('student');
     mockList.mockResolvedValue([{ role: 'institution_admin', status: 'active' }]);
-    await render(<RoleSelectScreen />);
-    await fireEvent.press(await screen.findByLabelText('School Board'));
-    await fireEvent.press(screen.getByLabelText('Get Started'));
+    await pickSchool();
 
-    expect(mockSession.completeOnboarding).toHaveBeenCalledWith('institution'); // finishing onboarding is saved on the server
+    await waitFor(() => expect(mockSession.completeOnboarding).toHaveBeenCalledWith('institution')); // saved on the server
     expect(mockRouter.replace).toHaveBeenCalledWith('/institution');
     expect(mockRouter.push).not.toHaveBeenCalledWith('/onboarding/sign-in');
   });
 
-  it('an account whose own role is institution_admin sees School Board at once', async () => {
+  it('an account whose own role is institution_admin needs no check', async () => {
     mockSession.user = account('institution_admin');
-    await render(<RoleSelectScreen />);
-    expect(screen.getByText('School Board')).toBeTruthy();
+    await pickSchool();
+    await waitFor(() => expect(mockSession.completeOnboarding).toHaveBeenCalledWith('institution'));
     expect(mockList).not.toHaveBeenCalled();
   });
 

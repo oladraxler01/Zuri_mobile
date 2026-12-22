@@ -12,7 +12,8 @@ import { SETTINGS_SECTIONS } from '@/constants/settings-sections';
 
 /** Institution settings hub. */
 export default function InstitutionSettingsScreen() {
-  const { hierarchy, lecturers } = useInstitution();
+  const { hierarchy, lecturers, can } = useInstitution();
+  const sections = SETTINGS_SECTIONS.filter((s) => s.available && (!s.needs || can(s.needs)));
   const { signOut } = useSession();
   const detail: Record<string, string> = {
     ...(hierarchy ? { institution: hierarchy.name } : {}),
@@ -22,12 +23,16 @@ export default function InstitutionSettingsScreen() {
   return (
     <ScreenShell eyebrow="ADMINISTRATION" title="Settings">
       <Panel>
-        {SETTINGS_SECTIONS.map((s, i) => (
+        {sections.map((s, i) => (
           <View key={s.key}>
             {i > 0 && <Divider />}
-            <ListRow icon={s.icon} title={s.title} subtitle={detail[s.key] ?? s.desc} onPress={() => router.push(`/admin/settings/${s.key}` as Href)} />
+            <ListRow icon={s.icon} title={s.title} subtitle={detail[s.key] ?? s.desc} onPress={() => router.push((s.href ?? `/admin/settings/${s.key}`) as Href)} />
           </View>
         ))}
+        <Divider />
+        <ListRow icon="swap-horizontal-outline" title="Switch account" subtitle="Every way you use Zuri" onPress={() => router.push('/accounts' as Href)} />
+        <Divider />
+        <ListRow icon="person-circle-outline" title="Account" subtitle="Email, password, delete account" onPress={() => router.push('/settings/account' as Href)} />
       </Panel>
 
       <Pressable

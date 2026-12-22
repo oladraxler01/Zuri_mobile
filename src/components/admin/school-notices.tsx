@@ -12,12 +12,16 @@ import { formatLectureDate } from '@/utils/time';
 const AUDIENCES: { key: NoticeAudience; label: string }[] = [
   { key: 'students', label: 'Students' },
   { key: 'staff', label: 'Staff' },
+  { key: 'parents', label: 'Parents' },
   { key: 'everyone', label: 'Everyone' },
 ];
 
 /** Send a notice to the school, and see what was sent (server-backed). */
 export function SchoolNotices() {
-  const { institutionId } = useInstitution();
+  const { institutionId, can, overview } = useInstitution();
+  // A dean or head of department writes to their own people, and never to parents.
+  const ownPart = overview?.whole_school === false;
+  const audiences = AUDIENCES.filter((a) => a.key !== 'parents' || (!!overview && !ownPart));
   const [list, setList] = useState<SchoolNoticeDTO[] | null>(null);
   const [error, setError] = useState('');
   const [audience, setAudience] = useState<NoticeAudience>('students');
@@ -52,9 +56,10 @@ export function SchoolNotices() {
 
   return (
     <>
-      <Panel title="New notice" subtitle="Sent as a notification to everyone in the group">
+      {can('notices.send') && (
+      <Panel title="New notice" subtitle={ownPart ? 'Goes to the students and staff of your part of the school' : 'Sent as a notification to everyone in the group'}>
         <View style={styles.chips}>
-          {AUDIENCES.map((a) => (
+          {audiences.map((a) => (
             <Chip key={a.key} label={a.label} on={audience === a.key} onPress={() => setAudience(a.key)} />
           ))}
         </View>
@@ -64,6 +69,7 @@ export function SchoolNotices() {
           <Text style={styles.primaryText}>{sending ? 'Sending…' : 'Send notice'}</Text>
         </Pressable>
       </Panel>
+      )}
 
       <Panel title="Sent notices">
         {error ? (
