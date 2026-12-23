@@ -3,20 +3,23 @@ import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { useAcademic } from '@/context/academic-context';
-import { ED, EdPage, Masthead, Rule, SectionHead, PaperRow, edStyles } from '@/components/research/editorial';
+import { EdPage, Masthead, Rule, SectionHead, PaperRow, useEdStyles } from '@/components/research/editorial';
 import { EmptyState } from '@/components/states/state-view';
 import { deriveThemes, inText } from '@/utils/research';
 import type { EvidenceStance } from '@/types/research';
 import type { IoniconName } from '@/types/lecture';
+import { makeStyles, useTheme } from '@/theme';
 
 type Tab = 'sources' | 'evidence' | 'notes';
 const STANCE_ICON: Record<EvidenceStance, IoniconName> = { supports: 'add-circle-outline', contradicts: 'remove-circle-outline', background: 'ellipse-outline' };
 
 /** Research workspace: question, tools, and the project's sources, evidence and notes. */
 export default function ProjectWorkspaceScreen() {
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const research = useResearch();
   const { state } = useAcademic();
@@ -57,7 +60,7 @@ export default function ProjectWorkspaceScreen() {
     <EdPage
       right={
         <Pressable onPress={() => go('settings')} hitSlop={10} accessibilityLabel="Project settings">
-          <Ionicons name="settings-outline" size={21} color={ED.ink} />
+          <Ionicons name="settings-outline" size={21} color={colors.text} />
         </Pressable>
       }
     >
@@ -73,7 +76,7 @@ export default function ProjectWorkspaceScreen() {
       <View style={styles.tools}>
         {tools.map((t) => (
           <Pressable key={t.key} style={({ pressed }) => [styles.tool, pressed && { opacity: 0.7 }]} onPress={() => go(t.key)}>
-            <Ionicons name={t.icon} size={20} color={ED.ink} />
+            <Ionicons name={t.icon} size={20} color={colors.text} />
             <Text style={styles.toolLabel}>{t.label}</Text>
             <Text style={styles.toolMeta}>{t.meta}</Text>
           </Pressable>
@@ -83,7 +86,7 @@ export default function ProjectWorkspaceScreen() {
       <View style={styles.tabs}>
         {(['sources', 'evidence', 'notes'] as Tab[]).map((t) => (
           <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === t }}>
-            <Text style={[styles.tabText, tab === t && { color: ED.ink }]}>{t[0].toUpperCase() + t.slice(1)}</Text>
+            <Text style={[styles.tabText, tab === t && { color: colors.text }]}>{t[0].toUpperCase() + t.slice(1)}</Text>
           </Pressable>
         ))}
       </View>
@@ -91,7 +94,7 @@ export default function ProjectWorkspaceScreen() {
       {tab === 'sources' && (
         <>
           <Pressable style={edStyles.btnGhost} onPress={() => router.push({ pathname: '/scholar/search', params: { q: project.keywords.join(' ') || project.title, projectId: project.id } } as any)}>
-            <Ionicons name="add" size={16} color={ED.ink} />
+            <Ionicons name="add" size={16} color={colors.text} />
             <Text style={edStyles.btnGhostText}>Find sources</Text>
           </Pressable>
           {papers.length ? (
@@ -102,7 +105,7 @@ export default function ProjectWorkspaceScreen() {
                 onPress={() => router.push({ pathname: '/scholar/paper/[id]', params: { id: p.id, projectId: project.id } } as any)}
                 right={
                   <Pressable onPress={() => research.removeSource(project.id, p.id)} hitSlop={10} accessibilityLabel="Remove source">
-                    <Ionicons name="close" size={18} color={ED.muted} />
+                    <Ionicons name="close" size={18} color={colors['text-subtle']} />
                   </Pressable>
                 }
               />
@@ -121,12 +124,12 @@ export default function ProjectWorkspaceScreen() {
             return (
               <View key={e.id} style={styles.evidence}>
                 <View style={styles.evHead}>
-                  <Ionicons name={STANCE_ICON[e.stance]} size={14} color={ED.accent} />
+                  <Ionicons name={STANCE_ICON[e.stance]} size={14} color={colors['accent-text']} />
                   <Text style={styles.evStance}>{e.stance.toUpperCase()}</Text>
                   {!!e.theme && <Text style={styles.evTheme}>· {e.theme}</Text>}
                   <View style={{ flex: 1 }} />
                   <Pressable onPress={() => research.removeEvidence(project.id, e.id)} hitSlop={10} accessibilityLabel="Remove evidence">
-                    <Ionicons name="trash-outline" size={15} color={ED.muted} />
+                    <Ionicons name="trash-outline" size={15} color={colors['text-subtle']} />
                   </Pressable>
                 </View>
                 <Text style={styles.evQuote}>“{e.quote}”</Text>
@@ -138,7 +141,7 @@ export default function ProjectWorkspaceScreen() {
                       style={[edStyles.tag, e.theme === t.name && edStyles.tagOn, { paddingVertical: 2 }]}
                       onPress={() => research.updateEvidence(project.id, e.id, { theme: e.theme === t.name ? undefined : t.name })}
                     >
-                      <Text style={[edStyles.tagText, { fontSize: 11 }, e.theme === t.name && { color: ED.paper }]}>{t.name}</Text>
+                      <Text style={[edStyles.tagText, { fontSize: 11 }, e.theme === t.name && { color: colors.surface }]}>{t.name}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -156,7 +159,7 @@ export default function ProjectWorkspaceScreen() {
             onChangeText={setDraft}
             multiline
             placeholder="Write a note, an idea, a counter-argument…"
-            placeholderTextColor={ED.muted}
+            placeholderTextColor={colors['text-subtle']}
           />
           <Pressable style={[edStyles.btn, !draft.trim() && { opacity: 0.4 }]} disabled={!draft.trim()} onPress={saveNote}>
             <Text style={edStyles.btnText}>{editing ? 'Update note' : 'Add note'}</Text>
@@ -183,6 +186,7 @@ export default function ProjectWorkspaceScreen() {
 }
 
 function Stat({ n, label }: { n: number; label: string }) {
+  const styles = useStyles();
   return (
     <View style={{ flex: 1 }}>
       <Text style={styles.statN}>{n}</Text>
@@ -191,26 +195,26 @@ function Stat({ n, label }: { n: number; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  stats: { flexDirection: 'row', marginTop: 4 },
-  statN: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 24, color: ED.ink },
-  statL: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1.2, color: ED.muted },
-  tools: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: ED.rule },
-  tool: { width: '50%', padding: 14, gap: 4, borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: ED.rule },
-  toolLabel: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 15, color: ED.ink },
-  toolMeta: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1, color: ED.muted },
-  tabs: { flexDirection: 'row', gap: 22, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, marginTop: 8 },
-  tab: { paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabOn: { borderBottomColor: ED.ink },
-  tabText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: ED.muted },
-  evidence: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: 6 },
-  evHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  evStance: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1.4, color: ED.accent },
-  evTheme: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, color: ED.muted },
-  evQuote: { fontFamily: 'SourceSerif4_400Regular', fontSize: 16, lineHeight: 24, color: ED.ink, fontStyle: 'italic' },
-  evCite: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: ED.inkSoft },
-  themeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  note: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: 8 },
-  noteActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  noteAction: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: ED.accent },
-});
+const useStyles = makeStyles((t) => ({
+  stats: { flexDirection: 'row', marginTop: t.space[1] },
+  statN: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 24, color: t.colors.text },
+  statL: { ...t.type.eyebrow, color: t.colors['text-subtle'] },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: t.colors.border },
+  tool: { width: '50%', padding: t.space[4], gap: t.space[1], borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.colors.border },
+  toolLabel: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 15, color: t.colors.text },
+  toolMeta: { ...t.type.eyebrow, color: t.colors['text-subtle'] },
+  tabs: { flexDirection: 'row', gap: t.space[6], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border, marginTop: t.space[2] },
+  tab: { paddingVertical: t.space[3], borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabOn: { borderBottomColor: t.colors.text },
+  tabText: { ...t.type.subhead, color: t.colors['text-subtle'] },
+  evidence: { paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border, gap: t.space[2] },
+  evHead: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+  evStance: { ...t.type.eyebrow, color: t.colors['accent-text'] },
+  evTheme: { ...t.type.caption, color: t.colors['text-subtle'] },
+  evQuote: { fontFamily: 'SourceSerif4_400Regular', fontSize: 16, lineHeight: 24, color: t.colors.text, fontStyle: 'italic' },
+  evCite: { ...t.type.caption, color: t.colors['text-muted'] },
+  themeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  note: { paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border, gap: t.space[2] },
+  noteActions: { flexDirection: 'row', alignItems: 'center', gap: t.space[4] },
+  noteAction: { ...t.type.caption, color: t.colors['accent-text'] },
+}));

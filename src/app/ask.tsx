@@ -4,7 +4,6 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  StatusBar,
   Platform,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -425,7 +424,6 @@ export default function AskScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as Href))}
@@ -723,8 +721,6 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: t.space[2],
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border,
   },
   iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   dim: { opacity: 0.4 },
@@ -772,10 +768,8 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     gap: t.space[3],
     backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.md,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    padding: t.space[3],
+    borderRadius: t.radius.lg,
+    padding: t.space[3], boxShadow: t.shadows.card
   },
   pressed: { opacity: 0.75 },
   followUps: { gap: t.space[2], alignItems: 'flex-start' },
@@ -786,9 +780,7 @@ const useStyles = makeStyles((t) => ({
     minHeight: 40,
     paddingHorizontal: t.space[3],
     borderRadius: t.radius.full,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors['surface-raised'],
+    backgroundColor: t.colors['surface-raised'], boxShadow: t.shadows.card
   },
   jump: {
     position: 'absolute',
@@ -798,23 +790,19 @@ const useStyles = makeStyles((t) => ({
     height: 40,
     borderRadius: t.radius.full,
     backgroundColor: t.colors['surface-raised'],
-    borderWidth: 1,
-    borderColor: t.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: t.shadows.raised,
+    boxShadow: t.shadows.raised
   },
   composerWrap: { paddingHorizontal: t.space[3], paddingTop: t.space[2], maxWidth: 760, width: '100%', alignSelf: 'center' },
   composer: {
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border,
     paddingHorizontal: t.space[3],
     paddingTop: t.space[2],
     paddingBottom: t.space[2],
     gap: t.space[1],
-    boxShadow: t.shadows.card,
+    boxShadow: t.shadows.card
   },
   scopeRow: { flexDirection: 'row' },
   scopePill: {

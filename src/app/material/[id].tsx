@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, Platform, Linking, ActivityIndicator, TextInput } from 'react-native';
+import { View, Text, Pressable, ScrollView,Platform, Linking, ActivityIndicator, TextInput } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,8 +8,6 @@ import { ShareSheet } from '@/components/sharing/share-sheet';
 import { Ionicons } from '@expo/vector-icons';
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { FEATURES } from '@/constants/features';
 import { useMaterials } from '@/context/materials-context';
 import { useAcademic } from '@/context/academic-context';
@@ -25,11 +23,15 @@ import { formatLectureDate } from '@/utils/time';
 import { summariseMaterial } from '@/services/ai-api';
 import { ReportAnswer } from '@/components/report-answer';
 import { ListenButton } from '@/components/materials/listen-button';
-import { lightColors, radius, space } from '@/theme';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
+import { radius, space, makeStyles, useTheme } from '@/theme';
 
 type Tab = 'summary' | 'concepts' | 'questions' | 'passages';
 
 export default function MaterialScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ id: string; tab?: string }>();
   const { getMaterial, loaded, updateMaterial, retryMaterial, deleteMaterial, renameMaterial } = useMaterials();
   const { state } = useAcademic();
@@ -89,10 +91,9 @@ export default function MaterialScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color={UI.ink} />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <View style={styles.topActions}>
           <Pressable
@@ -100,15 +101,15 @@ export default function MaterialScreen() {
             hitSlop={10}
             accessibilityLabel={m.pinned ? 'Unpin' : 'Pin to top'}
           >
-            <Ionicons name={m.pinned ? 'bookmark' : 'bookmark-outline'} size={21} color={m.pinned ? UI.amber : UI.inkSoft} />
+            <Ionicons name={m.pinned ? 'bookmark' : 'bookmark-outline'} size={21} color={m.pinned ? colors['accent-text'] : colors['text-muted']} />
           </Pressable>
           {!!m.serverId && m.uploaded !== false && (
             <Pressable onPress={() => setSharing(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share this file">
-              <Ionicons name="share-outline" size={20} color={UI.inkSoft} />
+              <Ionicons name="share-outline" size={20} color={colors['text-muted']} />
             </Pressable>
           )}
           <Pressable onPress={() => setConfirmDelete(true)} hitSlop={10} accessibilityLabel="Delete material">
-            <Ionicons name="trash-outline" size={20} color={UI.inkSoft} />
+            <Ionicons name="trash-outline" size={20} color={colors['text-muted']} />
           </Pressable>
         </View>
       </View>
@@ -117,7 +118,7 @@ export default function MaterialScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.bigIcon}>
-            <Ionicons name={fileIcon(m)} size={28} color={UI.ink} />
+            <Ionicons name={fileIcon(m)} size={28} color={colors.text} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.eyebrow}>
@@ -133,12 +134,12 @@ export default function MaterialScreen() {
 
         <View style={styles.actions}>
           <Pressable style={({ pressed }) => [styles.action, styles.actionPrimary, pressed && styles.pressed]} onPress={openDocument}>
-            <Ionicons name="open-outline" size={18} color="#fff" />
-            <Text style={[styles.actionText, { color: '#fff' }]}>Open</Text>
+            <Ionicons name="open-outline" size={18} color={colors['on-primary']} />
+            <Text style={[styles.actionText, { color: colors['on-primary'] }]}>Open</Text>
           </Pressable>
           {Platform.OS !== 'web' && (
             <Pressable style={({ pressed }) => [styles.action, pressed && styles.pressed]} onPress={share}>
-              <Ionicons name="share-outline" size={18} color={UI.ink} />
+              <Ionicons name="share-outline" size={18} color={colors.text} />
               <Text style={styles.actionText}>Share</Text>
             </Pressable>
           )}
@@ -147,7 +148,7 @@ export default function MaterialScreen() {
               style={({ pressed }) => [styles.action, pressed && styles.pressed]}
               onPress={() => router.push({ pathname: '/ask', params: { materialId: m.id } } as any)}
             >
-              <Ionicons name="chatbubble-ellipses-outline" size={18} color={UI.ink} />
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.text} />
               <Text style={styles.actionText}>Ask</Text>
             </Pressable>
           )}
@@ -161,7 +162,7 @@ export default function MaterialScreen() {
           <>
             {a.source !== 'server' && (
               <View style={styles.banner}>
-                <Ionicons name="information-circle-outline" size={18} color={UI.amber} />
+                <Ionicons name="information-circle-outline" size={18} color={colors['accent-text']} />
                 <Text style={styles.bannerText}>
                   {a.source === 'local'
                     ? 'Basic analysis done on your phone from the file’s own text. Fuller results arrive when the document server is connected.'
@@ -199,7 +200,7 @@ export default function MaterialScreen() {
                     </>
                   ) : summaryBusy ? (
                     <View style={{ alignItems: 'center', paddingVertical: 24, gap: 10 }}>
-                      <ActivityIndicator color={UI.ink} />
+                      <ActivityIndicator color={colors.text} />
                       <Text style={styles.cardBody}>Zuri is summarising this document…</Text>
                     </View>
                   ) : (
@@ -345,6 +346,8 @@ export default function MaterialScreen() {
 }
 
 function StatusBlock({ m, onRetry }: { m: Material; onRetry: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   if (m.status === 'failed') {
     return (
       <StateView
@@ -370,7 +373,7 @@ function StatusBlock({ m, onRetry }: { m: Material; onRetry: () => void }) {
   const pct = Math.round((m.progress ?? 0) * 100);
   return (
     <View style={styles.progressCard}>
-      <ActivityIndicator color={UI.amber} />
+      <ActivityIndicator color={colors['accent-text']} />
       <View style={{ flex: 1 }}>
         <Text style={styles.cardTitle}>{m.status === 'uploading' ? `Uploading · ${pct}%` : 'Reading the document…'}</Text>
         <Text style={styles.cardBody}>Building a summary, key concepts, questions and passages.</Text>
@@ -393,6 +396,9 @@ function Settings({
   onChange: (patch: Partial<Material>) => void;
   onRename: (title: string) => Promise<void>;
 }) {
+  const words = useSchoolWords();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const current = m.analysis?.title ?? m.name;
   const [title, setTitle] = useState(current);
   const [renaming, setRenaming] = useState(false);
@@ -428,11 +434,11 @@ function Settings({
           returnKeyType="done"
           maxLength={255}
           placeholder="Name this document"
-          placeholderTextColor={UI.muted}
+          placeholderTextColor={colors['text-subtle']}
         />
         {changed && (
           <Pressable style={styles.titleSave} onPress={saveTitle} disabled={renaming} accessibilityLabel="Save the new name">
-            {renaming ? <ActivityIndicator size="small" color={lightColors['on-primary']} /> : <Text style={styles.titleSaveText}>Save</Text>}
+            {renaming ? <ActivityIndicator size="small" color={colors['on-primary']} /> : <Text style={styles.titleSaveText}>Save</Text>}
           </Pressable>
         )}
       </View>
@@ -443,7 +449,7 @@ function Settings({
           <Chip key={c.key} label={c.label} on={m.category === c.key} onPress={() => onChange({ category: c.key })} />
         ))}
       </View>
-      <Text style={styles.label}>COURSE</Text>
+      <Text style={styles.label}>{words.course.toUpperCase()}</Text>
       <View style={styles.wrap}>
         {courses.map((c) => (
           <Chip key={c.id} label={c.code} on={m.courseId === c.id} onPress={() => onChange({ courseId: c.id, courseCode: c.code })} />
@@ -454,78 +460,72 @@ function Settings({
           <Text style={styles.label}>WHO CAN SEE IT</Text>
           <View style={styles.wrap}>
             <Chip label="Only me" icon="lock-closed-outline" on={m.visibility === 'private'} onPress={() => onChange({ visibility: 'private' })} />
-            <Chip label="Course classmates" icon="people-outline" on={m.visibility === 'course'} onPress={() => onChange({ visibility: 'course' })} />
+            <Chip label={`${capital(words.course)} classmates`} icon="people-outline" on={m.visibility === 'course'} onPress={() => onChange({ visibility: 'course' })} />
           </View>
-          <Text style={styles.hint}>Sharing with classmates takes effect once accounts are connected to your university.</Text>
+          <Text style={styles.hint}>Sharing with classmates takes effect once accounts are connected to your {words.school}.</Text>
         </>
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  titleInput: {
+const useStyles = makeStyles((t) => ({
+  titleInput: { ...t.type.footnote,
     flex: 1,
     height: 44,
-    borderRadius: 12,
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
-    paddingHorizontal: 12,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 14,
-    color: UI.ink,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'],
+    paddingHorizontal: t.space[3],
+    color: t.colors.text,
   },
-  titleSave: { height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: UI.ink, alignItems: 'center', justifyContent: 'center' },
-  titleSaveText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: lightColors['on-primary'] },
-  container: { flex: 1, backgroundColor: UI.bg },
-  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
-  topActions: { flexDirection: 'row', gap: 20 },
-  scroll: { padding: 20, paddingTop: 4, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  header: { flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
-  bigIcon: { width: 56, height: 66, borderRadius: 12, backgroundColor: UI.amberSoft, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1, color: UI.amber },
-  title: { fontFamily: ZuriFonts.headlineLg, fontSize: 24, lineHeight: 30, color: UI.ink, marginTop: 2 },
-  meta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 4 },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 18, marginBottom: 6 },
+  titleSave: { height: 44, paddingHorizontal: t.space[4], borderRadius: t.radius.md, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center' },
+  titleSaveText: { ...t.type.caption, color: t.colors['on-primary'] },
+  container: { flex: 1, backgroundColor: t.colors.surface },
+  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5] },
+  topActions: { flexDirection: 'row', gap: t.space[5] },
+  scroll: { padding: t.space[5], paddingTop: t.space[1], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
+  header: { flexDirection: 'row', gap: t.space[4], alignItems: 'flex-start' },
+  bigIcon: { width: 56, height: 66, borderRadius: t.radius.md, backgroundColor: t.colors.tint, alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { ...t.type.eyebrow, color: t.colors['accent-text'] },
+  title: { ...t.type['title-1'], color: t.colors.text, marginTop: 2 },
+  meta: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: t.space[1] },
+  actions: { flexDirection: 'row', gap: t.space[3], marginTop: t.space[5], marginBottom: t.space[2] },
   action: {
     flex: 1,
     height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
+    borderRadius: t.radius.lg,
+    backgroundColor: t.colors['surface-raised'],
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-  },
-  actionPrimary: { backgroundColor: UI.ink, borderColor: UI.ink },
-  actionText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink },
+    gap: t.space[2],
+   boxShadow: t.shadows.card },
+  actionPrimary: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
+  actionText: { ...t.type.subhead, color: t.colors.text },
   pressed: { opacity: 0.88 },
-  error: { fontFamily: ZuriFonts.bodyMedium, fontSize: 13, color: UI.error, marginTop: 6 },
-  banner: { flexDirection: 'row', gap: 10, backgroundColor: UI.amberSoft, borderRadius: 12, padding: 12, marginVertical: 14 },
-  bannerText: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: '#6b4511' },
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 23, color: UI.inkSoft },
-  card: { backgroundColor: UI.card, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 14, gap: 4 },
-  cardTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  cardBody: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.inkSoft },
-  passageLoc: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1, color: UI.amber },
-  cite: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: UI.muted, fontStyle: 'italic', marginTop: 4 },
+  error: { ...t.type.caption, color: t.colors.danger, marginTop: t.space[2] },
+  banner: { flexDirection: 'row', gap: t.space[3], backgroundColor: t.colors.tint, borderRadius: t.radius.md, padding: t.space[3], marginVertical: t.space[4] },
+  bannerText: { ...t.type.footnote, flex: 1, color: t.colors['on-tint'] },
+  body: { ...t.type.callout, color: t.colors['text-muted'] },
+  card: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4], gap: t.space[1] , boxShadow: t.shadows.card },
+  cardTitle: { ...t.type.subhead, color: t.colors.text },
+  cardBody: { ...t.type.footnote, color: t.colors['text-muted'] },
+  passageLoc: { ...t.type.eyebrow, color: t.colors['accent-text'] },
+  cite: { ...t.type.caption, color: t.colors['text-subtle'], fontStyle: 'italic', marginTop: t.space[1] },
   progressCard: {
     flexDirection: 'row',
-    gap: 14,
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 16,
-    marginTop: 14,
-  },
-  track: { height: 4, borderRadius: 2, backgroundColor: UI.cardMuted, overflow: 'hidden', marginTop: 10 },
-  fill: { height: '100%', backgroundColor: UI.amber },
-  settings: { marginTop: 24, paddingTop: 8, borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginTop: 16, marginBottom: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  hint: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 8 },
-});
+    gap: t.space[4],
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[4],
+    marginTop: t.space[4],
+   boxShadow: t.shadows.card },
+  track: { height: 4, borderRadius: 2, backgroundColor: t.colors['surface-sunken'], overflow: 'hidden', marginTop: t.space[3] },
+  fill: { height: '100%', backgroundColor: t.colors.accent },
+  settings: { marginTop: t.space[6], paddingTop: t.space[2], borderTopWidth: 1, borderTopColor: t.colors.border },
+  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginTop: t.space[4], marginBottom: t.space[2] },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  hint: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: t.space[2] },
+}));

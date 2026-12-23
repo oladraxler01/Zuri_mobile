@@ -34,4 +34,6 @@ export const STORAGE_KEYS = {
   roleByAccount: 'lexi.roleByAccount.v1',
   /** When each account allowed sending its study material to AI companies. */
   aiPermission: 'lexi.aiPermission.v1',
+  /** The signed-in account's memberships, to pick its school's words offline. */
+  schoolWords: 'lexi.schoolWords.v1',
 } as const;

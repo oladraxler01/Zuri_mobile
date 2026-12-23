@@ -1,7 +1,5 @@
 import React, { useMemo } from 'react';
-import { Text, StyleSheet } from 'react-native';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { Text } from 'react-native';
 import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
@@ -10,9 +8,11 @@ import { ScreenShell, Panel, Grid, StatTile, HBarList } from '@/components/dashb
 import { EmptyState } from '@/components/states/state-view';
 import { courseMastery } from '@/utils/mastery';
 import { formatDuration } from '@/utils/time';
+import { makeStyles } from '@/theme';
 
 /** Learning profile from real activity: strengths, growth areas, accuracy by course, habits. */
 export default function LearningProfileScreen() {
+  const styles = useStyles();
   const { state } = useAcademic();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
@@ -98,7 +98,7 @@ export default function LearningProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.muted },
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 22, color: UI.inkSoft },
-});
+const useStyles = makeStyles((t) => ({
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'] },
+  body: { ...t.type.callout, color: t.colors['text-muted'] },
+}));

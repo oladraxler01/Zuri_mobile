@@ -1,22 +1,16 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, useWindowDimensions, type ViewStyle } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, View, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { BentoScreen, NumberTile, Tile, TileRow } from '@/components/bento';
+import { Chip, makeStyles, Text, useTheme } from '@/theme';
 import type { IoniconName } from '@/types/lecture';
 
 /**
- * Building blocks for the lecturer and institution dashboards.
- * Charts follow one rule set: a single amber hue (validated against the
- * white card surface), thin rounded marks, recessive axes, the value on
- * tap, and an accessibility label per mark.
+ * Building blocks for list and dashboard screens, in the Bento look of the
+ * student home (components/bento): a serif title, soft tiles, icon wells.
+ * Charts follow one rule set: a single hue, thin rounded marks, recessive
+ * axes, the value on tap, and an accessibility label per mark.
  */
-
-const BAR = '#c5832b';
-const BAR_DIM = '#e8c58f';
 
 // ─── Layout ───────────────────────────────────────────────────────
 
@@ -36,42 +30,24 @@ export function ScreenShell({
   edges?: ('top' | 'bottom')[];
 }) {
   return (
-    <SafeAreaView edges={edges} style={styles.screen}>
-      <StatusBar barStyle="dark-content" />
-      <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            {back && (
-              <Pressable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Go back">
-                <Ionicons name="arrow-back" size={24} color={UI.ink} />
-              </Pressable>
-            )}
-            <View style={{ flex: 1 }}>
-              {!!eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}
-              <Text style={styles.title}>{title}</Text>
-            </View>
-          </View>
-          {right}
-        </View>
-        {children}
-      </KeyboardAwareScrollView>
-    </SafeAreaView>
+    <BentoScreen eyebrow={eyebrow} title={title} right={right} back={back} edges={edges} maxWidth={1120}>
+      {children}
+    </BentoScreen>
   );
 }
 
-/** Lays children out in 1–3 columns depending on screen width. */
-export function Grid({ children, min = 300, gap = 12 }: { children: React.ReactNode; min?: number; gap?: number }) {
-  const { width } = useWindowDimensions();
-  const usable = Math.min(width, 1120) - 40;
-  const cols = Math.max(1, Math.min(3, Math.floor((usable + gap) / (min + gap))));
-  const items = React.Children.toArray(children).filter(Boolean);
+/** Lays children out side by side when they fit (each at least `min` wide), else one under another. */
+export function Grid({ children, min = 300 }: { children: React.ReactNode; min?: number }) {
+  const styles = useStyles();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-      {items.map((child, i) => (
-        <View key={i} style={{ width: cols === 1 ? '100%' : `${100 / cols - 1.5}%`, flexGrow: 1 }}>
-          {child}
-        </View>
-      ))}
+    <View style={styles.grid}>
+      {React.Children.toArray(children)
+        .filter(Boolean)
+        .map((child, i) => (
+          <View key={i} style={{ flexGrow: 1, flexShrink: 1, flexBasis: min, minWidth: Math.min(min, 140) }}>
+            {child}
+          </View>
+        ))}
     </View>
   );
 }
@@ -89,32 +65,48 @@ export function Panel({
   children: React.ReactNode;
   style?: ViewStyle;
 }) {
+  const styles = useStyles();
   return (
-    <View style={[styles.panel, style]}>
+    <Tile style={style}>
       {(title || action) && (
         <View style={styles.panelHead}>
           <View style={{ flex: 1 }}>
-            {!!title && <Text style={styles.panelTitle}>{title}</Text>}
-            {!!subtitle && <Text style={styles.panelSub}>{subtitle}</Text>}
+            {!!title && (
+              <Text variant="headline" accessibilityRole="header">
+                {title}
+              </Text>
+            )}
+            {!!subtitle && (
+              <Text variant="footnote" color="text-muted" style={styles.panelSub}>
+                {subtitle}
+              </Text>
+            )}
           </View>
           {action && (
-            <Pressable onPress={action.onPress} hitSlop={8}>
-              <Text style={styles.panelAction}>{action.label}</Text>
+            <Pressable onPress={action.onPress} hitSlop={14} accessibilityRole="button">
+              <Text variant="subhead" color="accent-text">
+                {action.label}
+              </Text>
             </Pressable>
           )}
         </View>
       )}
-      {children}
-    </View>
+      {/* One child, so a screen's own spacing inside the panel is its own business. */}
+      <View>{children}</View>
+    </Tile>
   );
 }
 
 /** A short honest note, e.g. what Zuri can't show yet. */
 export function InfoNote({ text }: { text: string }) {
+  const styles = useStyles();
+  const { colors, size } = useTheme();
   return (
-    <View style={styles.banner}>
-      <Ionicons name="information-circle-outline" size={18} color={UI.amber} />
-      <Text style={styles.bannerText}>{text}</Text>
+    <View style={styles.note}>
+      <Ionicons name="information-circle-outline" size={size['icon-md']} color={colors['on-tint']} />
+      <Text variant="footnote" color="on-tint" style={{ flex: 1 }}>
+        {text}
+      </Text>
     </View>
   );
 }
@@ -125,7 +117,6 @@ export function StatTile({
   label,
   value,
   delta,
-  icon,
 }: {
   label: string;
   value: string;
@@ -133,39 +124,19 @@ export function StatTile({
   delta?: { text: string; up: boolean };
   icon?: IoniconName;
 }) {
-  return (
-    <View style={styles.tile} accessible accessibilityLabel={`${label}: ${value}${delta ? `, ${delta.text}` : ''}`}>
-      <View style={styles.tileTop}>
-        <Text style={styles.tileLabel}>{label}</Text>
-        {icon && <Ionicons name={icon} size={16} color={UI.muted} />}
-      </View>
-      <Text style={styles.tileValue}>{value}</Text>
-      {delta && (
-        <View style={styles.delta}>
-          <Ionicons name={delta.up ? 'arrow-up' : 'arrow-down'} size={12} color={UI.inkSoft} />
-          <Text style={styles.deltaText}>{delta.text}</Text>
-        </View>
-      )}
-    </View>
-  );
+  return <NumberTile label={label} value={value} note={delta ? `${delta.up ? '↑' : '↓'} ${delta.text}` : undefined} />;
 }
 
 export type Status = 'good' | 'warning' | 'critical';
-const STATUS: Record<Status, { color: string; bg: string; icon: IoniconName; label: string }> = {
-  good: { color: '#2f6b3a', bg: '#e6f0dc', icon: 'checkmark-circle', label: 'Healthy' },
-  warning: { color: '#8a5a00', bg: '#fdf1df', icon: 'alert-circle', label: 'Watch' },
-  critical: { color: '#ba1a1a', bg: '#ffdad6', icon: 'close-circle', label: 'Action needed' },
-};
+const STATUS = {
+  good: { chip: 'success', label: 'Healthy' },
+  warning: { chip: 'warning', label: 'Watch' },
+  critical: { chip: 'danger', label: 'Action needed' },
+} as const;
 
 /** Status always shows icon + words, never colour alone. */
 export function StatusBadge({ status, label }: { status: Status; label?: string }) {
-  const s = STATUS[status];
-  return (
-    <View style={[styles.badge, { backgroundColor: s.bg }]}>
-      <Ionicons name={s.icon} size={12} color={s.color} />
-      <Text style={[styles.badgeText, { color: s.color }]}>{label ?? s.label}</Text>
-    </View>
-  );
+  return <Chip status={STATUS[status].chip} label={label ?? STATUS[status].label} />;
 }
 
 // ─── Charts ───────────────────────────────────────────────────────
@@ -190,6 +161,7 @@ export function BarChart({
   /** what the chart shows, for screen readers */
   label: string;
 }) {
+  const styles = useStyles();
   const [active, setActive] = useState<number | null>(null);
   const top = max ?? Math.max(...data.map((d) => d.value), 1);
   const shown = active ?? highlight ?? data.length - 1;
@@ -197,35 +169,32 @@ export function BarChart({
   return (
     <View accessibilityLabel={label}>
       <View style={styles.readout}>
-        <Text style={styles.readoutValue}>{format(data[shown]?.value ?? 0)}</Text>
-        <Text style={styles.readoutLabel}>{data[shown]?.label}</Text>
+        <Text variant="title-2">{format(data[shown]?.value ?? 0)}</Text>
+        <Text variant="footnote" color="text-subtle">
+          {data[shown]?.label}
+        </Text>
       </View>
       <View style={[styles.plot, { height }]}>
         {[0.5, 1].map((g) => (
           <View key={g} style={[styles.gridline, { bottom: g * (height - 4) }]} />
         ))}
         <View style={styles.bars}>
-          {data.map((d, i) => {
-            const h = Math.max(4, (d.value / top) * (height - 4));
-            const on = i === shown;
-            return (
-              <Pressable
-                key={d.label + i}
-                style={styles.barHit}
-                onPress={() => setActive(i)}
-                accessibilityRole="button"
-                accessibilityLabel={`${d.label}: ${format(d.value)}`}
-              >
-                <View style={[styles.bar, { height: h, backgroundColor: on ? BAR : BAR_DIM }]} />
-              </Pressable>
-            );
-          })}
+          {data.map((d, i) => (
+            <Pressable
+              key={d.label + i}
+              style={styles.barHit}
+              onPress={() => setActive(i)}
+              accessibilityRole="button"
+              accessibilityLabel={`${d.label}: ${format(d.value)}`}
+            >
+              <View style={[styles.bar, { height: Math.max(4, (d.value / top) * (height - 4)) }, i === shown && styles.barOn]} />
+            </Pressable>
+          ))}
         </View>
-        <View style={styles.baseline} />
       </View>
       <View style={styles.xLabels}>
         {data.map((d, i) => (
-          <Text key={d.label + i} style={[styles.xLabel, i === shown && { color: UI.ink }]} numberOfLines={1}>
+          <Text key={d.label + i} variant="caption" color={i === shown ? 'text' : 'text-subtle'} style={styles.xLabel} numberOfLines={1}>
             {d.label}
           </Text>
         ))}
@@ -251,37 +220,46 @@ export function HBarList({
   warnBelow?: number;
   onPressRow?: (index: number) => void;
 }) {
+  const styles = useStyles();
   return (
-    <View style={{ gap: 12 }}>
+    <View style={styles.hList}>
       {rows.map((r, i) => {
         const low = warnBelow !== undefined && r.value < warnBelow;
-        const Wrapper: any = onPressRow ? Pressable : View;
-        return (
-          <Wrapper
-            key={r.label + i}
-            onPress={onPressRow ? () => onPressRow(i) : undefined}
-            accessible
-            accessibilityLabel={`${r.label}: ${format(r.value)}${low ? ', needs attention' : ''}`}
-          >
+        const label = `${r.label}: ${format(r.value)}${low ? ', needs attention' : ''}`;
+        const body = (
+          <>
             <View style={styles.hRowTop}>
-              <Text style={styles.hLabel} numberOfLines={1}>
+              <Text variant="subhead" style={{ flex: 1 }} numberOfLines={1}>
                 {r.label}
               </Text>
               {low && <StatusBadge status="warning" label="Low" />}
-              <Text style={styles.hValue}>{format(r.value)}</Text>
+              <Text variant="subhead">{format(r.value)}</Text>
             </View>
             <View style={styles.hTrack}>
               <View style={[styles.hFill, { width: `${Math.min(100, (r.value / max) * 100)}%` }]} />
             </View>
-            {!!r.sub && <Text style={styles.hSub}>{r.sub}</Text>}
-          </Wrapper>
+            {!!r.sub && (
+              <Text variant="caption" color="text-subtle" style={styles.hSub}>
+                {r.sub}
+              </Text>
+            )}
+          </>
+        );
+        return onPressRow ? (
+          <Pressable key={r.label + i} onPress={() => onPressRow(i)} accessibilityRole="button" accessibilityLabel={label}>
+            {body}
+          </Pressable>
+        ) : (
+          <View key={r.label + i} accessible accessibilityLabel={label}>
+            {body}
+          </View>
         );
       })}
     </View>
   );
 }
 
-/** One row in a list with chevron. */
+/** One row in a list, with an icon well and an arrow when it opens something. */
 export function ListRow({
   icon,
   title,
@@ -295,74 +273,32 @@ export function ListRow({
   right?: React.ReactNode;
   onPress?: () => void;
 }) {
-  const content = (
-    <View style={styles.row}>
-      {icon && (
-        <View style={styles.rowIcon}>
-          <Ionicons name={icon} size={18} color={UI.ink} />
-        </View>
-      )}
-      <View style={{ flex: 1 }}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        {!!subtitle && <Text style={styles.rowSub}>{subtitle}</Text>}
-      </View>
-      {right}
-      {onPress && <Ionicons name="chevron-forward" size={18} color={UI.muted} />}
-    </View>
-  );
-  return onPress ? (
-    <Pressable onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.7 }} accessibilityRole="button">
-      {content}
-    </Pressable>
-  ) : (
-    content
-  );
+  return <TileRow icon={icon} title={title} meta={subtitle} trailing={right} onPress={onPress} />;
 }
 
+/** Space between rows. Bento tiles separate rows with air, not lines. */
 export function Divider() {
-  return <View style={{ height: 1, backgroundColor: UI.borderSoft }} />;
+  const { space } = useTheme();
+  return <View style={{ height: space[1] }} />;
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: UI.bg },
-  scroll: { padding: 20, paddingBottom: 120, maxWidth: 1120, width: '100%', alignSelf: 'center', gap: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
-  eyebrow: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.4, color: UI.amber },
-  title: { fontFamily: ZuriFonts.headlineLg, fontSize: 28, lineHeight: 34, color: UI.ink },
-  panel: { backgroundColor: UI.card, borderRadius: 18, borderWidth: 1, borderColor: UI.border, padding: 16 },
-  panelHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 14 },
-  panelTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 18, color: UI.ink },
-  panelSub: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-  panelAction: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.amber },
-  banner: { flexDirection: 'row', gap: 10, backgroundColor: UI.amberSoft, borderRadius: 12, padding: 12 },
-  bannerText: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: '#6b4511' },
-  tile: { backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, padding: 14, minHeight: 98 },
-  tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  tileLabel: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.muted },
-  tileValue: { fontFamily: ZuriFonts.headlineLg, fontSize: 28, color: UI.ink, marginTop: 6 },
-  delta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  deltaText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.inkSoft },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  badgeText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11 },
-  readout: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 8 },
-  readoutValue: { fontFamily: ZuriFonts.headlineMd, fontSize: 22, color: UI.ink },
-  readoutLabel: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted },
+const useStyles = makeStyles((t) => ({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3] },
+  panelHead: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space[3], marginBottom: t.space[1] },
+  panelSub: { marginTop: 2 },
+  note: { flexDirection: 'row', gap: t.space[3], backgroundColor: t.colors.tint, borderRadius: t.radius.md, padding: t.space[3] },
+  readout: { flexDirection: 'row', alignItems: 'baseline', gap: t.space[2], marginBottom: t.space[2] },
   plot: { justifyContent: 'flex-end' },
-  gridline: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: UI.borderSoft },
+  gridline: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: t.colors.border },
   bars: { flexDirection: 'row', alignItems: 'flex-end', height: '100%', gap: 2 },
   barHit: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center' },
-  bar: { width: '70%', maxWidth: 28, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
-  baseline: { height: 1, backgroundColor: UI.border },
-  xLabels: { flexDirection: 'row', gap: 2, marginTop: 6 },
-  xLabel: { flex: 1, textAlign: 'center', fontFamily: ZuriFonts.bodyRegular, fontSize: 10, color: UI.muted },
-  hRowTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  hLabel: { flex: 1, fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink },
-  hValue: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink, minWidth: 40, textAlign: 'right' },
-  hTrack: { height: 6, borderRadius: 3, backgroundColor: UI.cardMuted, overflow: 'hidden' },
-  hFill: { height: '100%', borderRadius: 3, backgroundColor: BAR },
-  hSub: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  rowIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: UI.cardMuted, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  rowSub: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-});
+  bar: { width: '70%', maxWidth: 28, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: t.colors.tint },
+  barOn: { backgroundColor: t.colors.primary },
+  xLabels: { flexDirection: 'row', gap: 2, marginTop: t.space[2] },
+  xLabel: { flex: 1, textAlign: 'center' },
+  hList: { gap: t.space[4] },
+  hRowTop: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], marginBottom: t.space[2] },
+  hTrack: { height: t.space[2], borderRadius: t.radius.full, backgroundColor: t.colors['surface-sunken'], overflow: 'hidden' },
+  hFill: { height: '100%', borderRadius: t.radius.full, backgroundColor: t.colors.primary },
+  hSub: { marginTop: t.space[1] },
+}));

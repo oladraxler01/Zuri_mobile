@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   ScrollView,
-  StatusBar,
   Modal,
   Alert,
 } from 'react-native';
@@ -94,7 +93,6 @@ export default function StudentCoursesScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       {/* Top App Bar */}
       <View style={styles.header}>

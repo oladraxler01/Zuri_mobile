@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
@@ -17,11 +15,17 @@ import { describeStart, upcomingClasses } from '@/utils/time';
 import { teachingTimetable } from '@/utils/lecturer';
 import { useClassSignals } from '@/hooks/use-class-signals';
 import { pickAndUploadMaterial } from '@/utils/pick-material';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, codeAndLevel } from '@/utils/school-words';
+import { makeStyles, useTheme } from '@/theme';
 
 type Tab = 'overview' | 'lectures' | 'materials' | 'schedule';
 
 /** Lecturer's view of one course: overview, lecture archive, materials, schedule. */
 export default function TeachCourseScreen() {
+  const words = useSchoolWords();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { courses } = useLecturer();
   const { lectures } = useLectures();
@@ -31,8 +35,8 @@ export default function TeachCourseScreen() {
 
   if (!course) {
     return (
-      <ScreenShell back title="Course">
-        <EmptyState icon="library-outline" title="Course not found" message="It may have been removed from your list." />
+      <ScreenShell back title={capital(words.course)}>
+        <EmptyState icon="library-outline" title={`${capital(words.course)} not found`} message="It may have been removed from your list." />
       </ScreenShell>
     );
   }
@@ -44,11 +48,11 @@ export default function TeachCourseScreen() {
     router.push({ pathname: '/lecture-recording', params: { courseId: course.id, courseCode: course.code, courseTitle: course.title } } as any);
 
   return (
-    <ScreenShell back eyebrow={`${course.code} · ${course.level}`} title={course.title} edges={['top', 'bottom']}>
+    <ScreenShell back eyebrow={codeAndLevel(course.code, course.level, words)} title={course.title} edges={['top', 'bottom']}>
       <Segmented<Tab>
         options={[
           { key: 'overview', label: 'Overview' },
-          { key: 'lectures', label: 'Lectures' },
+          { key: 'lectures', label: capital(words.lectures) },
           { key: 'materials', label: 'Materials' },
           { key: 'schedule', label: 'Schedule' },
         ]}
@@ -60,25 +64,25 @@ export default function TeachCourseScreen() {
         <>
           <Grid min={150}>
             <StatTile label="Students" value={`${course.cohortSize}`} icon="people-outline" />
-            <StatTile label="Lectures recorded" value={`${courseLectures.length}`} icon="mic-outline" />
+            <StatTile label={`${capital(words.lectures)} recorded`} value={`${courseLectures.length}`} icon="mic-outline" />
           </Grid>
           {next && (
-            <Panel title="Next lecture">
+            <Panel title={`Next ${words.lecture}`}>
               <Text style={styles.big}>{describeStart(next)}</Text>
               <Text style={styles.muted}>
                 {next.slot.day} {next.slot.startTime} – {next.slot.endTime} · {next.slot.venue}
               </Text>
               <Pressable style={styles.recordBtn} onPress={record}>
-                <Ionicons name="mic" size={16} color="#fff" />
-                <Text style={styles.recordText}>Record this lecture</Text>
+                <Ionicons name="mic" size={16} color={colors['on-primary']} />
+                <Text style={styles.recordText}>Record this {words.lecture}</Text>
               </Pressable>
             </Panel>
           )}
-          <Panel title="Course intelligence" action={{ label: 'Full insights', onPress: () => router.push({ pathname: '/lecturer/insights', params: { courseId: course.id } } as any) }}>
+          <Panel title={`${capital(words.course)} intelligence`} action={{ label: 'Full insights', onPress: () => router.push({ pathname: '/lecturer/insights', params: { courseId: course.id } } as any) }}>
             <CourseSignalsSummary code={course.code} />
           </Panel>
           <Panel title="Quick actions">
-            <ListRow icon="help-circle-outline" title="Generate a quiz" subtitle="From a lecture or material in this course" onPress={() => router.push({ pathname: '/teach/quiz/new', params: { courseId: course.id } } as any)} />
+            <ListRow icon="help-circle-outline" title="Generate a quiz" subtitle={`From a ${words.lecture} or material in this ${words.course}`} onPress={() => router.push({ pathname: '/teach/quiz/new', params: { courseId: course.id } } as any)} />
             <Divider />
             <ListRow icon="layers-outline" title="Create revision material" onPress={() => router.push({ pathname: '/teach/revision/[id]', params: { id: 'new', courseId: course.id } } as any)} />
             <Divider />
@@ -91,8 +95,8 @@ export default function TeachCourseScreen() {
       {tab === 'lectures' && (
         <>
           <Pressable style={styles.inline} onPress={record}>
-            <Ionicons name="mic-outline" size={18} color={UI.ink} />
-            <Text style={styles.inlineText}>Record a lecture</Text>
+            <Ionicons name="mic-outline" size={18} color={colors.text} />
+            <Text style={styles.inlineText}>Record a {words.lecture}</Text>
           </Pressable>
           {courseLectures.length ? (
             <View style={{ gap: 10 }}>
@@ -101,7 +105,7 @@ export default function TeachCourseScreen() {
               ))}
             </View>
           ) : (
-            <EmptyState compact icon="mic-outline" title="No lectures yet" message="Recorded lectures appear here with transcript, summary, concepts and questions." />
+            <EmptyState compact icon="mic-outline" title={`No ${words.lectures} yet`} message={`Recorded ${words.lectures} appear here with transcript, summary, concepts and questions.`} />
           )}
         </>
       )}
@@ -109,8 +113,8 @@ export default function TeachCourseScreen() {
       {tab === 'materials' && (
         <>
           <Pressable style={styles.inline} onPress={() => pickAndUploadMaterial(course.id)}>
-            <Ionicons name="cloud-upload-outline" size={18} color={UI.ink} />
-            <Text style={styles.inlineText}>Upload lecture material</Text>
+            <Ionicons name="cloud-upload-outline" size={18} color={colors.text} />
+            <Text style={styles.inlineText}>Upload {words.lecture} material</Text>
           </Pressable>
           {courseMaterials.length ? (
             <View style={{ gap: 10 }}>
@@ -134,7 +138,7 @@ export default function TeachCourseScreen() {
               </View>
             ))
           ) : (
-            <Text style={styles.muted}>No weekly lecture time set.</Text>
+            <Text style={styles.muted}>No weekly {words.lecture} time set.</Text>
           )}
         </Panel>
       )}
@@ -142,41 +146,43 @@ export default function TeachCourseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  big: { fontFamily: ZuriFonts.headlineMd, fontSize: 22, color: UI.ink },
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.muted, marginTop: 2 },
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.inkSoft },
+const useStyles = makeStyles((t) => ({
+  big: { ...t.type['title-2'], color: t.colors.text },
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: 2 },
+  body: { ...t.type.footnote, color: t.colors['text-muted'] },
   recordBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: t.space[2],
     alignSelf: 'flex-start',
-    backgroundColor: UI.ink,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    marginTop: 14,
+    backgroundColor: t.colors.primary,
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[3],
+    marginTop: t.space[4],
   },
-  recordText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: '#fff' },
+  recordText: { ...t.type.subhead, color: t.colors['on-primary'] },
   inline: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: t.space[2],
     height: 46,
-    borderRadius: 23,
+    borderRadius: t.radius.lg,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: UI.border,
+    borderColor: t.colors.border,
   },
-  inlineText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink },
-});
+  inlineText: { ...t.type.subhead, color: t.colors.text },
+}));
 
 /** One line from the real class signals, or an honest "nothing yet". */
 function CourseSignalsSummary({ code }: { code: string }) {
+  const words = useSchoolWords();
+  const styles = useStyles();
   const signals = useClassSignals([code])[code];
   if (signals === undefined) return <Text style={styles.muted}>Loading class data…</Text>;
-  if (signals === null) return <Text style={styles.muted}>Class data isn't available for this course yet.</Text>;
+  if (signals === null) return <Text style={styles.muted}>Class data isn't available for this {words.course} yet.</Text>;
   if (!signals.length) return <Text style={styles.muted}>No struggles reported yet. This fills in as your students use Zuri.</Text>;
   return (
     <Text style={styles.body}>

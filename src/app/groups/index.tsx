@@ -8,6 +8,8 @@ import { useSession } from '@/context/session-context';
 import { useNetwork } from '@/context/network-context';
 import { loadJSON, saveJSON } from '@/utils/storage';
 import { findGroups, groupAction, isInviteCode, listGroups, type GroupCardDTO } from '@/services/groups-api';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword } from '@/utils/school-words';
 
 const CACHE_KEY = 'zuri.groups.mine.v1';
 
@@ -18,6 +20,7 @@ const groupHref = (id: string) => ({ pathname: '/groups/[id]', params: { id } })
  * waiting for the lecturer, and joining by course code or invite code.
  */
 export default function GroupsScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const { user } = useSession();
@@ -41,7 +44,7 @@ export default function GroupsScreen() {
       setGroups(g);
       saveJSON(CACHE_KEY, g);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t load your courses.');
+      setError(e instanceof Error ? e.message : `Couldn’t load your ${words.courses}.`);
     }
   }, [user, isOnline]);
 
@@ -64,9 +67,9 @@ export default function GroupsScreen() {
     try {
       const r = await findGroups(v);
       setFound(r);
-      if (!r.length) setFindMsg('No course with that code at your school yet. Check the code, or ask your lecturer for an invite code.');
+      if (!r.length) setFindMsg(`No ${words.course} with that code at your school yet. Check the code, or ask your ${words.teacher} for an invite code.`);
     } catch (e) {
-      setFindMsg(e instanceof Error ? e.message : 'Couldn’t search.');
+      setFindMsg(e instanceof Error ? reword(e.message, words) : 'Couldn’t search.');
     } finally {
       setBusy(null);
     }
@@ -79,10 +82,10 @@ export default function GroupsScreen() {
       setFound((f) => f && f.map((x) => (x.id === g.id ? { ...x, ...card } : x)));
       await load();
       if (action === 'join' && card.my_status === 'requested') {
-        Alert.alert('Request sent', `${g.code}’s lecturer will approve you. You’ll get a notification.`);
+        Alert.alert('Request sent', `${g.code}’s ${words.teacher} will approve you. You’ll get a notification.`);
       }
     } catch (e) {
-      Alert.alert('That didn’t work', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert('That didn’t work', e instanceof Error ? reword(e.message, words) : 'Please try again.');
     } finally {
       setBusy(null);
     }
@@ -100,23 +103,23 @@ export default function GroupsScreen() {
   const waiting = mine.filter((g) => g.my_status === 'requested');
 
   return (
-    <ScreenShell back eyebrow="COURSES" title="Course groups" edges={['top', 'bottom']}>
+    <ScreenShell back eyebrow={words.courses.toUpperCase()} title={`${capital(words.course)} groups`} edges={['top', 'bottom']}>
       <Text variant="callout" color="text-muted">
-        Join your lecturers’ courses to get their posts, and share recordings, notes and files with the class.
+        Join your {words.teachers}’ {words.courses} to get their posts, and share recordings, notes and files with the class.
       </Text>
 
       {!user ? (
-        <StateView kind="empty" icon="people-outline" title="Sign in first" body="Sign in to join your courses." />
+        <StateView kind="empty" icon="people-outline" title="Sign in first" body={`Sign in to join your ${words.courses}.`} />
       ) : (
         <>
           {!isOnline && <StateView kind="offline" body="You’re offline. This is your last saved list; joining needs a connection." />}
-          {!!error && <StateView kind="error" body={error} actionLabel="Try again" onAction={load} />}
+          {!!error && <StateView kind="error" body={reword(error, words)} actionLabel="Try again" onAction={load} />}
 
           {isOnline && (
-            <Card eyebrow="JOIN A COURSE">
+            <Card eyebrow={`JOIN A ${words.course.toUpperCase()}`}>
               <View style={styles.stack}>
                 <TextField
-                  label="Course code or invite code"
+                  label={`${capital(words.course)} code or invite code`}
                   value={code}
                   onChangeText={(v) => {
                     setCode(v);
@@ -125,8 +128,8 @@ export default function GroupsScreen() {
                   }}
                   autoCapitalize="characters"
                   autoCorrect={false}
-                  placeholder="e.g. CSC 301"
-                  help={findMsg || 'A course code finds it at your school; an 8-letter invite code joins straight away.'}
+                  placeholder={`e.g. ${words.codeExample}`}
+                  help={findMsg || `A ${words.course} code finds it at your school; an 8-letter invite code joins straight away.`}
                   returnKeyType="search"
                   onSubmitEditing={search}
                 />
@@ -176,7 +179,7 @@ export default function GroupsScreen() {
                 </Section>
               )}
 
-              <Section title="Your courses">
+              <Section title={`Your ${words.courses}`}>
                 {active.length ? (
                   active.map((g) => (
                     <ListRow
@@ -190,12 +193,12 @@ export default function GroupsScreen() {
                     />
                   ))
                 ) : (
-                  <StateView kind="empty" icon="school-outline" title="No courses yet" body="Find your course by its code, or enter the invite code your lecturer gave you." />
+                  <StateView kind="empty" icon="school-outline" title={`No ${words.courses} yet`} body={`Find your ${words.course} by its code, or enter the invite code your ${words.teacher} gave you.`} />
                 )}
               </Section>
 
               {waiting.length > 0 && (
-                <Section title="Waiting for the lecturer">
+                <Section title={`Waiting for the ${words.teacher}`}>
                   {waiting.map((g) => (
                     <ListRow
                       key={g.id}

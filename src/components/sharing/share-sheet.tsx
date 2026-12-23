@@ -10,6 +10,9 @@ import { listContacts, personLabel } from '@/services/people-api';
 import type { Lecture } from '@/types/lecture';
 import type { Material } from '@/types/material';
 import { KIND_LABEL, payloadTooLarge, share, type ShareBody, type ShareKind } from '@/services/sharing-api';
+import { lectureTitle } from '@/components/lecture/lecture-card';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword, type SchoolWords } from '@/utils/school-words';
 
 type Source = { type: 'lecture'; lecture: Lecture } | { type: 'material'; material: Material };
 type Target = { kind: 'course' | 'contact'; id: string; label: string };
@@ -83,9 +86,9 @@ export function shareOptions(src: Source): Option[] {
   return out;
 }
 
-function sourceTitle(src: Source): string {
+function sourceTitle(src: Source, words: SchoolWords): string {
   return src.type === 'lecture'
-    ? `${src.lecture.courseCode}: ${src.lecture.analysis?.title || src.lecture.courseTitle || 'Lecture'}`
+    ? `${src.lecture.courseCode}: ${(src.lecture.analysis?.title && lectureTitle(src.lecture, words)) || src.lecture.courseTitle || capital(words.lecture)}`
     : src.material.analysis?.title || src.material.name;
 }
 
@@ -112,6 +115,7 @@ export function ShareSheet({
   const { colors } = useTheme();
   const { isOnline } = useNetwork();
   const { lectures } = useLectures();
+  const words = useSchoolWords();
   const { materials } = useMaterials();
   const [picked, setPicked] = useState<Source | undefined>(source);
   const [kind, setKind] = useState<ShareKind | null>(null);
@@ -185,7 +189,7 @@ export function ShareSheet({
       const body: ShareBody = {
         ...built,
         ...(kind === 'recording' ? { consent: true } : {}),
-        title: `${sourceTitle(picked)}${kind === 'file' ? '' : ` · ${KIND_LABEL[kind]}`}`.slice(0, 300),
+        title: `${sourceTitle(picked, words)}${kind === 'file' ? '' : ` · ${KIND_LABEL[kind]}`}`.slice(0, 300),
         note: note.trim() || undefined,
         ...(target.kind === 'course' ? { course_id: target.id } : { contact_id: target.id }),
       };
@@ -229,14 +233,14 @@ export function ShareSheet({
           sources.length ? (
             <>
               <Text variant="footnote" color="text-muted">
-                Pick a lecture or file of yours.
+                Pick a {words.lecture} or file of yours.
               </Text>
               <View style={styles.chips}>
                 {sources.map((s) => (
                   <Chip
                     key={s.type === 'lecture' ? s.lecture.id : s.material.id}
                     icon={s.type === 'lecture' ? 'mic-outline' : 'document-attach-outline'}
-                    label={sourceTitle(s).slice(0, 48)}
+                    label={sourceTitle(s, words).slice(0, 48)}
                     onPress={() => setPicked(s)}
                   />
                 ))}
@@ -244,12 +248,12 @@ export function ShareSheet({
             </>
           ) : (
             <Text variant="footnote" color="text-muted">
-              Record a lecture or upload a file first; then you can share its recording, notes, flashcards, quiz or the file itself.
+              Record a {words.lecture} or upload a file first; then you can share its recording, notes, flashcards, quiz or the file itself.
             </Text>
           )
         ) : (
           <>
-            <Text variant="subhead">{sourceTitle(picked)}</Text>
+            <Text variant="subhead">{sourceTitle(picked, words)}</Text>
             {options.length === 0 ? (
               <Text variant="footnote" color="text-muted">
                 Nothing to share from this yet. Wait for Zuri to finish its notes, or for the file to upload.
@@ -278,7 +282,7 @@ export function ShareSheet({
               >
                 <Ionicons name={consent ? 'checkbox' : 'square-outline'} size={22} color={colors.text} />
                 <Text variant="footnote" style={styles.consentText}>
-                  The people recorded, including the lecturer, agreed to this being shared.
+                  The people recorded, including the {words.teacher}, agreed to this being shared.
                 </Text>
               </Pressable>
             )}
@@ -290,15 +294,15 @@ export function ShareSheet({
                 </Text>
                 {!isOnline ? (
                   <Text variant="footnote" color="text-muted">
-                    You’re offline. Share from a course’s page to queue it until you’re back online.
+                    You’re offline. Share from a {words.course}’s page to queue it until you’re back online.
                   </Text>
                 ) : targets === null ? (
                   <Text variant="footnote" color="text-muted">
-                    Loading your courses and contacts…
+                    Loading your {words.courses} and contacts…
                   </Text>
                 ) : targets.length === 0 ? (
                   <Text variant="footnote" color="text-muted">
-                    Join a course or add a contact first.
+                    Join a {words.course} or add a contact first.
                   </Text>
                 ) : (
                   <View style={styles.chips} accessibilityRole="radiogroup">
@@ -320,7 +324,7 @@ export function ShareSheet({
             <TextField label="Add a note (optional)" value={note} onChangeText={setNote} maxLength={2000} placeholder="e.g. For Thursday’s test" />
             {!!error && (
               <Text variant="footnote" color="danger">
-                {error}
+                {reword(error, words)}
               </Text>
             )}
           </>

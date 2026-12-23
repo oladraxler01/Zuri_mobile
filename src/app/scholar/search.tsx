@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useResearch } from '@/context/research-context';
-import { ED, EdPage, Rule, PaperRow, edStyles } from '@/components/research/editorial';
+import { EdPage, Rule, PaperRow, useEdStyles } from '@/components/research/editorial';
 import { ErrorState } from '@/components/states/state-view';
 import { searchPapers, type PaperSort } from '@/services/scholar-api';
 import { ApiError } from '@/services/lecture-api';
 import type { Paper } from '@/types/research';
+import { makeStyles, useTheme } from '@/theme';
 
 const SINCE = [
   { label: 'Any time', year: undefined },
@@ -17,6 +18,9 @@ const SINCE = [
 
 /** Search scholarly papers (OpenAlex). ?projectId= adds results straight to a project. */
 export default function ScholarSearchScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
   const params = useLocalSearchParams<{ q?: string; projectId?: string }>();
   const research = useResearch();
   const project = research.projects.find((p) => p.id === params.projectId);
@@ -60,28 +64,28 @@ export default function ScholarSearchScreen() {
           onChangeText={setQuery}
           onSubmitEditing={() => run(1)}
           placeholder="Search papers, authors, topics"
-          placeholderTextColor={ED.muted}
+          placeholderTextColor={colors['text-subtle']}
           returnKeyType="search"
           autoFocus={!params.q}
         />
         <Pressable onPress={() => run(1)} style={styles.go} accessibilityLabel="Search">
-          <Ionicons name="search" size={18} color={ED.paper} />
+          <Ionicons name="search" size={18} color={colors.surface} />
         </Pressable>
       </View>
 
       <View style={styles.filters}>
         {(['relevance', 'cited', 'newest'] as PaperSort[]).map((s) => (
           <Pressable key={s} style={[edStyles.tag, sort === s && edStyles.tagOn]} onPress={() => setSort(s)}>
-            <Text style={[edStyles.tagText, sort === s && { color: ED.paper }]}>{s === 'relevance' ? 'Most relevant' : s === 'cited' ? 'Most cited' : 'Newest'}</Text>
+            <Text style={[edStyles.tagText, sort === s && { color: colors.surface }]}>{s === 'relevance' ? 'Most relevant' : s === 'cited' ? 'Most cited' : 'Newest'}</Text>
           </Pressable>
         ))}
         {SINCE.map((y) => (
           <Pressable key={y.label} style={[edStyles.tag, since === y.year && edStyles.tagOn]} onPress={() => setSince(y.year)}>
-            <Text style={[edStyles.tagText, since === y.year && { color: ED.paper }]}>{y.label}</Text>
+            <Text style={[edStyles.tagText, since === y.year && { color: colors.surface }]}>{y.label}</Text>
           </Pressable>
         ))}
         <Pressable style={[edStyles.tag, oaOnly && edStyles.tagOn]} onPress={() => setOaOnly(!oaOnly)}>
-          <Text style={[edStyles.tagText, oaOnly && { color: ED.paper }]}>Open access</Text>
+          <Text style={[edStyles.tagText, oaOnly && { color: colors.surface }]}>Open access</Text>
         </Pressable>
       </View>
       <Rule heavy />
@@ -107,18 +111,18 @@ export default function ScholarSearchScreen() {
                       hitSlop={10}
                       accessibilityLabel={inProject ? 'Remove from project' : 'Add to project'}
                     >
-                      <Ionicons name={inProject ? 'checkmark-circle' : 'add-circle-outline'} size={24} color={inProject ? ED.accent : ED.ink} />
+                      <Ionicons name={inProject ? 'checkmark-circle' : 'add-circle-outline'} size={24} color={inProject ? colors['accent-text'] : colors.text} />
                     </Pressable>
                   ) : (
                     <Pressable onPress={() => research.toggleSaved(p)} hitSlop={10} accessibilityLabel={saved ? 'Unsave paper' : 'Save paper'}>
-                      <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? ED.accent : ED.ink} />
+                      <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? colors['accent-text'] : colors.text} />
                     </Pressable>
                   )
                 }
               />
             );
           })}
-          {loading && <ActivityIndicator color={ED.accent} style={{ marginVertical: 20 }} />}
+          {loading && <ActivityIndicator color={colors['accent-text']} style={{ marginVertical: 20 }} />}
           {!loading && results.length > 0 && results.length < total && (
             <Pressable style={edStyles.btnGhost} onPress={() => run(page + 1)}>
               <Text style={edStyles.btnGhostText}>Load more</Text>
@@ -131,9 +135,9 @@ export default function ScholarSearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  adding: { fontFamily: 'SourceSerif4_400Regular', fontSize: 15, fontStyle: 'italic', color: ED.accent },
+const useStyles = makeStyles((t) => ({
+  adding: { fontFamily: 'SourceSerif4_400Regular', fontSize: 15, fontStyle: 'italic', color: t.colors['accent-text'] },
   searchRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  go: { width: 46, height: 46, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
+  go: { width: 46, height: 46, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-});
+}));

@@ -1,19 +1,23 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import type { NoteSection } from '@/types/lecture';
 import { ReportAnswer } from '@/components/report-answer';
-import { tabStyles as t } from './tab-styles';
+import { useSchoolWords } from '@/context/school-words-context';
+import { useTabStyles } from './tab-styles';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Structured lecture notes: headed sections of short points. */
 export function NotesTab({ notes, refId }: { notes: NoteSection[]; refId?: string }) {
+  const words = useSchoolWords();
+  const t = useTabStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   if (!notes.length) {
     return (
       <View style={t.empty}>
-        <Ionicons name="reader-outline" size={28} color={UI.muted} />
-        <Text style={t.emptyText}>No notes for this lecture yet.</Text>
+        <Ionicons name="reader-outline" size={28} color={colors['text-subtle']} />
+        <Text style={t.emptyText}>No notes for this {words.lecture} yet.</Text>
       </View>
     );
   }
@@ -39,46 +43,39 @@ export function NotesTab({ notes, refId }: { notes: NoteSection[]; refId?: strin
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   section: {
-    marginBottom: 26,
+    marginBottom: t.space[6],
   },
   headingRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 10,
-    marginBottom: 10,
+    gap: t.space[3],
+    marginBottom: t.space[3],
   },
-  number: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 12,
-    color: UI.amber,
+  number: { ...t.type.caption,
+    color: t.colors['accent-text'],
     fontVariant: ['tabular-nums'],
   },
-  heading: {
+  heading: { ...t.type['title-2'],
     flex: 1,
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 19,
-    color: UI.ink,
+    color: t.colors.text,
   },
   point: {
     flexDirection: 'row',
-    gap: 12,
-    paddingLeft: 26,
-    marginBottom: 8,
+    gap: t.space[3],
+    paddingLeft: t.space[6],
+    marginBottom: t.space[2],
   },
   bullet: {
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: UI.ink,
-    marginTop: 9,
+    backgroundColor: t.colors.primary,
+    marginTop: t.space[2],
   },
-  pointText: {
+  pointText: { ...t.type.callout,
     flex: 1,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    lineHeight: 23,
-    color: UI.inkSoft,
+    color: t.colors['text-muted'],
   },
-});
+}));

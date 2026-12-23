@@ -1,25 +1,26 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { Segmented } from '@/components/ui/chip';
 import { StatusBadge, type Status } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
 import { LEVEL_LABEL, type ConceptMastery, type MasteryLevel } from '@/utils/mastery';
 import { activityFor, type ActivityItem } from '@/utils/activity';
 import { formatLectureDate } from '@/utils/time';
+import { makeStyles, useTheme } from '@/theme';
 
 const LEVEL_STATUS: Record<MasteryLevel, Status | null> = { strong: 'good', developing: 'warning', weak: 'critical', new: null };
 
 function LevelBadge({ level }: { level: MasteryLevel }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const s = LEVEL_STATUS[level];
   if (!s) {
     return (
       <View style={styles.newBadge}>
-        <Ionicons name="ellipse-outline" size={11} color={UI.muted} />
+        <Ionicons name="ellipse-outline" size={11} color={colors['text-subtle']} />
         <Text style={styles.newBadgeText}>{LEVEL_LABEL.new}</Text>
       </View>
     );
@@ -29,6 +30,8 @@ function LevelBadge({ level }: { level: MasteryLevel }) {
 
 /** Strength map + full topic list for one course. */
 export function CourseTopics({ concepts, onRecord, courseId }: { concepts: ConceptMastery[]; onRecord: () => void; courseId?: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [view, setView] = useState<'map' | 'all'>('map');
 
   if (!concepts.length) {
@@ -75,7 +78,7 @@ export function CourseTopics({ concepts, onRecord, courseId }: { concepts: Conce
 
           {weakest && (
             <Pressable style={styles.practise} onPress={() => practise(weakest)}>
-              <Ionicons name="flash-outline" size={18} color="#fff" />
+              <Ionicons name="flash-outline" size={18} color={colors['on-primary']} />
               <Text style={styles.practiseText}>Practise {weakest.concept}</Text>
             </Pressable>
           )}
@@ -87,7 +90,7 @@ export function CourseTopics({ concepts, onRecord, courseId }: { concepts: Conce
                   <Text style={styles.tileTitle} numberOfLines={2}>
                     {c.concept}
                   </Text>
-                  {c.flagged && <Ionicons name="flag" size={13} color={UI.error} accessibilityLabel="Flagged to revisit" />}
+                  {c.flagged && <Ionicons name="flag" size={13} color={colors.danger} accessibilityLabel="Flagged to revisit" />}
                 </View>
                 <LevelBadge level={c.level} />
                 <View style={styles.track}>
@@ -119,7 +122,7 @@ export function CourseTopics({ concepts, onRecord, courseId }: { concepts: Conce
                     style={styles.source}
                     onPress={() => router.push((s.kind === 'lecture' ? `/lecture/${s.id}` : `/material/${s.id}`) as Href)}
                   >
-                    <Ionicons name={s.kind === 'lecture' ? 'mic-outline' : 'document-text-outline'} size={12} color={UI.amber} />
+                    <Ionicons name={s.kind === 'lecture' ? 'mic-outline' : 'document-text-outline'} size={12} color={colors['accent-text']} />
                     <Text style={styles.sourceText} numberOfLines={1}>
                       {s.title}
                     </Text>
@@ -136,6 +139,8 @@ export function CourseTopics({ concepts, onRecord, courseId }: { concepts: Conce
 
 /** Activity history for a course (or everything when courseId is omitted). */
 export function ActivityList({ items }: { items: ActivityItem[] }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   if (!items.length) {
     return <EmptyState compact icon="time-outline" title="No activity yet" message="Recordings, uploads, quizzes and flashcards will show up here." />;
   }
@@ -156,7 +161,7 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
               accessibilityRole={it.href ? 'button' : 'text'}
             >
               <View style={styles.actIcon}>
-                <Ionicons name={it.icon} size={16} color={UI.ink} />
+                <Ionicons name={it.icon} size={16} color={colors.text} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.actTitle}>{it.title}</Text>
@@ -173,36 +178,36 @@ export function ActivityList({ items }: { items: ActivityItem[] }) {
 
 export { activityFor };
 
-const styles = StyleSheet.create({
-  summary: { flexDirection: 'row', backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, paddingVertical: 12 },
+const useStyles = makeStyles((t) => ({
+  summary: { flexDirection: 'row', backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingVertical: t.space[3] , boxShadow: t.shadows.card },
   summaryCell: { flex: 1, alignItems: 'center' },
-  summaryN: { fontFamily: ZuriFonts.headlineMd, fontSize: 20, color: UI.ink },
-  summaryL: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: UI.muted, textAlign: 'center' },
-  practise: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 24, backgroundColor: UI.ink },
-  practiseText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: '#fff' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { flexBasis: '47%', flexGrow: 1, backgroundColor: UI.card, borderRadius: 14, borderWidth: 1, borderColor: UI.border, padding: 12, gap: 8 },
-  tileTop: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
-  tileTitle: { flex: 1, fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink },
-  track: { height: 5, borderRadius: 3, backgroundColor: UI.cardMuted, overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: '#c5832b' },
-  tileMeta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: UI.muted },
-  newBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: UI.cardMuted, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  newBadgeText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, color: UI.muted },
-  note: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, lineHeight: 18, color: UI.muted },
-  card: { backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, paddingHorizontal: 14 },
-  topic: { paddingVertical: 12, gap: 6 },
-  topicBorder: { borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  topicHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  topicTitle: { flex: 1, fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  topicSummary: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: UI.inkSoft },
-  sources: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  source: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: UI.cardMuted, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, maxWidth: '100%' },
-  sourceText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, color: UI.ink, flexShrink: 1 },
-  day: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1, color: UI.muted, marginTop: 14, marginBottom: 2 },
-  act: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  actIcon: { width: 32, height: 32, borderRadius: 9, backgroundColor: UI.cardMuted, alignItems: 'center', justifyContent: 'center' },
-  actTitle: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink },
-  actDetail: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 1 },
-  actTime: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, color: UI.muted },
-});
+  summaryN: { ...t.type['title-2'], color: t.colors.text },
+  summaryL: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center' },
+  practise: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: t.space[2], height: 48, borderRadius: t.radius.lg, backgroundColor: t.colors.primary },
+  practiseText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3] },
+  tile: { flexBasis: '47%', flexGrow: 1, backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[3], gap: t.space[2] , boxShadow: t.shadows.card },
+  tileTop: { flexDirection: 'row', gap: t.space[2], alignItems: 'flex-start' },
+  tileTitle: { ...t.type.subhead, flex: 1, color: t.colors.text },
+  track: { height: 5, borderRadius: 3, backgroundColor: t.colors['surface-sunken'], overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: t.colors.accent },
+  tileMeta: { ...t.type.caption, color: t.colors['text-subtle'] },
+  newBadge: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], alignSelf: 'flex-start', backgroundColor: t.colors['surface-sunken'], borderRadius: t.radius.full, paddingHorizontal: t.space[2], paddingVertical: 2 },
+  newBadgeText: { ...t.type.caption, color: t.colors['text-subtle'] },
+  note: { ...t.type.caption, color: t.colors['text-subtle'] },
+  card: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingHorizontal: t.space[4] , boxShadow: t.shadows.card },
+  topic: { paddingVertical: t.space[3], gap: t.space[2] },
+  topicBorder: { borderTopWidth: 1, borderTopColor: t.colors.border },
+  topicHead: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
+  topicTitle: { ...t.type.subhead, flex: 1, color: t.colors.text },
+  topicSummary: { ...t.type.footnote, color: t.colors['text-muted'] },
+  sources: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  source: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], backgroundColor: t.colors['surface-sunken'], borderRadius: t.radius.full, paddingHorizontal: t.space[2], paddingVertical: t.space[1], maxWidth: '100%' },
+  sourceText: { ...t.type.caption, color: t.colors.text, flexShrink: 1 },
+  day: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginTop: t.space[4], marginBottom: 2 },
+  act: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] },
+  actIcon: { width: 32, height: 32, borderRadius: t.radius.md, backgroundColor: t.colors['surface-sunken'], alignItems: 'center', justifyContent: 'center' },
+  actTitle: { ...t.type.subhead, color: t.colors.text },
+  actDetail: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 1 },
+  actTime: { ...t.type.caption, color: t.colors['text-subtle'] },
+}));

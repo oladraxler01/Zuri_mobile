@@ -335,9 +335,33 @@ async function rawFetch(path: string, opts: RequestOptions, token?: string | nul
   }
 }
 
-function messageFrom(json: any): string | undefined {
-  const m = json?.message ?? json?.error?.message ?? json?.detail?.message ?? (typeof json?.error === 'string' ? json.error : undefined);
-  return typeof m === 'string' ? m : undefined;
+/**
+ * The readable message in an error body. Understands our gateway's shapes
+ * ({ message }, { error: { message } }, { error: "…" }) and FastAPI's:
+ * { detail: "…" }, { detail: { message } } and validation errors
+ * { detail: [{ loc: ["body", "email"], msg: "…" }] }, which read "Email: …".
+ */
+export function messageFrom(json: any): string | undefined {
+  const d = json?.detail;
+  const m =
+    json?.message ??
+    json?.error?.message ??
+    d?.message ??
+    (typeof json?.error === 'string' ? json.error : undefined) ??
+    (typeof d === 'string' ? d : undefined) ??
+    (Array.isArray(d) ? validationMessage(d) : undefined);
+  return typeof m === 'string' && m.trim() ? m.trim() : undefined;
+}
+
+function validationMessage(items: any[]): string | undefined {
+  const first = items.find((x) => typeof x?.msg === 'string');
+  if (!first) return undefined;
+  const loc: unknown[] = Array.isArray(first.loc) ? first.loc : [];
+  const field = [...loc].reverse().find((p) => typeof p === 'string' && !['body', 'query', 'path', 'header'].includes(p as string));
+  const msg = String(first.msg).replace(/^Value error, /, '');
+  if (typeof field !== 'string') return msg;
+  const name = field.replace(/_/g, ' ');
+  return `${name[0].toUpperCase()}${name.slice(1)}: ${msg}`;
 }
 
 /**

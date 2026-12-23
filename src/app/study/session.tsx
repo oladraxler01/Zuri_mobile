@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ScrollView,ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { useProgress } from '@/context/progress-context';
@@ -21,12 +19,14 @@ import { MarkdownText } from '@/components/markdown-text';
 import { askZuri } from '@/services/ai-api';
 import { sendStudySession } from '@/services/progress-api';
 import { currentUser } from '@/services/api-client';
-import { lightColors, radius, space } from '@/theme';
+import { radius, space, makeStyles, useTheme } from '@/theme';
 
 type Answer = { item: SessionItem; correct: boolean };
 
 /** Personalised study session: questions + flashcards from your weakest topics, then a summary. */
 export default function StudySessionScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ courseId?: string; concept?: string; mode?: string }>();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
@@ -136,10 +136,9 @@ export default function StudySessionScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="End session">
-          <Ionicons name="close" size={24} color={UI.ink} />
+          <Ionicons name="close" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.timer}>{formatClock(elapsed)}</Text>
         <Text style={styles.count}>
@@ -174,21 +173,21 @@ export default function StudySessionScreen() {
                     accessibilityState={{ checked: isSel }}
                   >
                     <Text style={styles.optionText}>{o}</Text>
-                    {right && <Ionicons name="checkmark-circle" size={20} color={UI.success} />}
-                    {wrong && <Ionicons name="close-circle" size={20} color={UI.error} />}
+                    {right && <Ionicons name="checkmark-circle" size={20} color={colors.success} />}
+                    {wrong && <Ionicons name="close-circle" size={20} color={colors.danger} />}
                   </Pressable>
                 );
               })}
             </View>
             {checked && (
-              <View style={[styles.feedback, { backgroundColor: selected === item.q.correctIndex ? '#eef5e0' : '#fff1ef' }]}>
-                <Text style={[styles.feedbackTitle, { color: selected === item.q.correctIndex ? UI.success : UI.error }]}>
+              <View style={[styles.feedback, { backgroundColor: selected === item.q.correctIndex ? colors['success-container'] : colors['danger-container'] }]}>
+                <Text style={[styles.feedbackTitle, { color: selected === item.q.correctIndex ? colors.success : colors.danger }]}>
                   {selected === item.q.correctIndex ? 'Correct' : 'Not quite'}
                 </Text>
                 <Text style={styles.feedbackText}>{item.q.explanation}</Text>
                 {selected !== item.q.correctIndex && !explain && (
                   <Pressable onPress={() => setExplain(true)} style={styles.explainBtn}>
-                    <Ionicons name="school-outline" size={16} color={UI.ink} />
+                    <Ionicons name="school-outline" size={16} color={colors.text} />
                     <Text style={styles.explainText}>Explain it</Text>
                   </Pressable>
                 )}
@@ -199,8 +198,8 @@ export default function StudySessionScreen() {
         ) : (
           <>
             <Pressable style={[styles.card, flipped && styles.cardFlipped]} onPress={() => setFlipped(true)} accessibilityRole="button" accessibilityHint="Tap to reveal the answer">
-              <Text style={[styles.cardTag, flipped && { color: '#e9c349' }]}>{flipped ? 'ANSWER' : 'TAP TO REVEAL'}</Text>
-              <Text style={[styles.cardText, flipped && { color: '#fff' }]}>{flipped ? item.card.answer : item.card.question}</Text>
+              <Text style={[styles.cardTag, flipped && { color: colors.accent }]}>{flipped ? 'ANSWER' : 'TAP TO REVEAL'}</Text>
+              <Text style={[styles.cardText, flipped && { color: colors['on-primary'] }]}>{flipped ? item.card.answer : item.card.question}</Text>
             </Pressable>
             {flipped && <Text style={styles.rateHint}>How did you do?</Text>}
           </>
@@ -268,6 +267,8 @@ function Tutor({
   lectures: ReturnType<typeof useLectures>['lectures'];
   chosen?: number;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const lecture = item.source.kind === 'lecture' ? lectures.find((l) => l.id === item.source.id) : undefined;
   const moments = lecture?.analysis ? searchTranscript(lecture.analysis.transcript, item.concept ?? item.q.question, 2) : [];
   const concept = lecture?.analysis?.concepts.find((c) => c.title === item.concept);
@@ -311,7 +312,7 @@ function Tutor({
           style={styles.moment}
           onPress={() => router.push({ pathname: '/lecture/[id]', params: { id: lecture!.id, tab: 'transcript', t: String(m.start) } } as any)}
         >
-          <Ionicons name="play-circle-outline" size={16} color={UI.amber} />
+          <Ionicons name="play-circle-outline" size={16} color={colors['accent-text']} />
           <Text style={styles.momentText} numberOfLines={3}>
             {formatClock(m.start)} “{m.text}”
           </Text>
@@ -324,12 +325,12 @@ function Tutor({
         </View>
       ) : ai.busy ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <ActivityIndicator size="small" color={UI.ink} />
+          <ActivityIndicator size="small" color={colors.text} />
           <Text style={styles.tutorStep}>Zuri is explaining…</Text>
         </View>
       ) : (
         <Pressable onPress={explainWithAI} style={styles.aiBtn} accessibilityRole="button">
-          <Ionicons name="sparkles-outline" size={15} color={UI.ink} />
+          <Ionicons name="sparkles-outline" size={15} color={colors.text} />
           <Text style={styles.aiBtnText}>{ai.error ? 'Try again' : 'Explain it with Zuri'}</Text>
         </Pressable>
       )}
@@ -352,6 +353,8 @@ function Completion({
   before: Map<string, MasteryLevel>;
   params: { courseId?: string; concept?: string; mode?: string };
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
   const { events } = useProgress();
@@ -373,7 +376,7 @@ function Completion({
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: 40 }]}>
         <View style={styles.doneBadge}>
-          <Ionicons name="trophy-outline" size={32} color={UI.amber} />
+          <Ionicons name="trophy-outline" size={32} color={colors['accent-text']} />
         </View>
         <Text style={styles.doneTitle}>Session complete</Text>
         <Text style={styles.doneSub}>{formatClock(seconds)} · {answers.length} items</Text>
@@ -408,8 +411,8 @@ function Completion({
                     <Text style={styles.topicLevel}>
                       {b === a ? LEVEL_LABEL[a] : `${LEVEL_LABEL[b]} → ${LEVEL_LABEL[a]}`}
                     </Text>
-                    {up && <Ionicons name="arrow-up-circle" size={18} color={UI.success} accessibilityLabel="Improved" />}
-                    {down && <Ionicons name="arrow-down-circle" size={18} color={UI.error} accessibilityLabel="Dropped" />}
+                    {up && <Ionicons name="arrow-up-circle" size={18} color={colors.success} accessibilityLabel="Improved" />}
+                    {down && <Ionicons name="arrow-down-circle" size={18} color={colors.danger} accessibilityLabel="Dropped" />}
                   </View>
                 );
               })}
@@ -433,56 +436,56 @@ function Completion({
   );
 }
 
-const styles = StyleSheet.create({
-  aiBox: { backgroundColor: lightColors['surface-raised'], borderRadius: radius.md, padding: space[3] },
-  aiBtn: { flexDirection: 'row', alignItems: 'center', gap: space[2], alignSelf: 'flex-start', backgroundColor: lightColors['surface-raised'], borderRadius: radius.md, paddingHorizontal: space[3], minHeight: 48 },
-  aiBtnText: { fontFamily: ZuriFonts.bodyMedium, fontSize: 13, color: UI.ink },
-  aiError: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.error },
-  container: { flex: 1, backgroundColor: UI.bg },
-  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
-  timer: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink, fontVariant: ['tabular-nums'] },
-  count: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.muted, minWidth: 24, textAlign: 'right' },
-  progress: { height: 4, backgroundColor: UI.cardMuted, marginHorizontal: 20, borderRadius: 2, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: UI.amber },
-  scroll: { padding: 20, paddingBottom: 32, maxWidth: 600, width: '100%', alignSelf: 'center' },
-  eyebrow: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1, color: UI.amber, marginBottom: 8, marginTop: 8 },
-  question: { fontFamily: ZuriFonts.headlineMd, fontSize: 21, lineHeight: 29, color: UI.ink, marginBottom: 18 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.card, borderRadius: 14, borderWidth: 1.5, borderColor: UI.border, padding: 14 },
-  optionSel: { borderColor: UI.ink },
-  optionRight: { borderColor: UI.success, backgroundColor: '#f3f8ea' },
-  optionWrong: { borderColor: UI.error, backgroundColor: '#fff6f5' },
-  optionText: { flex: 1, fontFamily: ZuriFonts.bodyMedium, fontSize: 15, color: UI.ink },
-  feedback: { borderRadius: 14, padding: 14, marginTop: 16 },
-  feedbackTitle: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, marginBottom: 4 },
-  feedbackText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 20, color: UI.inkSoft },
-  explainBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10, backgroundColor: '#fff', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7 },
-  explainText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink },
-  tutor: { marginTop: 12, gap: 8 },
-  tutorStep: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 20, color: UI.ink },
-  moment: { flexDirection: 'row', gap: 8, backgroundColor: '#fff', borderRadius: 10, padding: 10 },
-  momentText: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 18, color: UI.inkSoft, fontStyle: 'italic' },
-  askMore: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.amber, marginTop: 2 },
-  card: { minHeight: 240, borderRadius: 20, backgroundColor: UI.card, borderWidth: 1, borderColor: UI.border, padding: 24, justifyContent: 'center' },
-  cardFlipped: { backgroundColor: UI.ink, borderColor: UI.ink },
-  cardTag: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginBottom: 12 },
-  cardText: { fontFamily: ZuriFonts.headlineMd, fontSize: 20, lineHeight: 28, color: UI.ink },
-  rateHint: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.muted, textAlign: 'center', marginTop: 14 },
-  footer: { padding: 16, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  primary: { height: 52, borderRadius: 26, backgroundColor: UI.ink, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-  secondary: { height: 52, borderRadius: 26, borderWidth: 1, borderColor: UI.border, alignItems: 'center', justifyContent: 'center', backgroundColor: UI.card },
-  secondaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  doneBadge: { width: 72, height: 72, borderRadius: 36, backgroundColor: UI.amberSoft, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 14 },
-  doneTitle: { fontFamily: ZuriFonts.headlineLg, fontSize: 28, color: UI.ink, textAlign: 'center' },
-  doneSub: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted, textAlign: 'center', marginTop: 4 },
-  stats: { flexDirection: 'row', gap: 10, marginTop: 22 },
-  stat: { flex: 1, backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, padding: 16, alignItems: 'center' },
-  statN: { fontFamily: ZuriFonts.headlineLg, fontSize: 28, color: UI.ink },
-  statL: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted },
-  section: { fontFamily: ZuriFonts.headlineMd, fontSize: 18, color: UI.ink, marginTop: 24, marginBottom: 8 },
-  cardList: { backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, paddingHorizontal: 14 },
-  topicRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
-  topicBorder: { borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  topicName: { flex: 1, fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink },
-  topicLevel: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, color: UI.inkSoft },
-});
+const useStyles = makeStyles((t) => ({
+  aiBox: { backgroundColor: t.colors['surface-raised'], borderRadius: radius.md, padding: space[3] },
+  aiBtn: { flexDirection: 'row', alignItems: 'center', gap: space[2], alignSelf: 'flex-start', backgroundColor: t.colors['surface-raised'], borderRadius: radius.md, paddingHorizontal: space[3], minHeight: 48 },
+  aiBtnText: { ...t.type.caption, color: t.colors.text },
+  aiError: { ...t.type.caption, color: t.colors.danger },
+  container: { flex: 1, backgroundColor: t.colors.surface },
+  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: t.space[5] },
+  timer: { ...t.type.subhead, color: t.colors.text, fontVariant: ['tabular-nums'] },
+  count: { ...t.type.caption, color: t.colors['text-subtle'], minWidth: 24, textAlign: 'right' },
+  progress: { height: 4, backgroundColor: t.colors['surface-sunken'], marginHorizontal: t.space[5], borderRadius: 2, overflow: 'hidden' },
+  progressFill: { height: '100%', backgroundColor: t.colors.accent },
+  scroll: { padding: t.space[5], paddingBottom: t.space[8], maxWidth: 600, width: '100%', alignSelf: 'center' },
+  eyebrow: { ...t.type.eyebrow, color: t.colors['accent-text'], marginBottom: t.space[2], marginTop: t.space[2] },
+  question: { ...t.type['title-2'], color: t.colors.text, marginBottom: t.space[5] },
+  option: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, borderWidth: 1.5, borderColor: t.colors.border, padding: t.space[4], boxShadow: t.shadows.card },
+  optionSel: { borderColor: t.colors.primary },
+  optionRight: { borderColor: t.colors.success, backgroundColor: t.colors['success-container'] },
+  optionWrong: { borderColor: t.colors.danger, backgroundColor: t.colors['danger-container'] },
+  optionText: { ...t.type.subhead, flex: 1, color: t.colors.text },
+  feedback: { borderRadius: t.radius.md, padding: t.space[4], marginTop: t.space[4] },
+  feedbackTitle: { ...t.type.subhead, marginBottom: t.space[1] },
+  feedbackText: { ...t.type.footnote, color: t.colors['text-muted'] },
+  explainBtn: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], alignSelf: 'flex-start', marginTop: t.space[3], backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.md, paddingHorizontal: t.space[3], paddingVertical: t.space[2] },
+  explainText: { ...t.type.caption, color: t.colors.text },
+  tutor: { marginTop: t.space[3], gap: t.space[2] },
+  tutorStep: { ...t.type.footnote, color: t.colors.text },
+  moment: { flexDirection: 'row', gap: t.space[2], backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.md, padding: t.space[3] },
+  momentText: { ...t.type.footnote, flex: 1, color: t.colors['text-muted'], fontStyle: 'italic' },
+  askMore: { ...t.type.caption, color: t.colors['accent-text'], marginTop: 2 },
+  card: { minHeight: 240, borderRadius: t.radius.lg, backgroundColor: t.colors['surface-raised'], padding: t.space[6], justifyContent: 'center' , boxShadow: t.shadows.card },
+  cardFlipped: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
+  cardTag: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginBottom: t.space[3] },
+  cardText: { ...t.type['title-2'], color: t.colors.text },
+  rateHint: { ...t.type.subhead, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[4] },
+  footer: { padding: t.space[4], paddingHorizontal: t.space[5], borderTopWidth: 1, borderTopColor: t.colors.border },
+  primary: { height: 52, borderRadius: t.radius.md, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  secondary: { height: 52, borderRadius: t.radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors['surface-raised'] , boxShadow: t.shadows.card },
+  secondaryText: { ...t.type.subhead, color: t.colors.text },
+  doneBadge: { width: 72, height: 72, borderRadius: t.radius.full, backgroundColor: t.colors.tint, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: t.space[4] },
+  doneTitle: { ...t.type['title-1'], color: t.colors.text, textAlign: 'center' },
+  doneSub: { ...t.type.footnote, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[1] },
+  stats: { flexDirection: 'row', gap: t.space[3], marginTop: t.space[6] },
+  stat: { flex: 1, backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4], alignItems: 'center' , boxShadow: t.shadows.card },
+  statN: { ...t.type['title-1'], color: t.colors.text },
+  statL: { ...t.type.caption, color: t.colors['text-subtle'] },
+  section: { ...t.type['title-2'], color: t.colors.text, marginTop: t.space[6], marginBottom: t.space[2] },
+  cardList: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingHorizontal: t.space[4] , boxShadow: t.shadows.card },
+  topicRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingVertical: t.space[3] },
+  topicBorder: { borderTopWidth: 1, borderTopColor: t.colors.border },
+  topicName: { ...t.type.subhead, flex: 1, color: t.colors.text },
+  topicLevel: { ...t.type.caption, color: t.colors['text-muted'] },
+}));

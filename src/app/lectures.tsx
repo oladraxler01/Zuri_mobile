@@ -1,12 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, StatusBar } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useLectures } from '@/context/lectures-context';
 import { useAcademic } from '@/context/academic-context';
@@ -14,6 +12,7 @@ import { LectureCard } from '@/components/lecture/lecture-card';
 import { EmptyState } from '@/components/states/state-view';
 import { SkeletonCard } from '@/components/states/loading';
 import type { Lecture } from '@/types/lecture';
+import { makeStyles, useTheme } from '@/theme';
 
 function matches(lecture: Lecture, q: string) {
   const a = lecture.analysis;
@@ -34,6 +33,8 @@ const UNSORTED = '__unsorted';
 
 /** All recorded lectures, newest first, with search and course filter. */
 export default function LectureArchiveScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ courseId?: string }>();
   const [fontsLoaded] = useZuriFonts();
@@ -59,14 +60,13 @@ export default function LectureArchiveScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as Href))}
           hitSlop={10}
           accessibilityLabel="Go back"
         >
-          <Ionicons name="arrow-back" size={24} color={UI.ink} />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.topTitle}>Lecture archive</Text>
         <Pressable
@@ -74,7 +74,7 @@ export default function LectureArchiveScreen() {
           hitSlop={10}
           accessibilityLabel="Record a lecture"
         >
-          <Ionicons name="mic-outline" size={22} color={UI.ink} />
+          <Ionicons name="mic-outline" size={22} color={colors.text} />
         </Pressable>
       </View>
 
@@ -86,11 +86,11 @@ export default function LectureArchiveScreen() {
         {lectures.length > 0 && (
           <>
             <View style={styles.search}>
-              <Ionicons name="search" size={16} color={UI.muted} />
+              <Ionicons name="search" size={16} color={colors['text-subtle']} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search by course, topic or concept"
-                placeholderTextColor={UI.muted}
+                placeholderTextColor={colors['text-subtle']}
                 value={query}
                 onChangeText={setQuery}
               />
@@ -144,6 +144,8 @@ export default function LectureArchiveScreen() {
 }
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -151,77 +153,72 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
     >
-      <Text style={[styles.chipText, on && { color: '#fff' }]}>{label}</Text>
+      <Text style={[styles.chipText, on && { color: colors['on-primary'] }]}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: UI.borderSoft,
+    paddingHorizontal: t.space[5],
   },
-  topTitle: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  scroll: { padding: 20, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  count: { fontFamily: ZuriFonts.labelSmBold, fontSize: 12, letterSpacing: 1, color: UI.muted, marginBottom: 12 },
+  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
+  scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
+  count: { ...t.type.caption, color: t.colors['text-subtle'], marginBottom: t.space[3] },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: t.space[2],
     height: 44,
-    borderRadius: 22,
+    borderRadius: t.radius.lg,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
-    paddingHorizontal: 16,
-    marginBottom: 12,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'],
+    paddingHorizontal: t.space[4],
+    marginBottom: t.space[3],
   },
-  searchInput: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.ink },
-  chips: { gap: 8, paddingBottom: 14 },
+  searchInput: { ...t.type.footnote, flex: 1, color: t.colors.text },
+  chips: { gap: t.space[2], paddingBottom: t.space[4] },
   chip: {
     borderWidth: 1,
-    borderColor: UI.border,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: UI.card,
+    borderColor: t.colors.border,
+    borderRadius: t.radius.full,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[2],
+    backgroundColor: t.colors['surface-raised'],
   },
-  chipOn: { backgroundColor: UI.ink, borderColor: UI.ink },
-  chipText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink },
-  empty: { alignItems: 'center', paddingVertical: 40, paddingHorizontal: 16 },
+  chipOn: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
+  chipText: { ...t.type.caption, color: t.colors.text },
+  empty: { alignItems: 'center', paddingVertical: 40, paddingHorizontal: t.space[4] },
   emptyIcon: {
     width: 64,
     height: 64,
-    borderRadius: 32,
-    backgroundColor: UI.amberSoft,
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: t.space[4],
   },
-  emptyTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 22, color: UI.ink, marginBottom: 6 },
-  emptyText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    lineHeight: 22,
-    color: UI.inkSoft,
+  emptyTitle: { ...t.type['title-2'], color: t.colors.text, marginBottom: t.space[2] },
+  emptyText: { ...t.type.callout,
+    color: t.colors['text-muted'],
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: t.space[5],
   },
   emptyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: t.space[2],
     height: 50,
-    borderRadius: 25,
-    backgroundColor: UI.ink,
-    paddingHorizontal: 24,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.primary,
+    paddingHorizontal: t.space[6],
   },
-  emptyBtnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-  noMatch: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted, textAlign: 'center', marginTop: 24 },
-});
+  emptyBtnText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  noMatch: { ...t.type.footnote, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[6] },
+}));

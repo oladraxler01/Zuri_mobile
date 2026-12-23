@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Text, StyleSheet, ActivityIndicator } from 'react-native';
-import { useTheme, lightColors, type } from '@/theme';
+import { useTheme, type } from '@/theme';
 import { Panel, Grid, StatTile } from '@/components/dashboard';
 import { useSession } from '@/context/session-context';
 import { apiRequest } from '@/services/api-client';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword } from '@/utils/school-words';
 
 /**
  * AI usage and cost for the institution (GET /ai/analytics/costs?institution_id=…,
@@ -20,6 +22,7 @@ interface CostSummary {
 }
 
 export function AICostsPanel() {
+  const words = useSchoolWords();
   const { user } = useSession();
   const { colors, space } = useTheme();
   const [data, setData] = useState<CostSummary | null>(null);
@@ -45,7 +48,7 @@ export function AICostsPanel() {
   if (!user) {
     return (
       <Panel title="AI usage and cost" subtitle="From Zuri’s AI service">
-        <Text style={[styles.muted, { color: colors['text-subtle'] }]}>Sign in with your institution’s Zuri account to see AI usage.</Text>
+        <Text style={[styles.muted, { color: colors['text-subtle'] }]}>Sign in with your {words.institution}’s Zuri account to see AI usage.</Text>
       </Panel>
     );
   }
@@ -54,10 +57,10 @@ export function AICostsPanel() {
   return (
     <Panel
       title="AI usage and cost"
-      subtitle={data ? (data.institution_id === 'ALL' ? 'All of Zuri (no institution on this account)' : 'Your institution, all time') : 'From Zuri’s AI service'}
+      subtitle={data ? (data.institution_id === 'ALL' ? `All of Zuri (no ${words.institution} on this account)` : `Your ${words.institution}, all time`) : 'From Zuri’s AI service'}
     >
       {error ? (
-        <Text style={[styles.muted, { color: colors['text-subtle'] }]}>{error}</Text>
+        <Text style={[styles.muted, { color: colors['text-subtle'] }]}>{reword(error, words)}</Text>
       ) : !data ? (
         <ActivityIndicator color={colors.text} />
       ) : (
@@ -78,6 +81,5 @@ export function AICostsPanel() {
 }
 
 const styles = StyleSheet.create({
-  // colour comes from the theme at render time
-  muted: { ...type.footnote, color: lightColors['text-subtle'] },
+  muted: { ...type.footnote },
 });

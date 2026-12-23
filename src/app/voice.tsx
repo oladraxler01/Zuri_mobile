@@ -209,9 +209,9 @@ function VoiceConversationScreen() {
         }}
       >
         <View style={styles.sheetBody}>
-          <Text variant="body">Talk to Zuri about your courses. Earphones work best.</Text>
+          <Text variant="body">Talk to Zuri about your classes. Earphones work best.</Text>
           <Text variant="body" color="text-muted">
-            Zuri doesn’t save your voice. Only the words are sent.
+            Your phone turns your speech into words, and may use Google or Apple to do it. Zuri gets the words, not the sound.
           </Text>
         </View>
       </BottomSheet>

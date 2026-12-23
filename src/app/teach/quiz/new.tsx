@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { ScreenShell, Panel, ListRow, Divider } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
+import { lectureTitle } from '@/components/lecture/lecture-card';
 import { EmptyState } from '@/components/states/state-view';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
+import { makeStyles } from '@/theme';
 
 /** Generate a quiz: pick a lecture or material; its questions become a draft to review. */
 export default function NewQuizScreen() {
+  const words = useSchoolWords();
+  const styles = useStyles();
   const params = useLocalSearchParams<{ courseId?: string }>();
   const { courses, saveQuiz } = useLecturer();
   const { lectures } = useLectures();
@@ -40,20 +44,20 @@ export default function NewQuizScreen() {
         <EmptyState
           icon="help-circle-outline"
           title="Nothing to build from yet"
-          message={`Record a ${course?.code ?? ''} lecture or upload a material; its questions appear here to turn into a quiz.`}
+          message={`Record a ${course?.code ?? ''} ${words.lecture} or upload a material; its questions appear here to turn into a quiz.`}
         />
       ) : (
         <>
           {sourceLectures.length > 0 && (
-            <Panel title="From your lectures">
+            <Panel title={`From your ${words.lectures}`}>
               {sourceLectures.map((l, i) => (
                 <View key={l.id}>
                   {i > 0 && <Divider />}
                   <ListRow
                     icon="mic-outline"
-                    title={l.analysis!.title}
+                    title={lectureTitle(l, words)}
                     subtitle={`${l.analysis!.questions.length} questions · ${new Date(l.createdAt).toLocaleDateString()}`}
-                    onPress={() => create(`${l.analysis!.title} check`, `Lecture · ${l.analysis!.title}`, l.analysis!.questions)}
+                    onPress={() => create(`${lectureTitle(l, words)} check`, `${capital(words.lecture)} · ${lectureTitle(l, words)}`, l.analysis!.questions)}
                   />
                 </View>
               ))}
@@ -81,6 +85,6 @@ export default function NewQuizScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  note: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, textAlign: 'center' },
-});
+const useStyles = makeStyles((t) => ({
+  note: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center' },
+}));

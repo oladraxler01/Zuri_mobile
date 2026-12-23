@@ -6,14 +6,17 @@ import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, ListRow, Divider } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
-import { SETTINGS_SECTIONS } from '@/constants/settings-sections';
+import { settingsSections } from '@/constants/settings-sections';
 import { SchoolNotices } from '@/components/admin/school-notices';
 import { SchoolAudit } from '@/components/admin/school-audit';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
 
 /** One Settings section. Only sections the server supports show data; the rest say so. */
 export default function SettingsSectionScreen() {
+  const words = useSchoolWords();
   const { section } = useLocalSearchParams<{ section: string }>();
-  const meta = SETTINGS_SECTIONS.find((s) => s.key === section);
+  const meta = settingsSections(words).find((s) => s.key === section);
 
   return (
     <ScreenShell back eyebrow="SETTINGS" title={meta?.title ?? 'Settings'} edges={['top', 'bottom']}>
@@ -33,9 +36,9 @@ export default function SettingsSectionScreen() {
         <EmptyState
           compact
           icon="people-outline"
-          title="Lecturers"
-          message="Lecturers join from the app and ask to teach at your school. Check their staff IDs in Lecturer overview."
-          primary={{ label: 'Open Lecturer overview', onPress: () => router.push('/admin/lecturers' as Href) }}
+          title={capital(words.teachers)}
+          message={`${capital(words.teachers)} join from the app and ask to teach at your school. Check their staff IDs in ${capital(words.teacher)} overview.`}
+          primary={{ label: `Open ${capital(words.teacher)} overview`, onPress: () => router.push('/admin/lecturers' as Href) }}
         />
       ) : (
         <EmptyState icon="construct-outline" title="Not available yet" message="Zuri doesn't support this for schools yet. It will appear here when it does." />
@@ -45,13 +48,14 @@ export default function SettingsSectionScreen() {
 }
 
 function InstitutionDetails() {
+  const words = useSchoolWords();
   const { hierarchy, institutionId } = useInstitution();
   const faculties = hierarchy?.faculties ?? [];
   const rows = [
     { title: 'Name', subtitle: hierarchy?.name || 'Not set' },
     { title: 'Short code', subtitle: hierarchy?.code || 'Not set' },
     { title: 'Email domain', subtitle: hierarchy?.domain || 'Not set' },
-    { title: 'Faculties', subtitle: `${faculties.length}` },
+    { title: capital(words.faculties), subtitle: `${faculties.length}` },
     { title: 'Zuri ID', subtitle: institutionId ?? '' },
   ];
   return (

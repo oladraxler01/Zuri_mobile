@@ -23,6 +23,7 @@ import {
   type InviteDTO,
   type PersonCard,
 } from '@/services/people-api';
+import { useSchoolWords } from '@/context/school-words-context';
 
 const CACHE_KEY = 'zuri.people.contacts.v1';
 
@@ -31,6 +32,7 @@ const CACHE_KEY = 'zuri.people.contacts.v1';
  * live on the server; the last list is kept on the phone to show offline.
  */
 export default function PeopleScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const { user } = useSession();
@@ -147,7 +149,7 @@ export default function PeopleScreen() {
   return (
     <ScreenShell back eyebrow="PEOPLE" title="People" edges={['top', 'bottom']}>
       <Text variant="callout" color="text-muted">
-        Add classmates and lecturers, then send them notes, flashcards, quizzes and files.
+        Add classmates and {words.teachers}, then send them notes, flashcards, quizzes and files.
       </Text>
 
       {!user ? (

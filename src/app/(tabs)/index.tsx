@@ -4,7 +4,6 @@ import {
   Text,
   Pressable,
   ScrollView,
-  StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -21,6 +20,7 @@ import { useMaterials } from '@/context/materials-context';
 import { describeDue, daysUntil, localDateKey } from '@/utils/planner';
 import { kindMeta } from '@/components/planner/assessment-card';
 import { TodayFromZuri } from '@/components/academic/from-zuri';
+import { PlanMessageCard } from '@/components/billing/plan-message-card';
 import { MissingInfoPrompts } from '@/components/academic/missing-info';
 import { FAB_CLEARANCE } from '@/components/record-fab';
 import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
@@ -29,6 +29,7 @@ import { FEATURES } from '@/constants/features';
 import { makeStyles, useTheme } from '@/theme';
 import { useFlag } from '@/services/feature-flags';
 import { BentoHomeScreen } from '@/components/home/bento-home-screen';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /**
  * Home tab. The Bento home is behind the server flag `home_bento` (on for the
@@ -46,6 +47,7 @@ function AcademicHomeScreen() {
   const [fontsLoaded] = useZuriFonts();
   const { state } = useAcademic();
   const { lectures } = useLectures();
+  const words = useSchoolWords();
   const { materials } = useMaterials();
   const feed = useFeed();
   const { assessments } = usePlanner();
@@ -117,7 +119,6 @@ function AcademicHomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       {/* Top Navigation Header */}
       <View style={styles.header}>
@@ -189,7 +190,7 @@ function AcademicHomeScreen() {
               />
             </View>
             <Text style={styles.postLectureTitle}>
-              {recentLecture.courseCode}: {lectureTitle(recentLecture)}
+              {recentLecture.courseCode}: {lectureTitle(recentLecture, words)}
             </Text>
             <Text style={styles.postLectureMeta}>
               {recentLecture.status === 'ready' && recentLecture.analysis
@@ -217,6 +218,8 @@ function AcademicHomeScreen() {
             )}
           </Pressable>
         )}
+
+        <PlanMessageCard />
 
         {/* Today's cards from Zuri's academic service (hidden when there are none) */}
         <TodayFromZuri />
@@ -512,10 +515,8 @@ const useStyles = makeStyles((t) => ({
   startCard: {
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 14, boxShadow: t.shadows.card
   },
   startHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   startTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1 },
@@ -552,10 +553,8 @@ const useStyles = makeStyles((t) => ({
     gap: 14,
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 14, boxShadow: t.shadows.card
   },
   examCount: {
     width: 58,
@@ -616,8 +615,6 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -894,9 +891,7 @@ const useStyles = makeStyles((t) => ({
   laterList: {
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.md,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    overflow: 'hidden',
+    overflow: 'hidden', boxShadow: t.shadows.card
   },
   laterItem: {
     flexDirection: 'row',

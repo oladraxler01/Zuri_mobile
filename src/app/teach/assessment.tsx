@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
-import { Text, TextInput, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { ScreenShell } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
 import { DateTimeField } from '@/components/ui/date-time-field';
 import { ASSESSMENT_KINDS, type AssessmentKind } from '@/types/planner';
+import { useSchoolWords } from '@/context/school-words-context';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Create an assessment for a course; students receive it on their Plan once delivered. */
 export default function CreateAssessmentScreen() {
+  const words = useSchoolWords();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ courseId?: string }>();
   const { courses, addAssessment } = useLecturer();
   const [courseId, setCourseId] = useState(params.courseId ?? courses[0]?.id ?? '');
@@ -29,7 +32,7 @@ export default function CreateAssessmentScreen() {
   const timed = kind === 'exam' || kind === 'test';
 
   const save = () => {
-    if (!courseId) return setError('Choose a course.');
+    if (!courseId) return setError(`Choose a ${words.course}.`);
     if (!title.trim()) return setError('Give it a title.');
     addAssessment({
       courseId,
@@ -46,7 +49,7 @@ export default function CreateAssessmentScreen() {
   return (
     <ScreenShell back eyebrow="CREATE ASSESSMENT" title="New assessment" edges={['top', 'bottom']}>
       <View>
-        <Text style={styles.label}>COURSE</Text>
+        <Text style={styles.label}>{words.course.toUpperCase()}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {courses.map((c) => (
             <Chip key={c.id} label={c.code} on={c.id === courseId} onPress={() => setCourseId(c.id)} />
@@ -59,13 +62,13 @@ export default function CreateAssessmentScreen() {
           ))}
         </View>
         <Text style={styles.label}>TITLE</Text>
-        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="e.g. Recursion problem set" placeholderTextColor={UI.muted} />
+        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder={`e.g. ${words.assignmentExample}`} placeholderTextColor={colors['text-subtle']} />
         <Text style={styles.label}>{timed ? 'DATE & START TIME' : 'DUE'}</Text>
         <DateTimeField value={due} onChange={setDue} />
         {timed && (
           <>
             <Text style={styles.label}>VENUE</Text>
-            <TextInput style={styles.input} value={venue} onChangeText={setVenue} placeholder="e.g. Auditorium 1" placeholderTextColor={UI.muted} />
+            <TextInput style={styles.input} value={venue} onChangeText={setVenue} placeholder={`e.g. ${words.examVenueExample}`} placeholderTextColor={colors['text-subtle']} />
           </>
         )}
         <Text style={styles.label}>WEIGHT (% OF FINAL GRADE)</Text>
@@ -75,7 +78,7 @@ export default function CreateAssessmentScreen() {
           onChangeText={(t) => setWeight(t.replace(/\D/g, '').slice(0, 3))}
           keyboardType="number-pad"
           placeholder="e.g. 10"
-          placeholderTextColor={UI.muted}
+          placeholderTextColor={colors['text-subtle']}
         />
         <Text style={styles.label}>INSTRUCTIONS FOR STUDENTS</Text>
         <TextInput
@@ -85,7 +88,7 @@ export default function CreateAssessmentScreen() {
           multiline
           textAlignVertical="top"
           placeholder="What to submit, format, how it's marked…"
-          placeholderTextColor={UI.muted}
+          placeholderTextColor={colors['text-subtle']}
         />
         {!!error && <Text style={styles.error}>{error}</Text>}
         <Pressable style={styles.primary} onPress={save}>
@@ -97,22 +100,20 @@ export default function CreateAssessmentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted, marginTop: 18, marginBottom: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: {
+const useStyles = makeStyles((t) => ({
+  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginTop: t.space[5], marginBottom: t.space[2] },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  input: { ...t.type.callout,
     height: 50,
-    borderRadius: 12,
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
-    paddingHorizontal: 14,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    color: UI.ink,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'],
+    paddingHorizontal: t.space[4],
+    color: t.colors.text,
   },
-  error: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.error, marginTop: 14 },
-  primary: { height: 54, borderRadius: 27, backgroundColor: UI.ink, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-  note: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, textAlign: 'center', marginTop: 10 },
-});
+  error: { ...t.type.subhead, color: t.colors.danger, marginTop: t.space[4] },
+  primary: { height: 54, borderRadius: t.radius.md, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: t.space[6] },
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  note: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[3] },
+}));

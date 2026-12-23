@@ -113,6 +113,10 @@ export interface StudentPreferences {
   studyReminders?: boolean;
   /** Hour of the day (0-23) for the reading-time reminder. */
   studyReminderHour?: number;
+  /** How much Zuri reaches out on its own (missing: full). */
+  companionLevel?: 'full' | 'light' | 'off';
+  /** "Is this class holding?" (missing: on). */
+  classCheckIns?: boolean;
 }
 
 export interface StudentAcademicState {

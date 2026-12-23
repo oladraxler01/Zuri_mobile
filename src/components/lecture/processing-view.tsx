@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   useSharedValue,
@@ -10,15 +10,18 @@ import Animated, {
   withDelay,
   Easing,
 } from 'react-native-reanimated';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import type { Lecture } from '@/types/lecture';
 import { formatDuration } from '@/utils/time';
 import { isBackendConfigured } from '@/services/lecture-api';
+import { lectureTitle } from './lecture-card';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword } from '@/utils/school-words';
+import { makeStyles, useTheme } from '@/theme';
 
 type StepState = 'done' | 'active' | 'pending';
 
 function Spinner() {
+  const { colors } = useTheme();
   const r = useSharedValue(0);
   useEffect(() => {
     r.value = withRepeat(withTiming(1, { duration: 1000, easing: Easing.linear }), -1, false);
@@ -26,7 +29,7 @@ function Spinner() {
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value * 360}deg` }] }));
   return (
     <Animated.View style={style}>
-      <Ionicons name="reload" size={14} color={UI.ink} />
+      <Ionicons name="reload" size={14} color={colors.text} />
     </Animated.View>
   );
 }
@@ -44,12 +47,14 @@ function Step({
   progress?: number;
   last?: boolean;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={[styles.step, state === 'pending' && { opacity: 0.5 }]}>
       <View style={styles.stepRail}>
         {state === 'done' ? (
           <View style={styles.iconDone}>
-            <Ionicons name="checkmark" size={14} color={UI.success} />
+            <Ionicons name="checkmark" size={14} color={colors.success} />
           </View>
         ) : state === 'active' ? (
           <View style={styles.iconActive}>
@@ -75,6 +80,8 @@ function Step({
 
 /** Uploading + processing screen for a lecture. */
 export function ProcessingView({ lecture }: { lecture: Lecture }) {
+  const school = useSchoolWords();
+  const styles = useStyles();
   const uploading = lecture.status === 'uploading';
   const p = lecture.progress;
   // When the real backend is used we don't get processing progress.
@@ -117,7 +124,7 @@ export function ProcessingView({ lecture }: { lecture: Lecture }) {
     },
     {
       state: uploading ? 'pending' : transcribing ? 'active' : 'done',
-      title: 'Transcribing the lecture',
+      title: `Transcribing the ${school.lecture}`,
       desc: 'Turning speech into a timestamped transcript.',
     },
     {
@@ -130,7 +137,7 @@ export function ProcessingView({ lecture }: { lecture: Lecture }) {
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
       <Text style={styles.eyebrow}>{uploading ? 'UPLOADING' : 'PROCESSING'}</Text>
-      <Text style={styles.heading}>Working on your {lecture.courseCode} lecture</Text>
+      <Text style={styles.heading}>Working on your {lecture.courseCode} {school.lecture}</Text>
       <Text style={styles.sub}>
         This usually takes under a minute. You can leave this screen; we'll keep going while the app is open.
       </Text>
@@ -143,7 +150,7 @@ export function ProcessingView({ lecture }: { lecture: Lecture }) {
 
       {!isBackendConfigured && (
         <Text style={styles.note}>
-          Lecture processing is switched off in this build, so this recording is only saved on your phone.
+          {capital(school.lecture)} processing is switched off in this build, so this recording is only saved on your phone.
         </Text>
       )}
     </ScrollView>
@@ -160,17 +167,20 @@ export function FailedView({
   onRetry: () => void;
   onDelete: () => void;
 }) {
+  const words = useSchoolWords();
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
-      <View style={[styles.bigIcon, { backgroundColor: UI.errorSoft }]}>
-        <Ionicons name="cloud-offline-outline" size={30} color={UI.error} />
+      <View style={[styles.bigIcon, { backgroundColor: colors['danger-container'] }]}>
+        <Ionicons name="cloud-offline-outline" size={30} color={colors.danger} />
       </View>
-      <Text style={[styles.heading, { textAlign: 'center' }]}>We couldn't finish this lecture</Text>
+      <Text style={[styles.heading, { textAlign: 'center' }]}>We couldn't finish this {words.lecture}</Text>
       <Text style={[styles.sub, { textAlign: 'center' }]}>
-        {lecture.error ?? 'Something went wrong.'} Your recording is still saved on this phone.
+        {reword(lecture.error ?? 'Something went wrong.', words)} Your recording is still saved on this phone.
       </Text>
       <Pressable style={({ pressed }) => [styles.primary, pressed && styles.pressed]} onPress={onRetry}>
-        <Ionicons name="refresh" size={18} color="#fff" />
+        <Ionicons name="refresh" size={18} color={colors['on-primary']} />
         <Text style={styles.primaryText}>Try again</Text>
       </Pressable>
       <Pressable style={({ pressed }) => [styles.secondary, pressed && styles.pressed]} onPress={onDelete}>
@@ -182,6 +192,9 @@ export function FailedView({
 
 /** "Lecture processing complete" screen, shown once per lecture. */
 export function CompleteView({ lecture, onOpen }: { lecture: Lecture; onOpen: () => void }) {
+  const words = useSchoolWords();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const pop = useSharedValue(0);
   const rise = useSharedValue(0);
   useEffect(() => {
@@ -204,72 +217,61 @@ export function CompleteView({ lecture, onOpen }: { lecture: Lecture; onOpen: ()
 
   return (
     <ScrollView contentContainerStyle={[styles.wrap, { alignItems: 'center' }]}>
-      <Animated.View style={[styles.bigIcon, { backgroundColor: UI.successSoft }, popStyle]}>
-        <Ionicons name="checkmark" size={34} color={UI.success} />
+      <Animated.View style={[styles.bigIcon, { backgroundColor: colors['success-container'] }, popStyle]}>
+        <Ionicons name="checkmark" size={34} color={colors.success} />
       </Animated.View>
       <Animated.View style={[{ width: '100%', alignItems: 'center' }, riseStyle]}>
-        <Text style={styles.eyebrow}>LECTURE READY</Text>
-        <Text style={[styles.heading, { textAlign: 'center' }]}>{a?.title ?? `${lecture.courseCode} lecture`}</Text>
+        <Text style={styles.eyebrow}>{words.lecture.toUpperCase()} READY</Text>
+        <Text style={[styles.heading, { textAlign: 'center' }]}>{lectureTitle(lecture, words)}</Text>
         <Text style={[styles.sub, { textAlign: 'center' }]}>
           {lecture.courseCode} · {lecture.courseTitle}
         </Text>
         <View style={styles.statsGrid}>
           {stats.map((s) => (
             <View key={s.label} style={styles.stat}>
-              <Ionicons name={s.icon} size={18} color={UI.amber} />
+              <Ionicons name={s.icon} size={18} color={colors['accent-text']} />
               <Text style={styles.statValue}>{s.value}</Text>
               <Text style={styles.statLabel}>{s.label}</Text>
             </View>
           ))}
         </View>
         <Pressable style={({ pressed }) => [styles.primary, { width: '100%' }, pressed && styles.pressed]} onPress={onOpen}>
-          <Text style={styles.primaryText}>Open lecture</Text>
-          <Ionicons name="arrow-forward" size={18} color="#fff" />
+          <Text style={styles.primaryText}>Open {words.lecture}</Text>
+          <Ionicons name="arrow-forward" size={18} color={colors['on-primary']} />
         </Pressable>
       </Animated.View>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   wrap: {
-    padding: 24,
-    paddingBottom: 48,
+    padding: t.space[6],
+    paddingBottom: t.space[12],
     maxWidth: 520,
     width: '100%',
     alignSelf: 'center',
   },
-  eyebrow: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    color: UI.amber,
-    marginBottom: 8,
+  eyebrow: { ...t.type.eyebrow,
+    color: t.colors['accent-text'],
+    marginBottom: t.space[2],
   },
-  heading: {
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 26,
-    lineHeight: 32,
-    color: UI.ink,
-    marginBottom: 8,
+  heading: { ...t.type['title-1'],
+    color: t.colors.text,
+    marginBottom: t.space[2],
   },
-  sub: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    lineHeight: 22,
-    color: UI.inkSoft,
-    marginBottom: 24,
+  sub: { ...t.type.callout,
+    color: t.colors['text-muted'],
+    marginBottom: t.space[6],
   },
   card: {
-    backgroundColor: UI.card,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 18,
-  },
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[5],
+   boxShadow: t.shadows.card },
   step: {
     flexDirection: 'row',
-    gap: 14,
+    gap: t.space[4],
   },
   stepRail: {
     alignItems: 'center',
@@ -278,152 +280,136 @@ const styles = StyleSheet.create({
   rail: {
     flex: 1,
     width: 2,
-    backgroundColor: UI.borderSoft,
-    marginVertical: 4,
+    backgroundColor: t.colors.border,
+    marginVertical: t.space[1],
     minHeight: 18,
   },
   railDone: {
-    backgroundColor: UI.successSoft,
+    backgroundColor: t.colors['success-container'],
   },
   iconDone: {
     width: 26,
     height: 26,
-    borderRadius: 13,
-    backgroundColor: UI.successSoft,
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors['success-container'],
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconActive: {
     width: 26,
     height: 26,
-    borderRadius: 13,
+    borderRadius: t.radius.full,
     borderWidth: 1.5,
-    borderColor: UI.ink,
+    borderColor: t.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconPending: {
     width: 26,
     height: 26,
-    borderRadius: 13,
+    borderRadius: t.radius.full,
     borderWidth: 1.5,
-    borderColor: UI.muted,
+    borderColor: t.colors['text-subtle'],
   },
   stepBody: {
     flex: 1,
-    paddingBottom: 18,
+    paddingBottom: t.space[5],
   },
-  stepTitle: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 15,
-    color: UI.ink,
-    marginTop: 3,
+  stepTitle: { ...t.type.subhead,
+    color: t.colors.text,
+    marginTop: t.space[1],
   },
-  stepDesc: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    lineHeight: 18,
-    color: UI.muted,
+  stepDesc: { ...t.type.footnote,
+    color: t.colors['text-subtle'],
     marginTop: 2,
   },
   progressTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: UI.cardMuted,
-    marginTop: 10,
+    backgroundColor: t.colors['surface-sunken'],
+    marginTop: t.space[3],
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     borderRadius: 3,
-    backgroundColor: UI.amber,
+    backgroundColor: t.colors.accent,
   },
-  note: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    lineHeight: 19,
-    color: UI.muted,
+  note: { ...t.type.footnote,
+    color: t.colors['text-subtle'],
     textAlign: 'center',
-    marginTop: 18,
+    marginTop: t.space[5],
   },
   bigIcon: {
     width: 72,
     height: 72,
-    borderRadius: 36,
+    borderRadius: t.radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    marginBottom: 20,
-    marginTop: 24,
+    marginBottom: t.space[5],
+    marginTop: t.space[6],
   },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: t.space[3],
     width: '100%',
-    marginBottom: 24,
+    marginBottom: t.space[6],
   },
   stat: {
     flexBasis: '47%',
     flexGrow: 1,
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 16,
-    gap: 4,
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[4],
+    gap: t.space[1],
+   boxShadow: t.shadows.card },
+  statValue: { ...t.type['title-1'],
+    color: t.colors.text,
+    marginTop: t.space[1],
   },
-  statValue: {
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 24,
-    color: UI.ink,
-    marginTop: 4,
-  },
-  statLabel: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    color: UI.muted,
+  statLabel: { ...t.type.footnote,
+    color: t.colors['text-subtle'],
   },
   primary: {
     height: 54,
-    borderRadius: 27,
-    backgroundColor: UI.ink,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    marginBottom: 12,
+    gap: t.space[3],
+    marginBottom: t.space[3],
   },
-  primaryText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 15,
-    color: '#fff',
+  primaryText: { ...t.type.subhead,
+    color: t.colors['on-primary'],
   },
   secondary: {
     height: 54,
-    borderRadius: 27,
+    borderRadius: t.radius.full,
     borderWidth: 1,
-    borderColor: UI.border,
+    borderColor: t.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 15,
-    color: UI.error,
+  secondaryText: { ...t.type.subhead,
+    color: t.colors.danger,
   },
   pressed: {
     opacity: 0.88,
     transform: [{ scale: 0.99 }],
   },
-});
+}));
 
 /** Saved on the phone but offline: uploads automatically when back online. */
 export function WaitingView({ lecture }: { lecture: Lecture }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
-      <View style={[styles.bigIcon, { backgroundColor: UI.cardMuted }]}>
-        <Ionicons name="cloud-offline-outline" size={30} color={UI.inkSoft} />
+      <View style={[styles.bigIcon, { backgroundColor: colors['surface-sunken'] }]}>
+        <Ionicons name="cloud-offline-outline" size={30} color={colors['text-muted']} />
       </View>
       <Text style={[styles.heading, { textAlign: 'center' }]}>Waiting for internet</Text>
       <Text style={[styles.sub, { textAlign: 'center' }]}>

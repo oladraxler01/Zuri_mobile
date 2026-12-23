@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, type Href } from 'expo-router';
 import { useAcademic } from '@/context/academic-context';
@@ -8,6 +7,7 @@ import { useMaterials } from '@/context/materials-context';
 import { usePlanner } from '@/context/planner-context';
 import { useProgress } from '@/context/progress-context';
 import { useFeed } from '@/context/feed-context';
+import { PlanMessageCard } from '@/components/billing/plan-message-card';
 import { MissingInfoPrompts } from '@/components/academic/missing-info';
 import { FAB_CLEARANCE } from '@/components/record-fab';
 import { openMeeting } from '@/utils/meeting-link';
@@ -58,7 +58,6 @@ export function BentoHomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
       {!ready ? (
         <BentoHomeSkeleton />
       ) : (
@@ -68,7 +67,12 @@ export function BentoHomeScreen() {
           greeting={firstName ? `${greetingFor(now)}, ${firstName}` : greetingFor(now)}
           unread={feed.unread}
           bottomInset={FAB_CLEARANCE}
-          header={<MissingInfoPrompts />}
+          header={
+            <>
+              <PlanMessageCard />
+              <MissingInfoPrompts />
+            </>
+          }
           actions={{
             startClass: (courseId) => {
               const course = state.courses.find((c) => c.id === courseId);

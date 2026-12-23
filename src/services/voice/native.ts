@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import * as Speech from 'expo-speech';
+import { requireOptionalNativeModule } from 'expo';
 import { AVAudioSessionCategory, AVAudioSessionCategoryOptions, AVAudioSessionMode, ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { loadJSON, saveJSON } from '@/utils/storage';
 import type { Recognizer, RecognizerEvents, Speaker } from './conversation';
@@ -7,13 +7,22 @@ import type { Recognizer, RecognizerEvents, Speaker } from './conversation';
 /**
  * The phone's own speech recognition (Google on Android, Apple on iPhone) and
  * its own voice (expo-speech) for Talk to Zuri. No audio is recorded or sent
- * to Zuri: only the recognized words go to the AI.
+ * to Zuri: only the recognized words go to the AI. The phone may send the sound
+ * to Google or Apple to recognize it, and the first-use note says so.
  */
+
+/**
+ * expo-speech came with 1.3.1. Importing it on a 1.3.0 phone, which gets the
+ * same updates, would crash the screen, so it is loaded only when it's there.
+ */
+const hasSpeech = () => !!requireOptionalNativeModule('ExpoSpeech');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const speech = (): typeof import('expo-speech') => require('expo-speech');
 
 export function voiceAvailable(): boolean {
   if (Platform.OS === 'web') return false;
   try {
-    return ExpoSpeechRecognitionModule.isRecognitionAvailable();
+    return hasSpeech() && ExpoSpeechRecognitionModule.isRecognitionAvailable();
   } catch {
     return false;
   }
@@ -115,6 +124,7 @@ export interface VoiceOption {
 /** The phone's English voices: Nigerian first, then British, then the rest; better quality first. */
 export async function englishVoices(): Promise<VoiceOption[]> {
   try {
+    const Speech = speech();
     const all = await Speech.getAvailableVoicesAsync();
     const rank = (lang: string) => (/en[-_]NG/i.test(lang) ? 0 : /en[-_]GB/i.test(lang) ? 1 : 2);
     return all
@@ -141,7 +151,7 @@ export function createSpeaker(): Speaker {
         finished = true;
         done();
       };
-      Speech.speak(text, {
+      speech().speak(text, {
         language,
         voice: settings.voice ?? best,
         rate: settings.rate,
@@ -151,15 +161,15 @@ export function createSpeaker(): Speaker {
       });
     },
     stop() {
-      Speech.stop().catch(() => undefined);
+      speech().stop().catch(() => undefined);
     },
   };
 }
 
 /** Plays a short sample, for the voice settings. */
 export function sampleVoice(voice: string | undefined, rate: number) {
-  Speech.stop().catch(() => undefined);
-  Speech.speak('Hi, I’m Zuri. Ask me anything about your courses.', {
+  speech().stop().catch(() => undefined);
+  speech().speak('Hi, I’m Zuri. Ask me anything about your classes.', {
     voice,
     rate,
     language: 'en-GB',

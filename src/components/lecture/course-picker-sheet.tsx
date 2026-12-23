@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { CourseItem } from '@/context/academic-context';
 import { Button, Text, makeStyles, useTheme } from '@/theme';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /** Put a lecture (e.g. a quick recording) into one of the student's courses. */
 export function CoursePickerSheet({
@@ -21,20 +22,21 @@ export function CoursePickerSheet({
   onClose: () => void;
 }) {
   const styles = useStyles();
+  const words = useSchoolWords();
   const { colors } = useTheme();
   return (
     <Modal statusBarTranslucent navigationBarTranslucent visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
         <Pressable style={styles.sheet} onPress={() => {}} accessible={false}>
           <View style={styles.header}>
-            <Text variant="title-2">Which course is this?</Text>
+            <Text variant="title-2">Which {words.course} is this?</Text>
             <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={24} color={colors.text} />
             </Pressable>
           </View>
           {courses.length === 0 ? (
             <Text variant="callout" color="text-muted">
-              You haven’t added any courses yet. Add one, then come back to sort this lecture.
+              You haven’t added any {words.courses} yet. Add one, then come back to sort this {words.lecture}.
             </Text>
           ) : (
             <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
@@ -61,7 +63,7 @@ export function CoursePickerSheet({
               })}
             </ScrollView>
           )}
-          <Button variant="secondary" icon="add" label="Add a course" onPress={onAddCourse} block />
+          <Button variant="secondary" icon="add" label={`Add a ${words.course}`} onPress={onAddCourse} block />
         </Pressable>
       </Pressable>
     </Modal>

@@ -4,7 +4,6 @@ import {
   Text,
   Pressable,
   ScrollView,
-  StatusBar,
   Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -70,7 +69,6 @@ export default function StudentPreferencesScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       {/* Top App Bar */}
       <View style={styles.header}>

@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
 import { ScreenShell, Panel, Grid, StatTile, Divider, InfoNote } from '@/components/dashboard';
@@ -10,9 +8,14 @@ import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/states/state-view';
 import { courseConcepts } from '@/utils/lecturer';
 import { ClassSignals } from '@/components/lecturer/class-signals';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
+import { makeStyles } from '@/theme';
 
 /** Class intelligence for one course: only real figures (course, lectures, struggle signals). */
 export default function LecturerInsightsScreen() {
+  const words = useSchoolWords();
+  const styles = useStyles();
   const params = useLocalSearchParams<{ courseId?: string }>();
   const { courses } = useLecturer();
   const { lectures } = useLectures();
@@ -22,7 +25,7 @@ export default function LecturerInsightsScreen() {
   if (!course) {
     return (
       <ScreenShell eyebrow="CLASS INTELLIGENCE" title="Insights">
-        <EmptyState icon="analytics-outline" title="No courses yet" message="Add the courses you teach to see how each class is doing." />
+        <EmptyState icon="analytics-outline" title={`No ${words.courses} yet`} message={`Add the ${words.courses} you teach to see how each class is doing.`} />
       </ScreenShell>
     );
   }
@@ -46,13 +49,13 @@ export default function LecturerInsightsScreen() {
 
       <Grid min={150}>
         <StatTile label="Students" value={`${course.cohortSize}`} icon="people-outline" />
-        <StatTile label="Lectures recorded" value={`${recorded.length}`} icon="mic-outline" />
+        <StatTile label={`${capital(words.lectures)} recorded`} value={`${recorded.length}`} icon="mic-outline" />
         <StatTile label="Topics covered" value={`${concepts.length}`} icon="bulb-outline" />
       </Grid>
 
       <ClassSignals courseCode={course.code} />
 
-      <Panel title="Topics from your lectures" subtitle="Concepts Zuri found in your recorded lectures">
+      <Panel title={`Topics from your ${words.lectures}`} subtitle={`Concepts Zuri found in your recorded ${words.lectures}`}>
         {concepts.length ? (
           concepts.slice(0, 12).map((t, idx) => (
             <View key={t}>
@@ -61,7 +64,7 @@ export default function LecturerInsightsScreen() {
             </View>
           ))
         ) : (
-          <Text style={styles.muted}>Record a lecture for {course.code} and its topics appear here.</Text>
+          <Text style={styles.muted}>Record a {words.lecture} for {course.code} and its topics appear here.</Text>
         )}
         <Pressable
           style={styles.link}
@@ -76,10 +79,10 @@ export default function LecturerInsightsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  overviewTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 19, color: UI.ink },
-  topic: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink, paddingVertical: 10 },
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted },
-  link: { marginTop: 12 },
-  linkText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.amber },
-});
+const useStyles = makeStyles((t) => ({
+  overviewTitle: { ...t.type['title-2'], color: t.colors.text },
+  topic: { ...t.type.subhead, color: t.colors.text, paddingVertical: t.space[3] },
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'] },
+  link: { marginTop: t.space[3] },
+  linkText: { ...t.type.subhead, color: t.colors['accent-text'] },
+}));

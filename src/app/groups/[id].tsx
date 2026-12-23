@@ -21,12 +21,15 @@ import {
   type GroupCardDTO,
   type MemberDTO,
 } from '@/services/groups-api';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword } from '@/utils/school-words';
 
 type Data = { course: GroupCardDTO; members: MemberDTO[] };
 const cacheKey = (id: string) => `zuri.groups.members.${id}.v1`;
 
 /** One course group: who's in it. The lecturer also approves requests, invites people and shares the join code. */
 export default function GroupScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -54,7 +57,7 @@ export default function GroupScreen() {
       setData(d);
       saveJSON(cacheKey(id), d);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t load this course.');
+      setError(e instanceof Error ? e.message : `Couldn’t load this ${words.course}.`);
     }
   }, [id, isOnline]);
 
@@ -70,7 +73,7 @@ export default function GroupScreen() {
       await fn();
       await load();
     } catch (e) {
-      Alert.alert('That didn’t work', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert('That didn’t work', e instanceof Error ? reword(e.message, words) : 'Please try again.');
     } finally {
       setBusy(null);
     }
@@ -92,7 +95,7 @@ export default function GroupScreen() {
       setWho('');
       await load();
     } catch (e) {
-      setInviteMsg(e instanceof Error ? e.message : 'Couldn’t send invites.');
+      setInviteMsg(e instanceof Error ? reword(e.message, words) : 'Couldn’t send invites.');
     } finally {
       setBusy(null);
     }
@@ -104,10 +107,10 @@ export default function GroupScreen() {
     try {
       const inv = await courseInviteLink(id);
       await Share.share({
-        message: inviteMessage(inv.code, 'course', course.code),
+        message: inviteMessage(inv.code, 'course', course.code, words),
       });
     } catch (e) {
-      Alert.alert('Couldn’t make a code', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert('Couldn’t make a code', e instanceof Error ? reword(e.message, words) : 'Please try again.');
     } finally {
       setBusy(null);
     }
@@ -145,9 +148,9 @@ export default function GroupScreen() {
   const active = members.filter((m) => m.status === 'active');
 
   return (
-    <ScreenShell back eyebrow={course?.code ?? 'COURSE'} title={course?.title ?? 'Course group'} edges={['top', 'bottom']}>
+    <ScreenShell back eyebrow={course?.code ?? words.course.toUpperCase()} title={course?.title ?? `${capital(words.course)} group`} edges={['top', 'bottom']}>
       {!isOnline && <StateView kind="offline" body="You’re offline. This is the last saved member list; changes need a connection." />}
-      {!!error && <StateView kind="error" body={error} actionLabel="Try again" onAction={load} />}
+      {!!error && <StateView kind="error" body={reword(error, words)} actionLabel="Try again" onAction={load} />}
 
       {!data ? (
         !error && <ActivityIndicator color={colors.text} style={styles.loading} />
@@ -180,7 +183,7 @@ export default function GroupScreen() {
                   onChangeText={setWho}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  placeholder="@ada, bayo@uni.edu"
+                  placeholder={`@ada, ${words.emailExample}`}
                   help={inviteMsg || 'Separate several with commas. They get a notification to accept.'}
                   multiline
                 />
@@ -228,7 +231,7 @@ export default function GroupScreen() {
                   key={m.user_id}
                   icon={m.role === 'lecturer' ? 'easel-outline' : 'person-outline'}
                   title={personLabel(m)}
-                  meta={[m.role === 'lecturer' ? 'Lecturer' : m.username ? `@${m.username}` : STATUS_WORD[m.status], blocked.includes(m.user_id) ? 'Blocked' : null]
+                  meta={[m.role === 'lecturer' ? capital(words.teacher) : m.username ? `@${m.username}` : STATUS_WORD[m.status], blocked.includes(m.user_id) ? 'Blocked' : null]
                     .filter(Boolean)
                     .join(' · ')}
                   onPress={isOnline && m.user_id !== currentUser()?.id ? () => setManaging(m) : undefined}
@@ -259,14 +262,14 @@ export default function GroupScreen() {
             </Section>
           )}
 
-          {tab === 'members' && !lecturer && isOnline && <Button label="Leave course" variant="danger" onPress={confirmLeave} loading={busy === 'leave'} />}
+          {tab === 'members' && !lecturer && isOnline && <Button label={`Leave ${words.course}`} variant="danger" onPress={confirmLeave} loading={busy === 'leave'} />}
         </>
       )}
       <PersonSheet
         target={target}
         onClose={() => setManaging(null)}
         onChanged={load}
-        extra={lecturer && managing ? { label: 'Remove from course', onPress: () => confirmRemove(managing) } : undefined}
+        extra={lecturer && managing ? { label: `Remove from ${words.course}`, onPress: () => confirmRemove(managing) } : undefined}
       />
       <ShareSheet
         visible={sharing}

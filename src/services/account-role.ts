@@ -3,6 +3,7 @@ import type { AuthUser } from '@/services/api-client';
 import { listMemberships, type Membership } from '@/services/membership-api';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import type { UserRole } from '@/context/session-context';
+import { refreshAccess, type Access } from '@/services/access-api';
 
 /**
  * Which app an account opens after signing in (student, lecturer or School Board).
@@ -20,6 +21,7 @@ export const SCHOOL_ADMIN_ROLES = new Set([
   'department_admin',
   'faculty_admin',
   'registry_officer',
+  'bursar',
   'super_admin',
   'admin',
 ]);
@@ -49,6 +51,33 @@ export function roleFromServer(
   return null;
 }
 
+type Place = Pick<Membership, 'role' | 'status' | 'institution_id' | 'is_default'>;
+
+/** The school this account runs: its first active admin membership, or null. */
+export function managedSchool<M extends Place>(memberships: M[]): M | null {
+  return memberships.find((m) => isSchoolAdminRole(m.role) && norm(m.status ?? 'active') === 'active' && !!m.institution_id) ?? null;
+}
+
+/** The membership someone teaches under: an active one before one still waiting for approval. */
+export function teachingMembership<M extends Place>(memberships: M[]): M | null {
+  const mine = memberships.filter((m) => isLecturerRole(m.role));
+  return mine.find((m) => norm(m.status) === 'active') ?? mine.find((m) => norm(m.status) === 'pending') ?? null;
+}
+
+/**
+ * The membership behind the app that's open, so someone who teaches at one
+ * school and studies at another sees each one's words in the right place.
+ */
+export function membershipForRole<M extends Place>(memberships: M[], role: UserRole | null): M | null {
+  if (role === 'student') {
+    const studies = memberships.filter((m) => norm(m.role) === 'student' && norm(m.status) === 'active');
+    return studies.find((m) => m.is_default) ?? studies[0] ?? null;
+  }
+  const runs = managedSchool(memberships);
+  const teaches = teachingMembership(memberships);
+  return (role === 'lecturer' ? (teaches ?? runs) : (runs ?? teaches)) ?? memberships[0] ?? null;
+}
+
 /** Server first for lecturer and School Board; then what this phone remembers (never School Board). */
 export function chooseRole(server: UserRole | null, remembered: UserRole | null): UserRole | null {
   if (server === 'institution' || server === 'lecturer') return server;
@@ -56,7 +85,30 @@ export function chooseRole(server: UserRole | null, remembered: UserRole | null)
   return fromPhone ?? server;
 }
 
-export const ONBOARDING_ROLES: UserRole[] = ['student', 'lecturer', 'institution'];
+/** The apps the server says this account can open, the one with the most to do first. */
+export function openableRoles(access: Access | null): UserRole[] {
+  const has = (type: string) => !!access?.accounts.some((a) => a.type === type);
+  return [
+    ...(has('school') ? (['institution'] as const) : []),
+    ...(has('lecturer') ? (['lecturer'] as const) : []),
+    ...(has('student') ? (['student'] as const) : []),
+    ...(access?.children ? (['parent'] as const) : []),
+  ];
+}
+
+/**
+ * The app to open when the server lists the accounts: the one last used here if
+ * it's still theirs, so a head of department who teaches lands where they left
+ * off. Null when the list decides nothing and the older rules below should.
+ */
+export function roleFromAccess(access: Access | null, remembered: UserRole | null): UserRole | null {
+  const open = openableRoles(access);
+  if (remembered && open.includes(remembered)) return remembered;
+  if (open[0] === 'institution') return 'institution';
+  return open.length === 1 && open[0] === 'parent' && !remembered ? 'parent' : null;
+}
+
+export const ONBOARDING_ROLES: UserRole[] = ['student', 'lecturer', 'institution', 'parent'];
 
 /**
  * The app for an account the server says finished onboarding, chosen the way
@@ -101,6 +153,7 @@ const ROLE_PATH: Record<UserRole, Href> = {
   student: '/(tabs)' as Href,
   lecturer: '/lecturer' as Href,
   institution: '/institution' as Href,
+  parent: '/parent' as Href,
 };
 
 export interface SignInDestination {
@@ -118,13 +171,19 @@ export async function destinationAfterSignIn(
   user: AuthUser,
   opts: { freshStart: boolean; lecturerSetUp: boolean; currentRole?: UserRole | null }
 ): Promise<SignInDestination> {
-  const memberships = await listMemberships().catch(() => [] as Membership[]);
+  const [memberships, access] = await Promise.all([
+    listMemberships().catch(() => [] as Membership[]),
+    refreshAccess().catch(() => null),
+  ]);
   const server = roleFromServer(user.role, memberships);
   // The role saved for this account, else the one still set on the phone (an expired session).
   const remembered = opts.freshStart
     ? null
     : ((await rememberedRole(user.id).catch(() => null)) ?? opts.currentRole ?? null);
-  const role = chooseRole(server, remembered);
+  const listed = roleFromAccess(access, remembered);
+  const role = listed ?? chooseRole(server, remembered);
+  // Neither keeps a profile on the phone, so there is nothing to set up again.
+  if (listed === 'institution' || role === 'parent') return { role, href: ROLE_PATH[role!] };
   // No role on this phone, but onboarding finished on the server (another phone, the web):
   // open the app straight away, with the role picked the way the web picks it.
   if (!remembered && user.onboarded_at) {

@@ -3,8 +3,13 @@ import {
   chooseRole,
   destinationAfterSignIn,
   isSchoolAdminRole,
+  managedSchool,
+  membershipForRole,
+  openableRoles,
   rememberRole,
+  roleFromAccess,
   roleFromServer,
+  teachingMembership,
 } from '../account-role';
 import { isExistingAccountError } from '../auth-api';
 import { ApiError } from '../api-client';
@@ -40,6 +45,25 @@ describe('roleFromServer', () => {
   });
 });
 
+describe('which school', () => {
+  const at = (id: string, role: string, status = 'active', is_default = false) => ({ role, status, institution_id: id, is_default });
+
+  it('is the active admin membership, and an approved teaching one before a waiting one', () => {
+    expect(managedSchool([at('a', 'student'), at('b', 'institution_admin', 'pending'), at('c', 'faculty_admin')])?.institution_id).toBe('c');
+    expect(managedSchool([at('a', 'lecturer')])).toBeNull();
+    expect(teachingMembership([at('a', 'lecturer', 'pending'), at('b', 'lecturer')])?.institution_id).toBe('b');
+  });
+
+  it('follows the app that is open', () => {
+    const all = [at('uni', 'student'), at('sec', 'lecturer'), at('run', 'institution_admin')];
+    expect(membershipForRole(all, 'student')?.institution_id).toBe('uni');
+    expect(membershipForRole(all, 'lecturer')?.institution_id).toBe('sec');
+    expect(membershipForRole(all, 'institution')?.institution_id).toBe('run');
+    expect(membershipForRole([at('sec', 'lecturer')], 'student')).toBeNull();
+    expect(membershipForRole([], 'lecturer')).toBeNull();
+  });
+});
+
 describe('chooseRole', () => {
   it('lets the server win for lecturer and School Board', () => {
     expect(chooseRole('institution', 'student')).toBe('institution');
@@ -54,6 +78,23 @@ describe('chooseRole', () => {
   it('reuses the remembered role otherwise', () => {
     expect(chooseRole(null, 'lecturer')).toBe('lecturer');
     expect(chooseRole('student', null)).toBe('student');
+  });
+});
+
+describe('the accounts the server lists', () => {
+  const access = (types: string[], children = 0) => ({ accounts: types.map((type) => ({ type })), children }) as any;
+
+  it('opens the school app first, or the one last used if it is still theirs', () => {
+    expect(openableRoles(access(['lecturer', 'school'], 1))).toEqual(['institution', 'lecturer', 'parent']);
+    expect(roleFromAccess(access(['lecturer', 'school']), null)).toBe('institution');
+    expect(roleFromAccess(access(['lecturer', 'school']), 'lecturer')).toBe('lecturer');
+    expect(roleFromAccess(access([], 1), null)).toBe('parent');
+  });
+
+  it('decides nothing when the role was taken away or the server is older', () => {
+    expect(roleFromAccess(access(['lecturer']), 'institution')).toBeNull();
+    expect(roleFromAccess(null, 'student')).toBeNull();
+    expect(roleFromAccess(access([], 1), 'student')).toBeNull();
   });
 });
 

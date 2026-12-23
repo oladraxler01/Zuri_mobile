@@ -5,6 +5,8 @@ import { ListRow } from '@/theme';
 import type { IoniconName } from '@/types/lecture';
 import { personLabel } from '@/services/people-api';
 import { KIND_ICON, KIND_LABEL, type SharedItemDTO } from '@/services/sharing-api';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword } from '@/utils/school-words';
 
 export function when(iso: string): string {
   const d = new Date(iso);
@@ -16,13 +18,14 @@ export function when(iso: string): string {
 
 /** One shared item in a feed or the library. Queued items say they're not synced yet. */
 export function SharedItemRow({ item, showCourse, error }: { item: SharedItemDTO; showCourse?: boolean; error?: string }) {
+  const words = useSchoolWords();
   const who = item.mine ? 'You' : personLabel(item.from);
   const meta = item.pending
     ? error
-      ? `Couldn’t share: ${error}`
+      ? `Couldn’t share: ${reword(error, words)}`
       : `${KIND_LABEL[item.kind]} · Not synced yet`
     : [
-        item.official ? 'Lecturer · Official' : who,
+        item.official ? `${capital(words.teacher)} · Official` : who,
         KIND_LABEL[item.kind],
         showCourse ? (item.course?.code ?? (item.to_contact ? 'Sent to you' : null)) : null,
         when(item.created_at),

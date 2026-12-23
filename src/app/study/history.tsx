@@ -1,7 +1,5 @@
 import React, { useMemo } from 'react';
-import { Text, StyleSheet } from 'react-native';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { Text } from 'react-native';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { usePlanner } from '@/context/planner-context';
@@ -11,9 +9,11 @@ import { ActivityList, activityFor } from '@/components/course/course-topics';
 import { localDateKey } from '@/utils/planner';
 import { formatDuration } from '@/utils/time';
 import { AccountStatsPanel } from '@/components/progress/account-progress';
+import { makeStyles } from '@/theme';
 
 /** Study history: minutes per day this week, streak, answers, and everything you did. */
 export default function StudyHistoryScreen() {
+  const styles = useStyles();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
   const { assessments } = usePlanner();
@@ -73,7 +73,7 @@ export default function StudyHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  note: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 8 },
-  section: { fontFamily: ZuriFonts.headlineMd, fontSize: 19, color: UI.ink },
-});
+const useStyles = makeStyles((t) => ({
+  note: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: t.space[2] },
+  section: { ...t.type['title-2'], color: t.colors.text },
+}));

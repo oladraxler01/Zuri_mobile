@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, type ScrollViewInstance } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, type ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import type { TranscriptSegment } from '@/types/lecture';
 import { formatClock } from '@/utils/time';
-import { tabStyles as t } from './tab-styles';
+import { useSchoolWords } from '@/context/school-words-context';
+import { useTabStyles } from './tab-styles';
+import { makeStyles, useTheme } from '@/theme';
 
 interface Props {
   transcript: TranscriptSegment[];
@@ -17,6 +17,10 @@ interface Props {
 
 /** Timestamped transcript that highlights and follows the audio. */
 export function TranscriptTab({ transcript, currentTime, playing, canSeek, onSeek }: Props) {
+  const words = useSchoolWords();
+  const t = useTabStyles();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [query, setQuery] = useState('');
   const [follow, setFollow] = useState(true);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -40,8 +44,8 @@ export function TranscriptTab({ transcript, currentTime, playing, canSeek, onSee
   if (!transcript.length) {
     return (
       <View style={t.empty}>
-        <Ionicons name="document-text-outline" size={28} color={UI.muted} />
-        <Text style={t.emptyText}>No transcript for this lecture.</Text>
+        <Ionicons name="document-text-outline" size={28} color={colors['text-subtle']} />
+        <Text style={t.emptyText}>No transcript for this {words.lecture}.</Text>
       </View>
     );
   }
@@ -50,17 +54,17 @@ export function TranscriptTab({ transcript, currentTime, playing, canSeek, onSee
     <View style={{ flex: 1 }}>
       <View style={styles.toolbar}>
         <View style={styles.search}>
-          <Ionicons name="search" size={16} color={UI.muted} />
+          <Ionicons name="search" size={16} color={colors['text-subtle']} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search transcript"
-            placeholderTextColor={UI.muted}
+            placeholderTextColor={colors['text-subtle']}
             value={query}
             onChangeText={setQuery}
           />
           {!!query && (
             <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear search">
-              <Ionicons name="close-circle" size={16} color={UI.muted} />
+              <Ionicons name="close-circle" size={16} color={colors['text-subtle']} />
             </Pressable>
           )}
         </View>
@@ -72,8 +76,8 @@ export function TranscriptTab({ transcript, currentTime, playing, canSeek, onSee
             accessibilityState={{ checked: follow }}
             accessibilityLabel="Follow audio"
           >
-            <Ionicons name="locate" size={14} color={follow ? '#fff' : UI.ink} />
-            <Text style={[styles.followText, follow && { color: '#fff' }]}>Follow</Text>
+            <Ionicons name="locate" size={14} color={follow ? colors['on-primary'] : colors.text} />
+            <Text style={[styles.followText, follow && { color: colors['on-primary'] }]}>Follow</Text>
           </Pressable>
         )}
       </View>
@@ -115,13 +119,13 @@ export function TranscriptTab({ transcript, currentTime, playing, canSeek, onSee
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    gap: t.space[2],
+    paddingHorizontal: t.space[5],
+    paddingTop: t.space[3],
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',
@@ -130,64 +134,53 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: t.space[2],
     height: 40,
-    borderRadius: 20,
+    borderRadius: t.radius.lg,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.card,
-    paddingHorizontal: 14,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'],
+    paddingHorizontal: t.space[4],
   },
-  searchInput: {
+  searchInput: { ...t.type.footnote,
     flex: 1,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 14,
-    color: UI.ink,
+    color: t.colors.text,
   },
   follow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: t.space[1],
     height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: UI.border,
-    paddingHorizontal: 12,
-    backgroundColor: UI.card,
-  },
+    borderRadius: t.radius.lg,
+    paddingHorizontal: t.space[3],
+    backgroundColor: t.colors['surface-raised'],
+   boxShadow: t.shadows.card },
   followOn: {
-    backgroundColor: UI.ink,
-    borderColor: UI.ink,
+    backgroundColor: t.colors.primary,
+    borderColor: t.colors.primary,
   },
-  followText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 12,
-    color: UI.ink,
+  followText: { ...t.type.caption,
+    color: t.colors.text,
   },
-  resultCount: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 12,
-    color: UI.muted,
-    marginBottom: 8,
+  resultCount: { ...t.type.caption,
+    color: t.colors['text-subtle'],
+    marginBottom: t.space[2],
   },
   line: {
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    gap: t.space[2],
+    paddingVertical: t.space[3],
+    paddingHorizontal: t.space[3],
+    borderRadius: t.radius.md,
     marginHorizontal: -12,
   },
   lineActive: {
-    backgroundColor: UI.amberSoft,
+    backgroundColor: t.colors.tint,
   },
-  lineText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 16,
-    lineHeight: 25,
-    color: UI.inkSoft,
+  lineText: { ...t.type.body,
+    color: t.colors['text-muted'],
   },
   lineTextActive: {
-    color: UI.ink,
-    fontFamily: ZuriFonts.bodyMedium,
+    color: t.colors.text,
+    fontFamily: 'Inter_500Medium',
   },
-});
+}));

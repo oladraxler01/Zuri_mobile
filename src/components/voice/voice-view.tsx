@@ -34,7 +34,7 @@ export function stateWords(
     case 'listening':
       return {
         title: 'Listening…',
-        hint: 'Ask Zuri anything about your courses',
+        hint: 'Ask Zuri anything about your classes',
         icon: 'mic',
       };
     case 'thinking':
@@ -163,7 +163,7 @@ export function VoiceView(p: VoiceViewProps) {
 
 const RING = 168;
 
-const useStyles = makeStyles(({ colors, space, radius }) => ({
+const useStyles = makeStyles(({ colors, space, radius, size }) => ({
   container: { flex: 1, backgroundColor: colors.surface },
   topBar: {
     flexDirection: 'row',
@@ -173,8 +173,8 @@ const useStyles = makeStyles(({ colors, space, radius }) => ({
     paddingVertical: space[2],
   },
   iconBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: size['touch-target'],
+    minHeight: size['touch-target'],
     alignItems: 'center',
     justifyContent: 'center',
   },

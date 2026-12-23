@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { useAcademic } from '@/context/academic-context';
-import { ED, EdPage, Masthead, Rule, edStyles } from '@/components/research/editorial';
+import { EdPage, Masthead, Rule, useEdStyles } from '@/components/research/editorial';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/states/state-view';
 import { STYLE_LABEL } from '@/utils/research';
 import type { CitationStyle } from '@/types/research';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Project settings: rename, question, keywords, course, citation style, archive, delete. */
 export default function ProjectSettingsScreen() {
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const research = useResearch();
   const { state } = useAcademic();
@@ -45,11 +48,11 @@ export default function ProjectSettingsScreen() {
       <Text style={styles.label}>COURSE</Text>
       <View style={styles.tags}>
         <Pressable style={[edStyles.tag, !project.courseId && edStyles.tagOn]} onPress={() => research.updateProject(project.id, { courseId: undefined })}>
-          <Text style={[edStyles.tagText, !project.courseId && { color: ED.paper }]}>None</Text>
+          <Text style={[edStyles.tagText, !project.courseId && { color: colors.surface }]}>None</Text>
         </Pressable>
         {state.courses.map((c) => (
           <Pressable key={c.id} style={[edStyles.tag, project.courseId === c.id && edStyles.tagOn]} onPress={() => research.updateProject(project.id, { courseId: c.id })}>
-            <Text style={[edStyles.tagText, project.courseId === c.id && { color: ED.paper }]}>{c.code}</Text>
+            <Text style={[edStyles.tagText, project.courseId === c.id && { color: colors.surface }]}>{c.code}</Text>
           </Pressable>
         ))}
       </View>
@@ -57,7 +60,7 @@ export default function ProjectSettingsScreen() {
       <View style={styles.tags}>
         {(Object.keys(STYLE_LABEL) as CitationStyle[]).map((s) => (
           <Pressable key={s} style={[edStyles.tag, project.citationStyle === s && edStyles.tagOn]} onPress={() => research.updateProject(project.id, { citationStyle: s })}>
-            <Text style={[edStyles.tagText, project.citationStyle === s && { color: ED.paper }]}>{STYLE_LABEL[s]}</Text>
+            <Text style={[edStyles.tagText, project.citationStyle === s && { color: colors.surface }]}>{STYLE_LABEL[s]}</Text>
           </Pressable>
         ))}
       </View>
@@ -93,8 +96,8 @@ export default function ProjectSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  label: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.6, color: ED.muted, marginTop: 14 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  delete: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: '#ba1a1a' },
-});
+const useStyles = makeStyles((t) => ({
+  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginTop: t.space[4] },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  delete: { ...t.type.subhead, color: t.colors.danger },
+}));
