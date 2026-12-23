@@ -6,19 +6,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { useInstitution } from '@/context/institution-context';
 import { useSession } from '@/context/session-context';
 import { ScreenShell, Panel, ListRow, Divider } from '@/components/dashboard';
-import { SETTINGS_SECTIONS } from '@/constants/settings-sections';
+import { useSchoolWords } from '@/context/school-words-context';
+import { settingsSections } from '@/constants/settings-sections';
 import { makeStyles, useTheme } from '@/theme';
 
 /** Institution settings hub. */
 export default function InstitutionSettingsScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const { hierarchy, lecturers, can } = useInstitution();
-  const sections = SETTINGS_SECTIONS.filter((s) => s.available && (!s.needs || can(s.needs)));
+  const sections = settingsSections(words).filter((s) => s.available && (!s.needs || can(s.needs)));
   const { signOut } = useSession();
   const detail: Record<string, string> = {
     ...(hierarchy ? { institution: hierarchy.name } : {}),
-    staff: `${lecturers.length} ${lecturers.length === 1 ? 'lecturer' : 'lecturers'}`,
+    staff: `${lecturers.length} ${lecturers.length === 1 ? words.teacher : words.teachers}`,
   };
 
   return (

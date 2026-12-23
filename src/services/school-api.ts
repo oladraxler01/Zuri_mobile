@@ -3,6 +3,7 @@ import { listMemberships } from '@/services/membership-api';
 import { isSchoolAdminRole } from '@/services/account-role';
 import { fetchAccess, schoolAccounts, type Access } from '@/services/access-api';
 import type { LecturerCourseDTO } from '@/services/lecturer-api';
+import { capital, type SchoolWords } from '@/utils/school-words';
 
 /**
  * School Board (school admin) data from the academic service:
@@ -106,9 +107,9 @@ export function verifyLecturer(userId: string, verified = true): Promise<unknown
 }
 
 /** "Dr. Ada Obi", or a fallback when the lecturer hasn't set a name. */
-export function lecturerLabel(l: Pick<SchoolLecturerDTO, 'title' | 'full_name'>): string {
+export function lecturerLabel(l: Pick<SchoolLecturerDTO, 'title' | 'full_name'>, words: SchoolWords): string {
   const name = l.full_name?.trim();
-  if (!name) return 'Lecturer (no name yet)';
+  if (!name) return `${capital(words.teacher)} (no name yet)`;
   return l.title ? `${l.title} ${name}` : name;
 }
 
@@ -187,19 +188,19 @@ export async function getSchoolAudit(institutionId: string): Promise<AuditEntryD
 }
 
 /** Plain words for an audit action. */
-export function auditLabel(action: string): string {
-  const words: Record<string, string> = {
-    lecturer_approved: 'Approved a lecturer',
-    lecturer_declined: 'Declined a lecturer request',
+export function auditLabel(action: string, words: SchoolWords): string {
+  const labels: Record<string, string> = {
+    lecturer_approved: `Approved a ${words.teacher}`,
+    lecturer_declined: `Declined a ${words.teacher} request`,
     lecturer_verified: 'Confirmed a staff ID',
     lecturer_unverified: 'Removed a staff ID check',
-    course_reassigned: 'Handed a course to another lecturer',
+    course_reassigned: `Handed a ${words.course} to another ${words.teacher}`,
     notice_sent: 'Sent a notice',
     role_given: 'Gave someone a role',
     role_removed: 'Removed someone’s role',
-    faculty_added: 'Added a faculty',
+    faculty_added: `Added a ${words.faculty}`,
     department_added: 'Added a department',
-    course_department_set: 'Moved a course to a department',
+    course_department_set: `Moved a ${words.course} to a department`,
     review_raised: 'Asked for a review',
     review_answered: 'Answered a review',
     review_closed: 'Closed a review',
@@ -229,7 +230,7 @@ export function auditLabel(action: string): string {
     parent_linked: 'A parent linked to a student',
     parent_unlinked: 'Ended a parent link',
   };
-  return words[action] ?? action.replace(/_/g, ' ');
+  return labels[action] ?? action.replace(/_/g, ' ');
 }
 
 // ─── Roles, overview and reviews (backend migration 072) ─────────

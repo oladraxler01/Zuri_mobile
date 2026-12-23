@@ -24,6 +24,8 @@ import { useAcademic } from '@/context/academic-context';
 import { CoursePickerSheet } from '@/components/lecture/course-picker-sheet';
 import { ShareSheet, shareOptions } from '@/components/sharing/share-sheet';
 import { RecordingSyncRow } from '@/components/recording-sync';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword } from '@/utils/school-words';
 import { makeStyles, useTheme } from '@/theme';
 
 const TABS = [
@@ -35,6 +37,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]['key'] | 'class';
 
 export default function LectureScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
@@ -133,7 +136,7 @@ export default function LectureScreen() {
     return (
       <SafeAreaView style={[styles.container, styles.center]}>
         <Ionicons name="trash-outline" size={30} color={colors['text-subtle']} />
-        <Text style={styles.missingText}>This lecture is no longer on your phone.</Text>
+        <Text style={styles.missingText}>This {words.lecture} is no longer on your phone.</Text>
         <Pressable onPress={goBack} style={styles.missingBtn}>
           <Text style={styles.missingBtnText}>Go back</Text>
         </Pressable>
@@ -160,7 +163,7 @@ export default function LectureScreen() {
           hitSlop={10}
           style={styles.topCourseBtn}
           accessibilityRole="button"
-          accessibilityLabel={`Course: ${sorted ? lecture.courseCode : 'not chosen'}. Change course`}
+          accessibilityLabel={`${capital(words.course)}: ${sorted ? lecture.courseCode : 'not chosen'}. Change ${words.course}`}
         >
           <Text style={styles.topCourse}>{sorted ? lecture.courseCode : 'UNSORTED'}</Text>
           {!isLecturer && <Ionicons name="chevron-down" size={16} color={colors['text-muted']} />}
@@ -175,7 +178,7 @@ export default function LectureScreen() {
             onPress={() => setConfirmDelete(true)}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Delete lecture"
+            accessibilityLabel={`Delete ${words.lecture}`}
           >
             <Ionicons name="trash-outline" size={20} color={colors['text-muted']} />
           </Pressable>
@@ -185,9 +188,9 @@ export default function LectureScreen() {
       {!sorted && !isLecturer && (
         <View style={styles.sortCard}>
           <Ionicons name="folder-open-outline" size={18} color={colors['text-muted']} />
-          <Text style={styles.sortText}>Not in a course yet. Put it in one so it shows with the rest of that course.</Text>
+          <Text style={styles.sortText}>Not in a {words.course} yet. Put it in one so it shows with the rest of that {words.course}.</Text>
           <Pressable onPress={() => setPickCourse(true)} hitSlop={8} accessibilityRole="button" style={styles.sortBtn}>
-            <Text style={styles.sortBtnText}>Choose course</Text>
+            <Text style={styles.sortBtnText}>Choose {words.course}</Text>
           </Pressable>
         </View>
       )}
@@ -202,7 +205,7 @@ export default function LectureScreen() {
           <Text style={styles.onlineWaitTitle}>Making your class notes…</Text>
           <Text style={styles.onlineWaitText}>
             Zuri is turning this online class into a summary, key points, to-dos and practice questions. It usually takes a
-            few minutes. You can leave this screen; it&apos;ll be ready in your lectures.
+            few minutes. You can leave this screen; it&apos;ll be ready in your {words.lectures}.
           </Text>
         </View>
       ) : lecture.status === 'uploading' || lecture.status === 'processing' ? (
@@ -220,7 +223,7 @@ export default function LectureScreen() {
           {/* Header */}
           <View style={styles.header}>
             <Text style={styles.title} numberOfLines={2}>
-              {lectureTitle(lecture)}
+              {lectureTitle(lecture, words)}
             </Text>
             <Text style={styles.meta}>
               {formatLectureDate(lecture.createdAt)} · {formatDuration(lecture.durationSeconds)} · {lecture.courseTitle}
@@ -231,7 +234,7 @@ export default function LectureScreen() {
             <View style={styles.pendingCard}>
               <Ionicons name="time-outline" size={18} color={colors['accent-text']} />
               <View style={{ flex: 1, gap: 8 }}>
-                <Text style={styles.pendingText}>{lecture.analysis.notesPending}</Text>
+                <Text style={styles.pendingText}>{reword(lecture.analysis.notesPending, words)}</Text>
                 <Pressable onPress={() => retryProcessing(lecture.id)} accessibilityRole="button" hitSlop={8}>
                   <Text style={styles.pendingAction}>Make notes again</Text>
                 </Pressable>
@@ -343,9 +346,9 @@ export default function LectureScreen() {
       />
       <ConfirmSheet
         visible={confirmDelete}
-        title="Delete this lecture?"
+        title={`Delete this ${words.lecture}?`}
         message="The recording, transcript and notes will be removed from this phone and from Zuri. People you shared the recording with lose access to it. This can't be undone."
-        confirmLabel="Delete lecture"
+        confirmLabel={`Delete ${words.lecture}`}
         destructive
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => {

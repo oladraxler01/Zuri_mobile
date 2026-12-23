@@ -11,10 +11,13 @@ import { useFlag } from '@/services/feature-flags';
 import { backUpRecording, backupFailure, flushRemovals } from '@/services/recording-backup';
 import { localDataOwner } from '@/utils/account-owner';
 import type { Lecture } from '@/types/lecture';
+import { lectureTitle } from '@/components/lecture/lecture-card';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword, type SchoolWords } from '@/utils/school-words';
 
 const RETRY_MS = 5 * 60_000;
 
-const titleOf = (l: Lecture) => l.analysis?.title || `${l.courseCode} lecture`;
+const titleOf = (l: Lecture, words: SchoolWords) => lectureTitle(l, words) || `${l.courseCode} ${words.lecture}`;
 
 // ─── the worker ────────────────────────────────────────────────────────
 
@@ -25,14 +28,15 @@ const titleOf = (l: Lecture) => l.analysis?.title || `${l.courseCode} lecture`;
  * On mobile data it waits for Wi-Fi unless the student allowed it. Renders nothing.
  */
 export function RecordingSync() {
+  const words = useSchoolWords();
   const on = useFlag('recording');
   const { isOnline, isMetered } = useNetwork();
   const { user } = useSession();
   const { lectures, loaded, updateLecture, dropLocalAudio } = useLectures();
   const { state: academic } = useAcademic();
 
-  const latest = useRef({ on, isOnline, isMetered, lectures, loaded, user, prefs: academic.preferences });
-  latest.current = { on, isOnline, isMetered, lectures, loaded, user, prefs: academic.preferences };
+  const latest = useRef({ on, isOnline, isMetered, lectures, loaded, user, words, prefs: academic.preferences });
+  latest.current = { on, isOnline, isMetered, lectures, loaded, user, words, prefs: academic.preferences };
   const running = useRef(false);
 
   const run = useCallback(async () => {
@@ -66,7 +70,7 @@ export function RecordingSync() {
         try {
           const done = await backUpRecording(
             next,
-            titleOf(next),
+            titleOf(next, latest.current.words),
             () => allowed(next.id),
             (fraction) => setActive({ id: next.id, fraction }),
           );
@@ -127,6 +131,7 @@ const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined,
 
 /** Where this recording stands: not synced yet (and why), uploading, or saved on Zuri. */
 export function RecordingSyncRow({ lecture }: { lecture: Lecture }) {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { state, fraction } = useRecordingSync(lecture);
   const { isOnline, isMetered } = useNetwork();
@@ -144,7 +149,7 @@ export function RecordingSyncRow({ lecture }: { lecture: Lecture }) {
       : state === 'uploading'
         ? `Uploading recording ${Math.round(fraction * 100)}%. It stays on this phone.`
         : state === 'refused'
-          ? `Not synced. ${lecture.backup?.error ?? 'Zuri couldn’t save this recording.'}`
+          ? `Not synced. ${reword(lecture.backup?.error ?? 'Zuri couldn’t save this recording.', words)}`
           : `Recording not synced yet. ${!isOnline ? 'It uploads when you’re back online.' : waitsForWifi ? 'It uploads on Wi-Fi.' : 'It uploads while the app is open.'}`;
   const retry = () => {
     if (state === 'refused') updateLecture(lecture.id, { backup: undefined });

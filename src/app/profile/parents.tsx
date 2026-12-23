@@ -3,6 +3,7 @@ import { BentoScreen, ListTile, TileRow } from '@/components/bento';
 import { GuardianCodeTile } from '@/components/guardian-code';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { Button, Skeleton, StateView, Text } from '@/theme';
+import { useSchoolWords } from '@/context/school-words-context';
 import { useSession } from '@/context/session-context';
 import { useLoaded } from '@/hooks/use-loaded';
 import { useAccess } from '@/services/access-api';
@@ -11,6 +12,7 @@ import { dayLabel } from '@/utils/time';
 
 /** The student's side: who can see their summary, a code for someone new, and ending it. */
 export default function MyParentsScreen() {
+  const words = useSchoolWords();
   const { user } = useSession();
   const access = useAccess();
   const { data, error, loading, reload, setData } = useLoaded(user?.id ?? null, getMyGuardians);
@@ -62,10 +64,10 @@ export default function MyParentsScreen() {
       {user && !schoolDecides && <GuardianCodeTile index={2} make={() => makeGuardianCode()} who="someone you trust" />}
       <ListTile index={3} title="What they see">
         <Text variant="callout" color="text-muted">
-          Your courses and lecturers, work your lecturers set, how many days you studied this week, and school notices to parents.
+          Your {words.courses} and {words.teachers}, work your {words.teachers} set, how many days you studied this week, and school notices to parents.
         </Text>
         <Text variant="callout" color="text-muted">
-          Never your chats, notes, recordings, scores, private courses or your own planner.
+          Never your chats, notes, recordings, scores, private {words.courses} or your own planner.
         </Text>
         {schoolDecides && (
           <Text variant="callout" color="text-muted">

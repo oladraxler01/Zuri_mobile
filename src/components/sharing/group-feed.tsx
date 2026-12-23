@@ -8,6 +8,8 @@ import { personLabel, type PersonCard } from '@/services/people-api';
 import { getCourseReports, getFeed, queuedAsItem, resolveReport, setMuted, type ReportDTO, type SharedItemDTO } from '@/services/sharing-api';
 import { SharedItemRow } from '@/components/sharing/shared-item-row';
 import { useShareQueue } from '@/components/sharing/share-queue-sync';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword } from '@/utils/school-words';
 
 const cacheKey = (id: string) => `zuri.groups.feed.${id}.v1`;
 const ME: PersonCard = { user_id: 'me', username: null, name: 'You' };
@@ -18,6 +20,7 @@ const ME: PersonCard = { user_id: 'me', username: null, name: 'You' };
  * offline show as "Not synced yet" until they're sent.
  */
 export function GroupFeed({ courseId, lecturer, onShare }: { courseId: string; lecturer: boolean; onShare: () => void }) {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const { isOnline } = useNetwork();
@@ -113,7 +116,7 @@ export function GroupFeed({ courseId, lecturer, onShare }: { courseId: string; l
       </View>
       {!lecturer && muted && (
         <Text variant="footnote" color="text-muted">
-          You won’t get notifications for classmates’ posts. Your lecturer’s posts still notify you.
+          You won’t get notifications for classmates’ posts. Your {words.teacher}’s posts still notify you.
         </Text>
       )}
 
@@ -141,7 +144,7 @@ export function GroupFeed({ courseId, lecturer, onShare }: { courseId: string; l
         </View>
       )}
 
-      {!!error && <StateView kind="error" body={error} actionLabel="Try again" onAction={load} />}
+      {!!error && <StateView kind="error" body={reword(error, words)} actionLabel="Try again" onAction={load} />}
 
       {items === null ? (
         !error && <ActivityIndicator color={colors.text} style={styles.loading} />
@@ -150,7 +153,7 @@ export function GroupFeed({ courseId, lecturer, onShare }: { courseId: string; l
           kind="empty"
           icon="albums-outline"
           title="Nothing shared yet"
-          body="Recordings, notes, flashcards, quizzes and files shared with this course show up here."
+          body={`Recordings, notes, flashcards, quizzes and files shared with this ${words.course} show up here.`}
           actionLabel="Share something"
           onAction={onShare}
         />

@@ -5,6 +5,8 @@ import { ScreenShell, Panel, Grid, StatTile, Divider, StatusBadge } from '@/comp
 import { EmptyState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
 import { lecturerLabel } from '@/services/school-api';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword } from '@/utils/school-words';
 import { Button, makeStyles } from '@/theme';
 
 const BADGE = {
@@ -15,6 +17,7 @@ const BADGE = {
 
 /** The school's active lecturers on Zuri, what they teach, and staff ID checks. */
 export default function LecturerOverviewScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { lecturers, courses, setVerified, requests, decideRequest, can } = useInstitution();
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,7 +29,7 @@ export default function LecturerOverviewScreen() {
     try {
       await setVerified(userId, on);
     } catch (e: any) {
-      Alert.alert('Could not update', e?.message || 'Please try again.');
+      Alert.alert('Could not update', reword(e?.message || 'Please try again.', words));
     } finally {
       setBusy(null);
     }
@@ -37,17 +40,17 @@ export default function LecturerOverviewScreen() {
     try {
       await decideRequest(userId, approve);
     } catch (e: any) {
-      Alert.alert('Could not update', e?.message || 'Please try again.');
+      Alert.alert('Could not update', reword(e?.message || 'Please try again.', words));
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <ScreenShell back eyebrow="TEACHING STAFF" title="Lecturer overview" edges={['top', 'bottom']}>
+    <ScreenShell back eyebrow="TEACHING STAFF" title={`${capital(words.teacher)} overview`} edges={['top', 'bottom']}>
       <SchoolState>
         <Grid min={150}>
-          <StatTile label="Lecturers" value={`${lecturers.length}`} icon="person-outline" />
+          <StatTile label={capital(words.teachers)} value={`${lecturers.length}`} icon="person-outline" />
           <StatTile label="Verified" value={`${verified}`} icon="checkmark-circle-outline" />
           <StatTile label="Waiting for a check" value={`${pending}`} icon="id-card-outline" />
         </Grid>
@@ -75,7 +78,7 @@ export default function LecturerOverviewScreen() {
         )}
 
         {lecturers.length ? (
-          <Panel title="Lecturers" subtitle="Active lecturers at your school on Zuri">
+          <Panel title={capital(words.teachers)} subtitle={`Active ${words.teachers} at your school on Zuri`}>
             {lecturers.map((l, i) => {
               const teaching = courses.filter((c) => c.lecturer_user_id === l.user_id);
               const b = BADGE[l.verification] ?? BADGE.unverified;
@@ -84,9 +87,9 @@ export default function LecturerOverviewScreen() {
                   {i > 0 && <Divider />}
                   <View style={styles.row}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.name}>{lecturerLabel(l)}</Text>
+                      <Text style={styles.name}>{lecturerLabel(l, words)}</Text>
                       <Text style={styles.sub}>
-                        {[l.department, teaching.length ? teaching.map((c) => c.code).join(', ') : 'No courses yet'].filter(Boolean).join(' · ')}
+                        {[l.department, teaching.length ? teaching.map((c) => c.code).join(', ') : `No ${words.courses} yet`].filter(Boolean).join(' · ')}
                       </Text>
                     </View>
                     <StatusBadge status={b.status} label={b.label} />
@@ -105,7 +108,7 @@ export default function LecturerOverviewScreen() {
             })}
           </Panel>
         ) : (
-          <EmptyState compact icon="person-outline" title="No lecturers yet" message="Lecturers appear here once they join your school on Zuri and you approve them." />
+          <EmptyState compact icon="person-outline" title={`No ${words.teachers} yet`} message={`${capital(words.teachers)} appear here once they join your school on Zuri and you approve them.`} />
         )}
       </SchoolState>
     </ScreenShell>

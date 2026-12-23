@@ -13,6 +13,7 @@ import { fileIcon, formatSize } from '@/components/materials/material-card';
 import { MATERIAL_CATEGORIES, type MaterialCategory, type MaterialVisibility } from '@/types/material';
 import { isTextFile } from '@/services/material-api';
 import { isBackendConfigured } from '@/services/lecture-api';
+import { useSchoolWords } from '@/context/school-words-context';
 import { makeStyles, useTheme } from '@/theme';
 
 /** Upload details: course, type and who can see it. */
@@ -22,6 +23,7 @@ export default function NewMaterialScreen() {
   const p = useLocalSearchParams<{ uri: string; name: string; mimeType?: string; size?: string; courseId?: string }>();
   const { state } = useAcademic();
   const { addMaterial } = useMaterials();
+  const words = useSchoolWords();
 
   const guessCategory = (): MaterialCategory => {
     const n = (p.name ?? '').toLowerCase();
@@ -84,7 +86,7 @@ export default function NewMaterialScreen() {
           </View>
         </View>
 
-        <Text style={styles.label}>COURSE</Text>
+        <Text style={styles.label}>{words.course.toUpperCase()}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {state.courses.map((c) => (
             <Chip key={c.id} label={c.code} on={courseId === c.id} onPress={() => setCourseId(c.id)} />
@@ -112,8 +114,8 @@ export default function NewMaterialScreen() {
               />
               <VisibilityOption
                 icon="people-outline"
-                title={`My ${course?.code ?? 'course'} classmates`}
-                desc="Classmates on Zuri in this course can view it once sharing is live."
+                title={`My ${course?.code ?? words.course} classmates`}
+                desc={`Classmates on Zuri in this ${words.course} can view it once sharing is live.`}
                 on={visibility === 'course'}
                 onPress={() => setVisibility('course')}
               />

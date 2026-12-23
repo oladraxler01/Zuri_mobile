@@ -17,6 +17,7 @@ import { ConversationsProvider } from '@/context/conversations-context';
 import { ResearchProvider } from '@/context/research-context';
 import { LecturerProvider } from '@/context/lecturer-context';
 import { InstitutionProvider } from '@/context/institution-context';
+import { SchoolWordsProvider } from '@/components/school-words-provider';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { OfflineBanner } from '@/components/states/offline-banner';
 import { AIPermission } from '@/components/ai-permission';
@@ -46,6 +47,7 @@ function RootLayout() {
       <ConversationsProvider>
       <ResearchProvider>
       <SessionProvider>
+      <SchoolWordsProvider>
         <AcademicProvider>
           <LecturesProvider>
             <MaterialsProvider>
@@ -61,6 +63,7 @@ function RootLayout() {
             </MaterialsProvider>
           </LecturesProvider>
         </AcademicProvider>
+      </SchoolWordsProvider>
       </SessionProvider>
       </ResearchProvider>
       </ConversationsProvider>

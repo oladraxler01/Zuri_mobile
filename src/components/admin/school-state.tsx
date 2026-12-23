@@ -3,6 +3,8 @@ import { ActivityIndicator, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useInstitution } from '@/context/institution-context';
 import { EmptyState, ErrorState } from '@/components/states/state-view';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword } from '@/utils/school-words';
 import { useTheme } from '@/theme';
 
 /**
@@ -10,6 +12,7 @@ import { useTheme } from '@/theme';
  * a spinner, an error with retry, or "no school linked".
  */
 export function SchoolState({ children }: { children: React.ReactNode }) {
+  const words = useSchoolWords();
   const { colors } = useTheme();
   const { status, error, reload } = useInstitution();
   if (status === 'loading')
@@ -18,7 +21,7 @@ export function SchoolState({ children }: { children: React.ReactNode }) {
         <ActivityIndicator color={colors.text} />
       </View>
     );
-  if (status === 'error') return <ErrorState message={error} onRetry={reload} />;
+  if (status === 'error') return <ErrorState message={reword(error, words)} onRetry={reload} />;
   if (status === 'no-school')
     return (
       <EmptyState

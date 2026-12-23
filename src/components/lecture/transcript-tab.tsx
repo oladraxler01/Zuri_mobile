@@ -3,6 +3,7 @@ import { View, Text, Pressable, ScrollView, TextInput, type ScrollViewInstance }
 import { Ionicons } from '@expo/vector-icons';
 import type { TranscriptSegment } from '@/types/lecture';
 import { formatClock } from '@/utils/time';
+import { useSchoolWords } from '@/context/school-words-context';
 import { useTabStyles } from './tab-styles';
 import { makeStyles, useTheme } from '@/theme';
 
@@ -16,6 +17,7 @@ interface Props {
 
 /** Timestamped transcript that highlights and follows the audio. */
 export function TranscriptTab({ transcript, currentTime, playing, canSeek, onSeek }: Props) {
+  const words = useSchoolWords();
   const t = useTabStyles();
   const styles = useStyles();
   const { colors } = useTheme();
@@ -43,7 +45,7 @@ export function TranscriptTab({ transcript, currentTime, playing, canSeek, onSee
     return (
       <View style={t.empty}>
         <Ionicons name="document-text-outline" size={28} color={colors['text-subtle']} />
-        <Text style={t.emptyText}>No transcript for this lecture.</Text>
+        <Text style={t.emptyText}>No transcript for this {words.lecture}.</Text>
       </View>
     );
   }

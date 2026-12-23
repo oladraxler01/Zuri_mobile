@@ -7,9 +7,12 @@ import { ScreenShell } from '@/components/dashboard';
 import { useSession } from '@/context/session-context';
 import { useNetwork } from '@/context/network-context';
 import { acceptInvite, personLabel, previewInvite, type InvitePreviewDTO } from '@/services/people-api';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword } from '@/utils/school-words';
 
 /** An invite code or link (leximobile://i/CODE): add a contact or join a course. */
 export default function InviteScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const { code = '' } = useLocalSearchParams<{ code: string }>();
@@ -51,11 +54,11 @@ export default function InviteScreen() {
       ) : done ? (
         <StateView kind="empty" icon="checkmark-circle-outline" title="Done" body={done} actionLabel="See people" onAction={() => router.replace('/people' as Href)} />
       ) : error ? (
-        <StateView kind="error" body={error} actionLabel="Back" onAction={() => router.back()} />
+        <StateView kind="error" body={reword(error, words)} actionLabel="Back" onAction={() => router.back()} />
       ) : !invite ? (
         <ActivityIndicator color={colors.text} style={styles.loading} />
       ) : (
-        <Card eyebrow={invite.kind === 'course' ? 'JOIN A COURSE' : 'ADD A CONTACT'}>
+        <Card eyebrow={invite.kind === 'course' ? `JOIN A ${words.course.toUpperCase()}` : 'ADD A CONTACT'}>
           <View style={styles.stack}>
             {invite.kind === 'course' && invite.group ? (
               <>
@@ -70,7 +73,7 @@ export default function InviteScreen() {
             ) : (
               <Text variant="headline">{from} wants to add you</Text>
             )}
-            <Button label={invite.kind === 'course' ? 'Join course' : 'Add contact'} onPress={accept} loading={busy} block />
+            <Button label={invite.kind === 'course' ? `Join ${words.course}` : 'Add contact'} onPress={accept} loading={busy} block />
           </View>
         </Card>
       )}

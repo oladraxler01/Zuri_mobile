@@ -9,10 +9,13 @@ import { atSecondary, refreshAccess, useAccess } from '@/services/access-api';
 import type { IoniconName } from '@/types/lecture';
 import { formatDue } from '@/utils/planner';
 import { formatLectureDate } from '@/utils/time';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
 import { makeStyles, useTheme } from '@/theme';
 
 /** Teaching tools: generate quizzes and revision material, assessments, announcements. */
 export default function LecturerToolsScreen() {
+  const words = useSchoolWords();
   const { courses, quizzes, packs, assessments, announcements } = useLecturer();
   const access = useAccess();
   useEffect(() => {
@@ -29,13 +32,13 @@ export default function LecturerToolsScreen() {
         <Tool
           icon="help-circle-outline"
           title="Generate quiz"
-          desc="Questions from a lecture you recorded or a material you uploaded."
+          desc={`Questions from a ${words.lecture} you recorded or a material you uploaded.`}
           onPress={() => router.push('/teach/quiz/new' as Href)}
         />
         <Tool
           icon="layers-outline"
           title="Revision material"
-          desc="A revision pack built from your lectures and the class's weak topics."
+          desc={`A revision pack built from your ${words.lectures} and the class's weak topics.`}
           onPress={() => router.push({ pathname: '/teach/revision/[id]', params: { id: 'new' } } as any)}
         />
         <Tool
@@ -46,8 +49,8 @@ export default function LecturerToolsScreen() {
         />
         <Tool
           icon="megaphone-outline"
-          title="Course announcement"
-          desc="Send a message to everyone in a course."
+          title={`${capital(words.course)} announcement`}
+          desc={`Send a message to everyone in a ${words.course}.`}
           onPress={() => router.push('/teach/announcement' as Href)}
         />
       </Grid>

@@ -23,6 +23,8 @@ import { formatLectureDate } from '@/utils/time';
 import { summariseMaterial } from '@/services/ai-api';
 import { ReportAnswer } from '@/components/report-answer';
 import { ListenButton } from '@/components/materials/listen-button';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
 import { radius, space, makeStyles, useTheme } from '@/theme';
 
 type Tab = 'summary' | 'concepts' | 'questions' | 'passages';
@@ -394,6 +396,7 @@ function Settings({
   onChange: (patch: Partial<Material>) => void;
   onRename: (title: string) => Promise<void>;
 }) {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const current = m.analysis?.title ?? m.name;
@@ -446,7 +449,7 @@ function Settings({
           <Chip key={c.key} label={c.label} on={m.category === c.key} onPress={() => onChange({ category: c.key })} />
         ))}
       </View>
-      <Text style={styles.label}>COURSE</Text>
+      <Text style={styles.label}>{words.course.toUpperCase()}</Text>
       <View style={styles.wrap}>
         {courses.map((c) => (
           <Chip key={c.id} label={c.code} on={m.courseId === c.id} onPress={() => onChange({ courseId: c.id, courseCode: c.code })} />
@@ -457,9 +460,9 @@ function Settings({
           <Text style={styles.label}>WHO CAN SEE IT</Text>
           <View style={styles.wrap}>
             <Chip label="Only me" icon="lock-closed-outline" on={m.visibility === 'private'} onPress={() => onChange({ visibility: 'private' })} />
-            <Chip label="Course classmates" icon="people-outline" on={m.visibility === 'course'} onPress={() => onChange({ visibility: 'course' })} />
+            <Chip label={`${capital(words.course)} classmates`} icon="people-outline" on={m.visibility === 'course'} onPress={() => onChange({ visibility: 'course' })} />
           </View>
-          <Text style={styles.hint}>Sharing with classmates takes effect once accounts are connected to your university.</Text>
+          <Text style={styles.hint}>Sharing with classmates takes effect once accounts are connected to your {words.school}.</Text>
         </>
       )}
     </View>

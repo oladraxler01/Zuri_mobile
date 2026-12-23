@@ -1,4 +1,5 @@
 import { apiRequest } from '@/services/api-client';
+import { schoolWords } from '@/utils/school-words';
 
 /**
  * People and contacts (backend course groups part 1, migration 055).
@@ -116,8 +117,8 @@ export function acceptInvite(code: string): Promise<InviteResult> {
 }
 
 /** The text sent when sharing an invite code. */
-export function inviteMessage(code: string, kind: 'contact' | 'course' = 'contact', courseCode?: string): string {
+export function inviteMessage(code: string, kind: 'contact' | 'course' = 'contact', courseCode?: string, words = schoolWords('university')): string {
   return kind === 'course'
-    ? `Join ${courseCode ?? 'my course'} on Zuri Learn: open leximobile://i/${code} or enter code ${code} in Join a course.`
+    ? `Join ${courseCode ?? `my ${words.course}`} on Zuri Learn: open leximobile://i/${code} or enter code ${code} in Join a ${words.course}.`
     : `Add me on Zuri Learn: open leximobile://i/${code} or enter code ${code} in People.`;
 }

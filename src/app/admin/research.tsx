@@ -6,10 +6,12 @@ import { EdPage, Masthead, Rule, PaperRow, useEdStyles } from '@/components/rese
 import { ErrorState } from '@/components/states/state-view';
 import { findInstitution, institutionWorks, type InstitutionInfo, type PaperSort } from '@/services/scholar-api';
 import type { Paper } from '@/types/research';
+import { useSchoolWords } from '@/context/school-words-context';
 import { makeStyles, useTheme } from '@/theme';
 
 /** Institutional research search: papers by the university's own authors (OpenAlex). */
 export default function InstitutionResearchScreen() {
+  const words = useSchoolWords();
   const { colors } = useTheme();
   const edStyles = useEdStyles();
   const styles = useStyles();
@@ -61,8 +63,8 @@ export default function InstitutionResearchScreen() {
     <EdPage edges={['top', 'bottom']}>
       <Masthead
         kicker="INSTITUTIONAL RESEARCH"
-        title={inst?.name ?? (schoolName || 'Your university')}
-        dek={inst ? `${inst.worksCount.toLocaleString()} publications by authors at this institution, from OpenAlex.` : 'Research published by your university’s staff and students.'}
+        title={inst?.name ?? (schoolName || `Your ${words.school}`)}
+        dek={inst ? `${inst.worksCount.toLocaleString()} publications by authors at this ${words.institution}, from OpenAlex.` : `Research published by your ${words.school}’s staff and students.`}
       />
       <Rule heavy />
       {inst === undefined ? (
@@ -111,7 +113,7 @@ export default function InstitutionResearchScreen() {
           )}
         </>
       )}
-      <Text style={styles.credit}>Data from OpenAlex. Only the institution name and your search words are sent.</Text>
+      <Text style={styles.credit}>Data from OpenAlex. Only the {words.institution} name and your search words are sent.</Text>
     </EdPage>
   );
 }

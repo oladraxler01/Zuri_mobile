@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { BottomSheet, Button, Text, TextField, makeStyles } from '@/theme';
 import { contactAction, personLabel, removeContact, reportPerson, type PersonCard } from '@/services/people-api';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword } from '@/utils/school-words';
 
 export interface PersonTarget {
   person: PersonCard;
@@ -28,6 +30,7 @@ export function PersonSheet({
   extra?: { label: string; onPress: () => void };
 }) {
   const styles = useStyles();
+  const words = useSchoolWords();
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<'report' | 'block' | null>(null);
@@ -66,7 +69,7 @@ export function PersonSheet({
     Alert.alert(
       `Block ${name}?`,
       lecturer
-        ? 'They can’t add you or send you things. You’ll still see what they post to the class as its lecturer.'
+        ? `They can’t add you or send you things. You’ll still see what they post to the class as its ${words.teacher}.`
         : 'They can’t add you or send you things, and you won’t see what they share. They aren’t told.',
       [
         { text: 'Cancel', style: 'cancel' },
@@ -137,7 +140,7 @@ export function PersonSheet({
         )}
         {!!error && (
           <Text variant="footnote" color="danger" accessibilityLiveRegion="polite">
-            {error}
+            {reword(error, words)}
           </Text>
         )}
       </View>

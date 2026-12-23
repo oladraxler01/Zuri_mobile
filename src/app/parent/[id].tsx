@@ -65,7 +65,7 @@ export default function ChildScreen() {
               c.due.map((d, i) => <TileRow key={i} icon="calendar-outline" title={d.title} meta={[d.course_code, d.kind, dayLabel(d.due_at)].filter(Boolean).join(' · ')} />)
             ) : (
               <Text variant="callout" color="text-muted">
-                Nothing set by their lecturers for the next 30 days.
+                Nothing set by their {c.institution_kind === 'secondary' ? 'teachers' : 'lecturers'} for the next 30 days.
               </Text>
             )}
           </ListTile>

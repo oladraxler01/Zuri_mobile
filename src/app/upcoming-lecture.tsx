@@ -11,6 +11,7 @@ import { ClassChangeCard } from '@/components/academic/class-change';
 import { useLectures } from '@/context/lectures-context';
 import { describeStart, nextOccurrence, upcomingClasses } from '@/utils/time';
 import { lectureTitle } from '@/components/lecture/lecture-card';
+import { useSchoolWords } from '@/context/school-words-context';
 import { makeStyles, useTheme } from '@/theme';
 
 /** Upcoming lecture + preparation from the previous lecture in the same course. */
@@ -22,6 +23,7 @@ export default function UpcomingLectureScreen() {
   const [fontsLoaded] = useZuriFonts();
   const { state } = useAcademic();
   const { lectures } = useLectures();
+  const words = useSchoolWords();
 
   // Re-render every 30s so the countdown stays current.
   const [now, setNow] = useState(() => new Date());
@@ -100,7 +102,7 @@ export default function UpcomingLectureScreen() {
               onPress={() => router.push(`/lecture/${previous.id}` as Href)}
             >
               <Text style={styles.cardEyebrow}>LAST TIME IN {slot.courseCode}</Text>
-              <Text style={styles.cardTitle}>{lectureTitle(previous)}</Text>
+              <Text style={styles.cardTitle}>{lectureTitle(previous, words)}</Text>
               <Text style={styles.cardBody} numberOfLines={4}>
                 {previous.analysis.summary}
               </Text>

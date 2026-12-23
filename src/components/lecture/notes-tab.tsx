@@ -3,11 +3,13 @@ import { View, Text, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NoteSection } from '@/types/lecture';
 import { ReportAnswer } from '@/components/report-answer';
+import { useSchoolWords } from '@/context/school-words-context';
 import { useTabStyles } from './tab-styles';
 import { makeStyles, useTheme } from '@/theme';
 
 /** Structured lecture notes: headed sections of short points. */
 export function NotesTab({ notes, refId }: { notes: NoteSection[]; refId?: string }) {
+  const words = useSchoolWords();
   const t = useTabStyles();
   const styles = useStyles();
   const { colors } = useTheme();
@@ -15,7 +17,7 @@ export function NotesTab({ notes, refId }: { notes: NoteSection[]; refId?: strin
     return (
       <View style={t.empty}>
         <Ionicons name="reader-outline" size={28} color={colors['text-subtle']} />
-        <Text style={t.emptyText}>No notes for this lecture yet.</Text>
+        <Text style={t.emptyText}>No notes for this {words.lecture} yet.</Text>
       </View>
     );
   }

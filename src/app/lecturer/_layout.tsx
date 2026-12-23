@@ -3,6 +3,8 @@ import { Tabs } from 'expo-router';
 import { ZuriBottomTabBar, type ZuriTabIcon } from '@/components/zuri-bottom-tab-bar';
 import { RoleGate } from '@/components/role-gate';
 import { PreviewBanner } from '@/components/preview-banner';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
 import { Tutorial } from '@/components/tutorial/tutorial';
 
 const ICONS: Record<string, ZuriTabIcon> = {
@@ -14,19 +16,20 @@ const ICONS: Record<string, ZuriTabIcon> = {
 };
 
 export default function LecturerTabsLayout() {
+  const words = useSchoolWords();
   return (
     <RoleGate role="lecturer">
       <Tabs
         tabBar={(props) => (
           <>
-            <PreviewBanner edge="top" message="Your school confirms lecturer accounts." />
+            <PreviewBanner edge="top" message={`Your school confirms ${words.teacher} accounts.`} />
             <ZuriBottomTabBar {...props} icons={ICONS} />
           </>
         )}
         screenOptions={{ headerShown: false }}
       >
         <Tabs.Screen name="index" options={{ title: 'Today' }} />
-        <Tabs.Screen name="courses" options={{ title: 'Courses' }} />
+        <Tabs.Screen name="courses" options={{ title: capital(words.courses) }} />
         <Tabs.Screen name="insights" options={{ title: 'Insights' }} />
         <Tabs.Screen name="tools" options={{ title: 'Tools' }} />
         <Tabs.Screen name="profile" options={{ title: 'Profile' }} />

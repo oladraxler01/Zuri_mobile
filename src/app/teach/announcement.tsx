@@ -6,10 +6,12 @@ import { useLecturer } from '@/context/lecturer-context';
 import { ScreenShell, Panel, Divider } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
 import { formatLectureDate } from '@/utils/time';
+import { useSchoolWords } from '@/context/school-words-context';
 import { makeStyles, useTheme } from '@/theme';
 
 /** Compose a course announcement and see announcement history. */
 export default function AnnouncementScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ courseId?: string }>();
@@ -33,7 +35,7 @@ export default function AnnouncementScreen() {
   };
 
   return (
-    <ScreenShell back eyebrow="COURSE ANNOUNCEMENT" title="Message your class" edges={['top', 'bottom']}>
+    <ScreenShell back eyebrow={`${words.course.toUpperCase()} ANNOUNCEMENT`} title="Message your class" edges={['top', 'bottom']}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {courses.map((c) => (
           <Chip key={c.id} label={c.code} on={c.id === courseId} onPress={() => setCourseId(c.id)} />

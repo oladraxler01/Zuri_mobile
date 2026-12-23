@@ -5,10 +5,13 @@ import { Panel, ListRow, Divider } from '@/components/dashboard';
 import { EmptyState, ErrorState } from '@/components/states/state-view';
 import { auditLabel, getSchoolAudit, type AuditEntryDTO } from '@/services/school-api';
 import { formatLectureDate } from '@/utils/time';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword } from '@/utils/school-words';
 import { useTheme } from '@/theme';
 
 /** What the school's admins did, newest first (GET /academic/school/audit). */
 export function SchoolAudit() {
+  const words = useSchoolWords();
   const { colors } = useTheme();
   const { institutionId } = useInstitution();
   const [entries, setEntries] = useState<AuditEntryDTO[] | null>(null);
@@ -23,9 +26,9 @@ export function SchoolAudit() {
   }, [institutionId]);
   useEffect(load, [load]);
 
-  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (error) return <ErrorState message={reword(error, words)} onRetry={load} />;
   if (!entries) return <ActivityIndicator color={colors.text} style={{ marginVertical: 30 }} />;
-  if (!entries.length) return <EmptyState icon="list-outline" title="Nothing logged yet" message="Approvals, staff ID checks, notices and course hand-overs are recorded here." />;
+  if (!entries.length) return <EmptyState icon="list-outline" title="Nothing logged yet" message={`Approvals, staff ID checks, notices and ${words.course} hand-overs are recorded here.`} />;
 
   return (
     <Panel>
@@ -36,7 +39,7 @@ export function SchoolAudit() {
             {i > 0 && <Divider />}
             <ListRow
               icon="time-outline"
-              title={`${auditLabel(e.action)}${title}`}
+              title={`${auditLabel(e.action, words)}${title}`}
               subtitle={[e.actor_name || 'An admin', e.at ? formatLectureDate(e.at) : null].filter(Boolean).join(' · ')}
             />
           </View>

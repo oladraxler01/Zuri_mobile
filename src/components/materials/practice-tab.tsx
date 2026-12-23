@@ -17,6 +17,8 @@ import {
 } from '@/services/ai-api';
 import type { LectureQuestion } from '@/types/lecture';
 import type { MaterialAnalysis } from '@/types/material';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword } from '@/utils/school-words';
 
 type Mode = 'quiz' | 'flashcards' | 'exam';
 
@@ -55,6 +57,7 @@ interface Props {
 }
 
 export function PracticeTab({ analysis, serverId, onSave, onAnswer, onCard }: Props) {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors, space } = useTheme();
   const [mode, setMode] = useState<Mode>('quiz');
@@ -149,7 +152,7 @@ export function PracticeTab({ analysis, serverId, onSave, onAnswer, onCard }: Pr
             compact
             icon={mode === 'flashcards' ? 'albums-outline' : mode === 'exam' ? 'school-outline' : 'help-circle-outline'}
             title={info.title}
-            message={error[mode] || info.blurb}
+            message={(error[mode] && reword(error[mode], words)) || info.blurb.replace('lecturer', words.teacher)}
             primary={{ label: error[mode] ? 'Try again' : info.button, onPress: () => create(mode) }}
           />
         ) : (

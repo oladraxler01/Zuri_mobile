@@ -7,6 +7,8 @@ import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider } from '@/componen
 import { EmptyState, ErrorState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
 import { getSchoolStudents, type SchoolStudentDTO } from '@/services/school-api';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword } from '@/utils/school-words';
 import { makeStyles, useTheme } from '@/theme';
 
 /** The students at the school on Zuri (GET /academic/school/students). */
@@ -21,6 +23,7 @@ export default function StudentOverviewScreen() {
 }
 
 function Directory() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const { institutionId, courses, can, overview } = useInstitution();
@@ -40,7 +43,7 @@ function Directory() {
   }, [institutionId]);
   useEffect(load, [load]);
 
-  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (error) return <ErrorState message={reword(error, words)} onRetry={load} />;
   if (!students) return <ActivityIndicator color={colors.text} style={{ marginVertical: 30 }} />;
 
   const enrolments = courses.reduce((n, c) => n + (c.enrolled_count || 0), 0);
@@ -51,13 +54,13 @@ function Directory() {
     <>
       <Grid min={150}>
         <StatTile label="Students on Zuri" value={students.length.toLocaleString()} icon="people-outline" />
-        <StatTile label="Course enrolments" value={enrolments.toLocaleString()} icon="library-outline" />
+        <StatTile label={`${capital(words.course)} enrolments`} value={enrolments.toLocaleString()} icon="library-outline" />
       </Grid>
       {students.length ? (
         <Panel title="Directory" subtitle={linksParents ? 'Tap a student to link their parents' : 'Students who joined your school on Zuri'}>
           <View style={styles.search}>
             <Ionicons name="search" size={16} color={colors['text-subtle']} />
-            <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="Name, email or matric number" placeholderTextColor={colors['text-subtle']} />
+            <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder={`Name, email or ${words.studentNumber.toLowerCase()}`} placeholderTextColor={colors['text-subtle']} />
           </View>
           {list.length ? (
             list.map((s, i) => (
@@ -66,7 +69,7 @@ function Directory() {
                 <ListRow
                   icon="person-outline"
                   title={s.name || s.email || 'Student (no name yet)'}
-                  subtitle={[s.matric_number, `${s.courses} ${s.courses === 1 ? 'course' : 'courses'}`, s.name ? s.email : null].filter(Boolean).join(' · ')}
+                  subtitle={[s.matric_number, `${s.courses} ${s.courses === 1 ? words.course : words.courses}`, s.name ? s.email : null].filter(Boolean).join(' · ')}
                   onPress={
                     linksParents
                       ? () => router.push({ pathname: '/admin/parents/[student]', params: { student: s.user_id, name: s.name ?? '' } } as unknown as Href)

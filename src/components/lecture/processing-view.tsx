@@ -13,6 +13,9 @@ import Animated, {
 import type { Lecture } from '@/types/lecture';
 import { formatDuration } from '@/utils/time';
 import { isBackendConfigured } from '@/services/lecture-api';
+import { lectureTitle } from './lecture-card';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword } from '@/utils/school-words';
 import { makeStyles, useTheme } from '@/theme';
 
 type StepState = 'done' | 'active' | 'pending';
@@ -77,6 +80,7 @@ function Step({
 
 /** Uploading + processing screen for a lecture. */
 export function ProcessingView({ lecture }: { lecture: Lecture }) {
+  const school = useSchoolWords();
   const styles = useStyles();
   const uploading = lecture.status === 'uploading';
   const p = lecture.progress;
@@ -120,7 +124,7 @@ export function ProcessingView({ lecture }: { lecture: Lecture }) {
     },
     {
       state: uploading ? 'pending' : transcribing ? 'active' : 'done',
-      title: 'Transcribing the lecture',
+      title: `Transcribing the ${school.lecture}`,
       desc: 'Turning speech into a timestamped transcript.',
     },
     {
@@ -133,7 +137,7 @@ export function ProcessingView({ lecture }: { lecture: Lecture }) {
   return (
     <ScrollView contentContainerStyle={styles.wrap}>
       <Text style={styles.eyebrow}>{uploading ? 'UPLOADING' : 'PROCESSING'}</Text>
-      <Text style={styles.heading}>Working on your {lecture.courseCode} lecture</Text>
+      <Text style={styles.heading}>Working on your {lecture.courseCode} {school.lecture}</Text>
       <Text style={styles.sub}>
         This usually takes under a minute. You can leave this screen; we'll keep going while the app is open.
       </Text>
@@ -146,7 +150,7 @@ export function ProcessingView({ lecture }: { lecture: Lecture }) {
 
       {!isBackendConfigured && (
         <Text style={styles.note}>
-          Lecture processing is switched off in this build, so this recording is only saved on your phone.
+          {capital(school.lecture)} processing is switched off in this build, so this recording is only saved on your phone.
         </Text>
       )}
     </ScrollView>
@@ -163,6 +167,7 @@ export function FailedView({
   onRetry: () => void;
   onDelete: () => void;
 }) {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   return (
@@ -170,9 +175,9 @@ export function FailedView({
       <View style={[styles.bigIcon, { backgroundColor: colors['danger-container'] }]}>
         <Ionicons name="cloud-offline-outline" size={30} color={colors.danger} />
       </View>
-      <Text style={[styles.heading, { textAlign: 'center' }]}>We couldn't finish this lecture</Text>
+      <Text style={[styles.heading, { textAlign: 'center' }]}>We couldn't finish this {words.lecture}</Text>
       <Text style={[styles.sub, { textAlign: 'center' }]}>
-        {lecture.error ?? 'Something went wrong.'} Your recording is still saved on this phone.
+        {reword(lecture.error ?? 'Something went wrong.', words)} Your recording is still saved on this phone.
       </Text>
       <Pressable style={({ pressed }) => [styles.primary, pressed && styles.pressed]} onPress={onRetry}>
         <Ionicons name="refresh" size={18} color={colors['on-primary']} />
@@ -187,6 +192,7 @@ export function FailedView({
 
 /** "Lecture processing complete" screen, shown once per lecture. */
 export function CompleteView({ lecture, onOpen }: { lecture: Lecture; onOpen: () => void }) {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const pop = useSharedValue(0);
@@ -215,8 +221,8 @@ export function CompleteView({ lecture, onOpen }: { lecture: Lecture; onOpen: ()
         <Ionicons name="checkmark" size={34} color={colors.success} />
       </Animated.View>
       <Animated.View style={[{ width: '100%', alignItems: 'center' }, riseStyle]}>
-        <Text style={styles.eyebrow}>LECTURE READY</Text>
-        <Text style={[styles.heading, { textAlign: 'center' }]}>{a?.title ?? `${lecture.courseCode} lecture`}</Text>
+        <Text style={styles.eyebrow}>{words.lecture.toUpperCase()} READY</Text>
+        <Text style={[styles.heading, { textAlign: 'center' }]}>{lectureTitle(lecture, words)}</Text>
         <Text style={[styles.sub, { textAlign: 'center' }]}>
           {lecture.courseCode} · {lecture.courseTitle}
         </Text>
@@ -230,7 +236,7 @@ export function CompleteView({ lecture, onOpen }: { lecture: Lecture; onOpen: ()
           ))}
         </View>
         <Pressable style={({ pressed }) => [styles.primary, { width: '100%' }, pressed && styles.pressed]} onPress={onOpen}>
-          <Text style={styles.primaryText}>Open lecture</Text>
+          <Text style={styles.primaryText}>Open {words.lecture}</Text>
           <Ionicons name="arrow-forward" size={18} color={colors['on-primary']} />
         </Pressable>
       </Animated.View>

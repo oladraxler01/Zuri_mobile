@@ -29,6 +29,7 @@ import { FEATURES } from '@/constants/features';
 import { makeStyles, useTheme } from '@/theme';
 import { useFlag } from '@/services/feature-flags';
 import { BentoHomeScreen } from '@/components/home/bento-home-screen';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /**
  * Home tab. The Bento home is behind the server flag `home_bento` (on for the
@@ -46,6 +47,7 @@ function AcademicHomeScreen() {
   const [fontsLoaded] = useZuriFonts();
   const { state } = useAcademic();
   const { lectures } = useLectures();
+  const words = useSchoolWords();
   const { materials } = useMaterials();
   const feed = useFeed();
   const { assessments } = usePlanner();
@@ -188,7 +190,7 @@ function AcademicHomeScreen() {
               />
             </View>
             <Text style={styles.postLectureTitle}>
-              {recentLecture.courseCode}: {lectureTitle(recentLecture)}
+              {recentLecture.courseCode}: {lectureTitle(recentLecture, words)}
             </Text>
             <Text style={styles.postLectureMeta}>
               {recentLecture.status === 'ready' && recentLecture.analysis

@@ -5,6 +5,8 @@ import { BentoScreen, ListTile, NumberTile, Pair, Tile, TileRow, type IconName }
 import { Chip, StateView, Text } from '@/theme';
 import { SchoolState } from '@/components/admin/school-state';
 import { useInstitution } from '@/context/institution-context';
+import { useSchoolWords } from '@/context/school-words-context';
+import { schoolWords } from '@/utils/school-words';
 import { roleLine } from '@/services/access-api';
 
 const go = (href: string) => () => router.push(href as Href);
@@ -18,8 +20,10 @@ const n = (count: number, one: string, many = `${one}s`) => `${count.toLocaleStr
 export default function InstitutionOverviewScreen() {
   const { hierarchy, courses, lecturers, requests, overview, accounts, can, reload } = useInstitution();
   const secondary = overview?.institution_kind === 'secondary';
-  const teacher = secondary ? 'teacher' : 'lecturer';
-  const course = secondary ? 'subject' : 'course';
+  // The overview says which school this is; until it loads, the account's own school.
+  const account = useSchoolWords();
+  const words = overview ? schoolWords(secondary ? 'secondary' : 'university') : account;
+  const { teacher, course } = words;
   const role = accounts.map(roleLine).join(', ');
   const t = overview?.totals;
   const checks = can('staff.approve') ? lecturers.filter((l) => l.verification === 'pending').length : 0;
@@ -39,7 +43,7 @@ export default function InstitutionOverviewScreen() {
   return (
     <BentoScreen eyebrow={role || hierarchy?.code || 'School'} title={overview?.institution_name || hierarchy?.name || 'Your school'} onRefresh={reload}>
       <SchoolState>
-        {needsUnit && <StateView kind="empty" icon="git-branch-outline" title="Your department isn’t set yet" body="Ask your school’s administrator to give you the role again and choose your faculty or department." />}
+        {needsUnit && <StateView kind="empty" icon="git-branch-outline" title="Your department isn’t set yet" body={`Ask your school’s administrator to give you the role again and choose your ${words.faculty} or department.`} />}
 
         {todo.length > 0 ? (
           <ListTile index={1} title="Needs someone">
@@ -72,8 +76,8 @@ export default function InstitutionOverviewScreen() {
         <ListTile index={6} title="Work with your school">
           {secondary && can('classes.view') && <TileRow icon="ribbon-outline" title="Classes" meta={can('results.view') ? 'Results and report cards, class by class' : 'Who is in each class'} onPress={go('/admin/classes')} />}
           {secondary && can('fees.view') && <TileRow icon="receipt-outline" title="Fees" meta="Who has paid this term, and who owes" onPress={go('/admin/fees')} />}
-          {can('reviews.view') && <TileRow icon="eye-outline" title="Reviews" meta="Ask about a course or department, and keep the answer" onPress={go('/admin/reviews')} />}
-          {can('people.appoint') && <TileRow icon="key-outline" title="Roles" meta="Deans, heads of department, quality assurance, registry" onPress={go('/admin/people')} />}
+          {can('reviews.view') && <TileRow icon="eye-outline" title="Reviews" meta={`Ask about a ${course} or department, and keep the answer`} onPress={go('/admin/reviews')} />}
+          {can('people.appoint') && <TileRow icon="key-outline" title="Roles" meta={words.schoolRoles} onPress={go('/admin/people')} />}
           {can('notices.view') && <TileRow icon="megaphone-outline" title="Notices" meta={can('notices.send') ? 'Write to students and staff' : 'What was sent'} onPress={go('/admin/settings/notifications')} />}
           {can('audit.view') && <TileRow icon="list-outline" title="Activity log" meta="Who did what, and when" onPress={go('/admin/settings/audit')} />}
         </ListTile>

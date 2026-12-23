@@ -4,21 +4,24 @@ import { BentoScreen, ListTile, TileRow } from '@/components/bento';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { Button, Chip, Skeleton, StateView, Text, TextField, makeStyles } from '@/theme';
 import { useInstitution } from '@/context/institution-context';
+import { useSchoolWords } from '@/context/school-words-context';
+import { type SchoolWords } from '@/utils/school-words';
 import { useLoaded } from '@/hooks/use-loaded';
 import { getSchoolPeople, giveRole, removeRole, type SchoolPersonDTO } from '@/services/school-api';
 
 /** What each role is for, in one line. */
-const ABOUT: Record<string, string> = {
+const about = (words: SchoolWords): Record<string, string> => ({
   school_head: 'Sees the whole school, sends notices, asks for reviews and gives out roles.',
   quality_assurance: 'Sees the whole school and asks for reviews. Changes nothing.',
-  faculty_admin: 'Runs one faculty: approves its lecturers, hands over courses, answers reviews.',
-  department_admin: 'Runs one department: approves its lecturers, hands over courses, answers reviews.',
-  registry_officer: 'Sees students, lecturers and courses. Changes nothing.',
+  faculty_admin: `Runs one ${words.faculty}: approves its ${words.teachers}, hands over ${words.courses}, answers reviews.`,
+  department_admin: `Runs one department: approves its ${words.teachers}, hands over ${words.courses}, answers reviews.`,
+  registry_officer: `Sees students, ${words.teachers} and ${words.courses}. Changes nothing.`,
   bursar: 'Sets school fees and records payments. Doesn’t see results.',
-};
+});
 
 /** Who helps run the school, and giving someone a role by email. */
 export default function SchoolPeopleScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { institutionId, hierarchy } = useInstitution();
   const { data, error, loading, reload } = useLoaded(institutionId, () => getSchoolPeople(institutionId!));
@@ -90,14 +93,14 @@ export default function SchoolPeopleScreen() {
               />
             ))}
           </View>
-          {!!ABOUT[role] && (
+          {!!about(words)[role] && (
             <Text variant="footnote" color="text-muted">
-              {ABOUT[role]}
+              {about(words)[role]}
             </Text>
           )}
           {chosen?.unit && (
             <>
-              <Text variant="subhead">{chosen.unit === 'faculty' ? 'Which faculty?' : 'Which department?'}</Text>
+              <Text variant="subhead">{chosen.unit === 'faculty' ? `Which ${words.faculty}?` : 'Which department?'}</Text>
               {units.length ? (
                 <View style={styles.chips}>
                   {units.map((u) => (
@@ -111,7 +114,7 @@ export default function SchoolPeopleScreen() {
               )}
             </>
           )}
-          {!!role && <TextField label="Their title (optional)" help="Your school’s own words, like Rector or Deputy Vice-Chancellor." value={title} onChangeText={setTitle} maxLength={80} />}
+          {!!role && <TextField label="Their title (optional)" help={`Your school’s own words, like ${words.titleExample}.`} value={title} onChangeText={setTitle} maxLength={80} />}
           <Button block label="Give role" loading={busy} disabled={!email.trim() || !role || (!!chosen?.unit && !unit)} onPress={save} />
         </ListTile>
       )}

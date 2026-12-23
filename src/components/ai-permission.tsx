@@ -7,6 +7,7 @@ import { PRIVACY_URL } from '@/constants/legal';
 import { useSession } from '@/context/session-context';
 import { Button, Text, makeStyles } from '@/theme';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
+import { useSchoolWords } from '@/context/school-words-context';
 
 type Allowed = Record<string, string>;
 
@@ -21,6 +22,7 @@ export function AIPermission() {
   const router = useRouter();
   const { user, role, hydrated, signOut } = useSession();
   // The account the saved answer was read for, so switching accounts asks again.
+  const words = useSchoolWords();
   const [checked, setChecked] = useState<{ id: string; allowed: boolean } | null>(null);
   const id = user?.id;
 
@@ -62,7 +64,7 @@ export function AIPermission() {
           <View style={styles.group}>
             <Text variant="headline">What is sent</Text>
             <Text>
-              Your questions and chats, lecture recordings and transcripts, notes, and the files and photos you upload,
+              Your questions and chats, {words.lecture} recordings and transcripts, notes, and the files and photos you upload,
               including your timetable.
             </Text>
           </View>
