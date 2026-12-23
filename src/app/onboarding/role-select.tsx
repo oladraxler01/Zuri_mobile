@@ -17,6 +17,8 @@ import { useSession, ROLE_HOME } from '@/context/session-context';
 import { isLecturerRole, isSchoolAdminRole, roleFromServer } from '@/services/account-role';
 import { listMemberships, requestLecturerRole, serverInstitutionFor } from '@/services/membership-api';
 import { makeStyles, useTheme } from '@/theme';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, reword, type SchoolWords } from '@/utils/school-words';
 
 type RoleType = 'student' | 'lecturer' | 'school-board';
 
@@ -27,28 +29,29 @@ interface RoleOption {
   icon: keyof typeof Ionicons extends never ? string : any;
 }
 
-const ROLES: RoleOption[] = [
+const roleOptions = (words: SchoolWords): RoleOption[] => [
   {
     id: 'student',
     title: 'Student',
-    description: 'Track courses, get smart study insights, and ace your exams.',
+    description: `Track ${words.courses}, get smart study insights, and ace your exams.`,
     icon: 'school',
   },
   {
     id: 'lecturer',
-    title: 'Lecturer',
-    description: 'Manage courses, record lectures, and monitor student engagement.',
+    title: capital(words.teacher),
+    description: `Manage ${words.courses}, record ${words.lectures}, and monitor student engagement.`,
     icon: 'book',
   },
   {
     id: 'school-board',
-    title: 'School Board',
+    title: words.schoolHead,
     description: 'Oversee academic performance and institutional analytics.',
     icon: 'business',
   },
 ];
 
 export default function RoleSelectScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
@@ -74,7 +77,7 @@ export default function RoleSelectScreen() {
     };
   }, [user]);
 
-  const roles = ROLES.filter((r) => r.id !== 'school-board' || schoolAdmin);
+  const roles = roleOptions(words).filter((r) => r.id !== 'school-board' || schoolAdmin);
 
   if (!fontsLoaded) {
     return <View style={styles.container} />;
@@ -127,13 +130,13 @@ export default function RoleSelectScreen() {
       // One membership per school: this account is already on the list as something else.
       Alert.alert(
         `Your school has you as a ${membership.role.replace(/_/g, ' ')}`,
-        `Ask ${params.universityName} to change you to a lecturer. Until then the lecturer app is a preview.`,
+        `Ask ${params.universityName} to change you to a ${words.teacher}. Until then the ${words.teacher} app is a preview.`,
         [{ text: 'Continue to preview', onPress: openLecturerPreview }]
       );
     } catch (e) {
       Alert.alert(
         'Couldn’t send your request',
-        `${e instanceof Error ? e.message : 'Please try again.'} Your school can only confirm you once the request is sent.`,
+        `${e instanceof Error ? reword(e.message, words) : 'Please try again.'} Your school can only confirm you once the request is sent.`,
         [
           { text: 'Continue to preview', style: 'cancel', onPress: openLecturerPreview },
           { text: 'Try again', onPress: requestLecturerAccess },

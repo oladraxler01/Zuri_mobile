@@ -11,22 +11,25 @@ import { ScreenShell, Panel, InfoNote } from '@/components/dashboard';
 import { SourceCard } from '@/components/source-card';
 import { AICostsPanel } from '@/components/admin/ai-costs-panel';
 import { searchSources } from '@/utils/source-search';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
 
 /** University-wide intelligence: AI cost, research output, knowledge search. Real data only. */
 export default function UniversityIntelligenceScreen() {
+  const words = useSchoolWords();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
   const [query, setQuery] = useState('');
   const hits = useMemo(() => (query.trim() ? searchSources(query, { lectures, materials }, {}, 6) : []), [query, lectures, materials]);
 
   return (
-    <ScreenShell back eyebrow="UNIVERSITY-WIDE" title="Academic intelligence" edges={['top', 'bottom']}>
+    <ScreenShell back eyebrow={`${words.school.toUpperCase()}-WIDE`} title="Academic intelligence" edges={['top', 'bottom']}>
       <AICostsPanel />
-      <Panel title="Institutional research" subtitle="Papers published by your university, from OpenAlex" action={{ label: 'Open', onPress: () => router.push('/admin/research' as Href) }}>
+      <Panel title="Institutional research" subtitle={`Papers published by your ${words.school}, from OpenAlex`} action={{ label: 'Open', onPress: () => router.push('/admin/research' as Href) }}>
         <Text style={styles.muted}>Search and browse the research output of your staff and students, most cited first.</Text>
       </Panel>
 
-      <Panel title="Knowledge search" subtitle="Search the lectures and materials on this device">
+      <Panel title="Knowledge search" subtitle={`Search the ${words.lectures} and materials on this device`}>
         <View style={styles.search}>
           <Ionicons name="search" size={16} color={UI.muted} />
           <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder="Search a concept, method or topic" placeholderTextColor={UI.muted} />
@@ -38,7 +41,7 @@ export default function UniversityIntelligenceScreen() {
         )}
       </Panel>
 
-      <InfoNote text="School-wide mastery, shared difficulties and course comparisons aren't available yet. Course enrolment is under Analytics." />
+      <InfoNote text={`School-wide mastery, shared difficulties and ${words.course} comparisons aren't available yet. ${capital(words.course)} enrolment is under Analytics.`} />
     </ScreenShell>
   );
 }

@@ -6,6 +6,7 @@ import { UI } from '@/constants/zuri-ui';
 import type { LectureQuestion } from '@/types/lecture';
 import { ReportAnswer } from '@/components/report-answer';
 import { tabStyles as t } from './tab-styles';
+import { useSchoolWords } from '@/context/school-words-context';
 
 interface Props {
   questions: LectureQuestion[];
@@ -29,6 +30,7 @@ export function questionText(q: LectureQuestion): string {
 
 /** One question at a time → instant feedback → results with review. */
 export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
+  const words = useSchoolWords();
   const [started, setStarted] = useState(false);
   const [idx, setIdx] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
@@ -40,7 +42,7 @@ export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
     return (
       <View style={t.empty}>
         <Ionicons name="help-circle-outline" size={28} color={UI.muted} />
-        <Text style={t.emptyText}>No questions for this lecture yet.</Text>
+        <Text style={t.emptyText}>No questions for this {words.lecture} yet.</Text>
       </View>
     );
   }
@@ -64,7 +66,7 @@ export function QuizTab({ questions, refId, best, onFinish, onAnswer }: Props) {
           </View>
           <Text style={styles.introTitle}>Check what you remember</Text>
           <Text style={[t.body, { textAlign: 'center', marginBottom: 18 }]}>
-            {questions.length} questions from this lecture. About {Math.max(1, Math.round(questions.length * 0.75))}{' '}
+            {questions.length} questions from this {words.lecture}. About {Math.max(1, Math.round(questions.length * 0.75))}{' '}
             minutes.
           </Text>
           {best && (

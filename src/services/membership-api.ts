@@ -21,6 +21,8 @@ export interface Membership {
   is_default: boolean;
   status: string;
   created_at: string;
+  /** "university" or "secondary". Missing from older servers, which means a university. */
+  institution_kind?: string;
 }
 
 /**

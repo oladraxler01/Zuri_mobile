@@ -12,9 +12,12 @@ import { EmptyState } from '@/components/states/state-view';
 import { describeStart, upcomingClasses, parseTimeOfDay } from '@/utils/time';
 import { teachingTimetable } from '@/utils/lecturer';
 import { useClassSignals } from '@/hooks/use-class-signals';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
 
 /** Lecturer Today: next class, today's teaching, alerts, class signals, top intervention. */
 export default function LecturerTodayScreen() {
+  const words = useSchoolWords();
   const { profile, courses } = useLecturer();
   const { lectures } = useLectures();
 
@@ -73,7 +76,7 @@ export default function LecturerTodayScreen() {
           <View style={styles.heroActions}>
             <Pressable style={styles.heroPrimary} onPress={() => record(nextCourse.id)}>
               <Ionicons name="mic" size={16} color={UI.ink} />
-              <Text style={styles.heroPrimaryText}>Record lecture</Text>
+              <Text style={styles.heroPrimaryText}>Record {words.lecture}</Text>
             </Pressable>
             <Pressable style={styles.heroGhost} onPress={() => router.push(`/teach/course/${nextCourse.id}` as Href)}>
               <Text style={styles.heroGhostText}>Prepare</Text>
@@ -85,8 +88,8 @@ export default function LecturerTodayScreen() {
           compact
           icon="calendar-outline"
           title="No classes scheduled"
-          message="Add weekly lecture times to your courses to see what's next."
-          primary={{ label: 'Manage courses', onPress: () => router.push('/onboarding/lecturer-setup' as Href) }}
+          message={`Add weekly ${words.lecture} times to your ${words.courses} to see what's next.`}
+          primary={{ label: `Manage ${words.courses}`, onPress: () => router.push('/onboarding/lecturer-setup' as Href) }}
         />
       )}
 
@@ -113,7 +116,7 @@ export default function LecturerTodayScreen() {
           )}
         </Panel>
 
-        <Panel title="Course alerts" subtitle="Topics where students are struggling">
+        <Panel title={`${capital(words.course)} alerts`} subtitle="Topics where students are struggling">
           {alerts.length ? (
             alerts.map((a, i) => (
               <View key={a.course.id}>
@@ -128,7 +131,7 @@ export default function LecturerTodayScreen() {
             ))
           ) : (
             <Text style={styles.muted}>
-              {courses.length ? 'No struggles reported yet. This fills in as your students use Zuri.' : 'Add your courses to see class alerts.'}
+              {courses.length ? 'No struggles reported yet. This fills in as your students use Zuri.' : `Add your ${words.courses} to see class alerts.`}
             </Text>
           )}
         </Panel>
@@ -136,9 +139,9 @@ export default function LecturerTodayScreen() {
 
       <Text style={styles.section}>Your teaching</Text>
       <Grid min={150}>
-        <StatTile label="Courses" value={`${courses.length}`} icon="library-outline" />
+        <StatTile label={capital(words.courses)} value={`${courses.length}`} icon="library-outline" />
         <StatTile label="Students" value={`${students}`} icon="people-outline" />
-        <StatTile label="Lectures recorded" value={`${recorded}`} icon="mic-outline" />
+        <StatTile label={`${capital(words.lectures)} recorded`} value={`${recorded}`} icon="mic-outline" />
       </Grid>
 
       {worst && (

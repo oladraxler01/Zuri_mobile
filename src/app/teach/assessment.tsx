@@ -8,9 +8,11 @@ import { ScreenShell } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
 import { DateTimeField } from '@/components/ui/date-time-field';
 import { ASSESSMENT_KINDS, type AssessmentKind } from '@/types/planner';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /** Create an assessment for a course; students receive it on their Plan once delivered. */
 export default function CreateAssessmentScreen() {
+  const words = useSchoolWords();
   const params = useLocalSearchParams<{ courseId?: string }>();
   const { courses, addAssessment } = useLecturer();
   const [courseId, setCourseId] = useState(params.courseId ?? courses[0]?.id ?? '');
@@ -29,7 +31,7 @@ export default function CreateAssessmentScreen() {
   const timed = kind === 'exam' || kind === 'test';
 
   const save = () => {
-    if (!courseId) return setError('Choose a course.');
+    if (!courseId) return setError(`Choose a ${words.course}.`);
     if (!title.trim()) return setError('Give it a title.');
     addAssessment({
       courseId,
@@ -46,7 +48,7 @@ export default function CreateAssessmentScreen() {
   return (
     <ScreenShell back eyebrow="CREATE ASSESSMENT" title="New assessment" edges={['top', 'bottom']}>
       <View>
-        <Text style={styles.label}>COURSE</Text>
+        <Text style={styles.label}>{words.course.toUpperCase()}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {courses.map((c) => (
             <Chip key={c.id} label={c.code} on={c.id === courseId} onPress={() => setCourseId(c.id)} />
@@ -59,13 +61,13 @@ export default function CreateAssessmentScreen() {
           ))}
         </View>
         <Text style={styles.label}>TITLE</Text>
-        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="e.g. Recursion problem set" placeholderTextColor={UI.muted} />
+        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder={`e.g. ${words.assignmentExample}`} placeholderTextColor={UI.muted} />
         <Text style={styles.label}>{timed ? 'DATE & START TIME' : 'DUE'}</Text>
         <DateTimeField value={due} onChange={setDue} />
         {timed && (
           <>
             <Text style={styles.label}>VENUE</Text>
-            <TextInput style={styles.input} value={venue} onChangeText={setVenue} placeholder="e.g. Auditorium 1" placeholderTextColor={UI.muted} />
+            <TextInput style={styles.input} value={venue} onChangeText={setVenue} placeholder={`e.g. ${words.examVenueExample}`} placeholderTextColor={UI.muted} />
           </>
         )}
         <Text style={styles.label}>WEIGHT (% OF FINAL GRADE)</Text>

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { resetAllData } from '@/utils/reset';
+import { STORAGE_KEYS } from '@/utils/storage';
 
 /**
  * Which account the data saved on this phone belongs to. Without this, a
@@ -7,7 +8,7 @@ import { resetAllData } from '@/utils/reset';
  * previous account's courses, lectures, materials and planner.
  */
 const OWNER_KEY = 'lexi.owner.v1';
-const IGNORED = new Set([OWNER_KEY, 'lexi.session.v1']);
+const IGNORED = new Set<string>([OWNER_KEY, 'lexi.session.v1', STORAGE_KEYS.schoolWords]);
 
 const claimListeners = new Set<() => void>();
 

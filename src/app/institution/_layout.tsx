@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import { ZuriBottomTabBar, type ZuriTabIcon } from '@/components/zuri-bottom-tab-bar';
 import { RoleGate } from '@/components/role-gate';
 import { PreviewBanner } from '@/components/preview-banner';
+import { useSchoolWords } from '@/context/school-words-context';
 
 const ICONS: Record<string, ZuriTabIcon> = {
   index: { outline: 'grid-outline', filled: 'grid' },
@@ -12,12 +13,13 @@ const ICONS: Record<string, ZuriTabIcon> = {
 };
 
 export default function InstitutionTabsLayout() {
+  const words = useSchoolWords();
   return (
     <RoleGate role="institution">
       <Tabs
         tabBar={(props) => (
           <>
-            <PreviewBanner edge="top" message="Preview. Some School Board tools aren’t available yet." />
+            <PreviewBanner edge="top" message={`Preview. Some ${words.schoolArea} tools aren’t available yet.`} />
             <ZuriBottomTabBar {...props} icons={ICONS} />
           </>
         )}

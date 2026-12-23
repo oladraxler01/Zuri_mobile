@@ -8,6 +8,8 @@ import { Chip } from '@/components/ui/chip';
 import { EmptyState, ErrorState } from '@/components/states/state-view';
 import { getSchoolNotices, sendSchoolNotice, type NoticeAudience, type SchoolNoticeDTO } from '@/services/school-api';
 import { formatLectureDate } from '@/utils/time';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword } from '@/utils/school-words';
 
 const AUDIENCES: { key: NoticeAudience; label: string }[] = [
   { key: 'students', label: 'Students' },
@@ -17,6 +19,7 @@ const AUDIENCES: { key: NoticeAudience; label: string }[] = [
 
 /** Send a notice to the school, and see what was sent (server-backed). */
 export function SchoolNotices() {
+  const words = useSchoolWords();
   const { institutionId } = useInstitution();
   const [list, setList] = useState<SchoolNoticeDTO[] | null>(null);
   const [error, setError] = useState('');
@@ -44,7 +47,7 @@ export function SchoolNotices() {
       setBody('');
       Alert.alert('Notice sent', `Sent to ${n.recipients} ${n.recipients === 1 ? 'person' : 'people'}.`);
     } catch (e: any) {
-      Alert.alert('Not sent', e?.message || 'Please try again.');
+      Alert.alert('Not sent', reword(e?.message || 'Please try again.', words));
     } finally {
       setSending(false);
     }
@@ -67,7 +70,7 @@ export function SchoolNotices() {
 
       <Panel title="Sent notices">
         {error ? (
-          <ErrorState compact message={error} onRetry={load} />
+          <ErrorState compact message={reword(error, words)} onRetry={load} />
         ) : !list ? (
           <ActivityIndicator color={UI.ink} />
         ) : list.length ? (

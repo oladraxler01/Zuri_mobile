@@ -10,9 +10,12 @@ import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { ScreenShell, Grid } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
+import { useSchoolWords } from '@/context/school-words-context';
+import { codeAndLevel } from '@/utils/school-words';
 
 /** Courses the lecturer teaches. */
 export default function LecturerCoursesScreen() {
+  const words = useSchoolWords();
   const { courses } = useLecturer();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
@@ -20,7 +23,7 @@ export default function LecturerCoursesScreen() {
   return (
     <ScreenShell
       eyebrow="TEACHING"
-      title="Your courses"
+      title={`Your ${words.courses}`}
       right={
         <Pressable style={styles.manage} onPress={() => router.push('/onboarding/lecturer-setup' as Href)}>
           <Ionicons name="create-outline" size={16} color="#fff" />
@@ -31,9 +34,9 @@ export default function LecturerCoursesScreen() {
       {courses.length === 0 ? (
         <EmptyState
           icon="library-outline"
-          title="No courses yet"
-          message="Add the courses you teach to record lectures and see class insights."
-          primary={{ label: 'Add courses', onPress: () => router.push('/onboarding/lecturer-setup' as Href) }}
+          title={`No ${words.courses} yet`}
+          message={`Add the ${words.courses} you teach to record ${words.lectures} and see class insights.`}
+          primary={{ label: `Add ${words.courses}`, onPress: () => router.push('/onboarding/lecturer-setup' as Href) }}
         />
       ) : (
         <Grid min={300}>
@@ -49,7 +52,7 @@ export default function LecturerCoursesScreen() {
               >
                 <View style={styles.cardTop}>
                   <Text style={styles.code}>
-                    {c.code} · {c.level}
+                    {codeAndLevel(c.code, c.level, words)}
                   </Text>
                   <Ionicons name="chevron-forward" size={18} color={UI.muted} />
                 </View>
@@ -60,7 +63,7 @@ export default function LecturerCoursesScreen() {
                 </Text>
                 <View style={styles.stats}>
                   <Stat value={`${c.cohortSize}`} label="students" />
-                  <Stat value={`${recorded}`} label="lectures" />
+                  <Stat value={`${recorded}`} label={words.lectures} />
                   <Stat value={`${mats}`} label="materials" />
                 </View>
               </Pressable>

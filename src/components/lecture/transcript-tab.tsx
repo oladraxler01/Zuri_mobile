@@ -6,6 +6,7 @@ import { UI } from '@/constants/zuri-ui';
 import type { TranscriptSegment } from '@/types/lecture';
 import { formatClock } from '@/utils/time';
 import { tabStyles as t } from './tab-styles';
+import { useSchoolWords } from '@/context/school-words-context';
 
 interface Props {
   transcript: TranscriptSegment[];
@@ -17,6 +18,7 @@ interface Props {
 
 /** Timestamped transcript that highlights and follows the audio. */
 export function TranscriptTab({ transcript, currentTime, playing, canSeek, onSeek }: Props) {
+  const words = useSchoolWords();
   const [query, setQuery] = useState('');
   const [follow, setFollow] = useState(true);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -41,7 +43,7 @@ export function TranscriptTab({ transcript, currentTime, playing, canSeek, onSee
     return (
       <View style={t.empty}>
         <Ionicons name="document-text-outline" size={28} color={UI.muted} />
-        <Text style={t.emptyText}>No transcript for this lecture.</Text>
+        <Text style={t.emptyText}>No transcript for this {words.lecture}.</Text>
       </View>
     );
   }

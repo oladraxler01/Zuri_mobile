@@ -8,9 +8,11 @@ import { useLecturer } from '@/context/lecturer-context';
 import { ScreenShell, Panel, Divider } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
 import { formatLectureDate } from '@/utils/time';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /** Compose a course announcement and see announcement history. */
 export default function AnnouncementScreen() {
+  const words = useSchoolWords();
   const params = useLocalSearchParams<{ courseId?: string }>();
   const { courses, announcements, addAnnouncement, deleteAnnouncement } = useLecturer();
   const [courseId, setCourseId] = useState(params.courseId ?? courses[0]?.id ?? '');
@@ -32,7 +34,7 @@ export default function AnnouncementScreen() {
   };
 
   return (
-    <ScreenShell back eyebrow="COURSE ANNOUNCEMENT" title="Message your class" edges={['top', 'bottom']}>
+    <ScreenShell back eyebrow={`${words.course.toUpperCase()} ANNOUNCEMENT`} title="Message your class" edges={['top', 'bottom']}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {courses.map((c) => (
           <Chip key={c.id} label={c.code} on={c.id === courseId} onPress={() => setCourseId(c.id)} />

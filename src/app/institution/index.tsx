@@ -8,9 +8,12 @@ import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
 
 /** Institution dashboard: the university at a glance, from the server. */
 export default function InstitutionOverviewScreen() {
+  const words = useSchoolWords();
   const { hierarchy, courses, lecturers, requests } = useInstitution();
   const faculties = hierarchy?.faculties ?? [];
   const departments = faculties.flatMap((f) => f.departments);
@@ -19,11 +22,11 @@ export default function InstitutionOverviewScreen() {
   const pending = lecturers.filter((l) => l.verification === 'pending');
 
   return (
-    <ScreenShell eyebrow={(hierarchy?.code || 'SCHOOL BOARD').toUpperCase()} title={hierarchy?.name || 'Institution overview'}>
+    <ScreenShell eyebrow={(hierarchy?.code || words.schoolArea).toUpperCase()} title={hierarchy?.name || `${capital(words.institution)} overview`}>
       <SchoolState>
         <Grid min={160}>
-          <StatTile label="Lecturers" value={`${lecturers.length}`} icon="person-outline" />
-          <StatTile label="Courses taught" value={`${courses.length}`} icon="library-outline" />
+          <StatTile label={capital(words.teachers)} value={`${lecturers.length}`} icon="person-outline" />
+          <StatTile label={`${capital(words.courses)} taught`} value={`${courses.length}`} icon="library-outline" />
           <StatTile label="Enrolments" value={enrolled.toLocaleString()} icon="people-outline" />
           <StatTile label="Departments" value={`${departments.length}`} icon="business-outline" />
         </Grid>
@@ -42,7 +45,7 @@ export default function InstitutionOverviewScreen() {
             {pending.length > 0 && (
               <ListRow
                 icon="id-card-outline"
-                title={`${pending.length} ${pending.length === 1 ? 'lecturer is' : 'lecturers are'} waiting for staff ID verification`}
+                title={`${pending.length} ${pending.length === 1 ? `${words.teacher} is` : `${words.teachers} are`} waiting for staff ID verification`}
                 right={<StatusBadge status="warning" label="Pending" />}
                 onPress={() => router.push('/admin/lecturers' as Href)}
               />
@@ -51,8 +54,8 @@ export default function InstitutionOverviewScreen() {
             {unowned.length > 0 && (
               <ListRow
                 icon="swap-horizontal-outline"
-                title={`${unowned.length} ${unowned.length === 1 ? 'course has' : 'courses have'} no lecturer`}
-                subtitle="Their lecturer left Zuri. Hand them to someone else."
+                title={`${unowned.length} ${unowned.length === 1 ? `${words.course} has` : `${words.courses} have`} no ${words.teacher}`}
+                subtitle={`Their ${words.teacher} left Zuri. Hand them to someone else.`}
                 right={<StatusBadge status="critical" label="Reassign" />}
                 onPress={() => router.push(`/admin/course/${unowned[0].id}` as Href)}
               />
@@ -60,7 +63,7 @@ export default function InstitutionOverviewScreen() {
           </Panel>
         )}
 
-        <Panel title="Faculties" subtitle={faculties.length ? 'Tap to see departments and programmes' : undefined}>
+        <Panel title={capital(words.faculties)} subtitle={faculties.length ? `Tap to see departments and ${words.programmes}` : undefined}>
           {faculties.length ? (
             faculties.map((f, i) => (
               <View key={f.id}>
@@ -74,12 +77,12 @@ export default function InstitutionOverviewScreen() {
               </View>
             ))
           ) : (
-            <EmptyState compact icon="business-outline" title="No faculties yet" message="Your school's faculties and departments appear here once they're on Zuri." />
+            <EmptyState compact icon="business-outline" title={`No ${words.faculties} yet`} message={`Your school's ${words.faculties} and departments appear here once they're on Zuri.`} />
           )}
         </Panel>
 
-        <Panel title="University-wide intelligence" action={{ label: 'Open', onPress: () => router.push('/admin/intelligence' as Href) }}>
-          <Text style={styles.body}>AI usage and cost, your university's research, and a search across lectures and materials.</Text>
+        <Panel title={`${capital(words.school)}-wide intelligence`} action={{ label: 'Open', onPress: () => router.push('/admin/intelligence' as Href) }}>
+          <Text style={styles.body}>AI usage and cost, your {words.school}'s research, and a search across {words.lectures} and materials.</Text>
         </Panel>
       </SchoolState>
     </ScreenShell>

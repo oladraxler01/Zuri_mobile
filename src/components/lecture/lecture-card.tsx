@@ -7,14 +7,18 @@ import type { Lecture } from '@/types/lecture';
 import { formatDuration, formatLectureDate } from '@/utils/time';
 import { makeStyles, useTheme } from '@/theme';
 import { useRecordingSync } from '@/hooks/use-recording-sync';
+import { useSchoolWords } from '@/context/school-words-context';
+import { type SchoolWords } from '@/utils/school-words';
 
 /** What a report about this lecture's AI notes points to: its server id where there is one. */
 export function lectureRef(l: Lecture): string {
   return l.serverId ?? l.classSessionId ?? l.id;
 }
 
-export function lectureTitle(lecture: Lecture): string {
-  return lecture.analysis?.title ?? `${lecture.courseCode} lecture`;
+/** Its title. One Zuri hasn't named yet is stored as "CSC 301 lecture"; that follows the school's words too. */
+export function lectureTitle(lecture: Lecture, words: SchoolWords): string {
+  const title = lecture.analysis?.title ?? `${lecture.courseCode} lecture`;
+  return title === `${lecture.courseCode} lecture` ? `${lecture.courseCode} ${words.lecture}` : title;
 }
 
 export function StatusPill({ lecture }: { lecture: Lecture }) {
@@ -74,6 +78,7 @@ export function SyncPill({ lecture }: { lecture: Lecture }) {
 }
 
 export function LectureCard({ lecture, showCourse = true }: { lecture: Lecture; showCourse?: boolean }) {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   return (
@@ -81,7 +86,7 @@ export function LectureCard({ lecture, showCourse = true }: { lecture: Lecture; 
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       onPress={() => router.push(`/lecture/${lecture.id}` as Href)}
       accessibilityRole="button"
-      accessibilityLabel={`${lecture.courseCode} lecture, ${formatLectureDate(lecture.createdAt)}`}
+      accessibilityLabel={`${lecture.courseCode} ${words.lecture}, ${formatLectureDate(lecture.createdAt)}`}
     >
       <View style={styles.iconBox}>
         <Ionicons name="mic" size={18} color={colors.text} />
@@ -89,7 +94,7 @@ export function LectureCard({ lecture, showCourse = true }: { lecture: Lecture; 
       <View style={styles.body}>
         {showCourse && <Text style={styles.course}>{lecture.courseCode}</Text>}
         <Text style={styles.title} numberOfLines={2}>
-          {lectureTitle(lecture)}
+          {lectureTitle(lecture, words)}
         </Text>
         <Text style={styles.meta}>
           {formatLectureDate(lecture.createdAt)} · {formatDuration(lecture.durationSeconds)}

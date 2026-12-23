@@ -8,14 +8,17 @@ import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useSession } from '@/context/session-context';
 import { ScreenShell, Panel, ListRow, Divider, StatusBadge } from '@/components/dashboard';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
 
 /** Lecturer profile, verification and account. */
 export default function LecturerProfileScreen() {
+  const words = useSchoolWords();
   const { profile, courses, updateProfile } = useLecturer();
   const { signOut } = useSession();
   const [staffId, setStaffId] = useState(profile.staffId);
 
-  const initials = profile.fullName.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'L';
+  const initials = profile.fullName.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || capital(words.teacher)[0];
   const verification = profile.verified
     ? { status: 'good' as const, label: 'Verified' }
     : profile.staffId
@@ -23,7 +26,7 @@ export default function LecturerProfileScreen() {
       : { status: 'critical' as const, label: 'Not verified' };
 
   return (
-    <ScreenShell eyebrow="LECTURER" title="Profile">
+    <ScreenShell eyebrow={words.teacher.toUpperCase()} title="Profile">
       <Panel>
         <View style={styles.idRow}>
           <View style={styles.avatar}>
@@ -41,13 +44,13 @@ export default function LecturerProfileScreen() {
         </View>
       </Panel>
 
-      <Panel title="Verification" subtitle="Your university confirms your staff ID before courses go live to students">
+      <Panel title="Verification" subtitle={`Your ${words.school} confirms your staff ID before ${words.courses} go live to students`}>
         <View style={styles.idInputRow}>
           <TextInput
             style={styles.input}
             value={staffId}
             onChangeText={setStaffId}
-            placeholder="Staff ID e.g. VU/STF/1042"
+            placeholder={`Staff ID e.g. ${words.staffIdExample}`}
             placeholderTextColor={UI.muted}
             autoCapitalize="characters"
           />
@@ -60,14 +63,14 @@ export default function LecturerProfileScreen() {
           </Pressable>
         </View>
         {!!profile.staffId && !profile.verified && (
-          <Text style={styles.hint}>Submitted. Verification completes when your university account is connected.</Text>
+          <Text style={styles.hint}>Submitted. Verification completes when your {words.school} account is connected.</Text>
         )}
       </Panel>
 
       <Panel title="Teaching">
         <ListRow
           icon="library-outline"
-          title="Courses you teach"
+          title={`${capital(words.courses)} you teach`}
           subtitle={courses.map((c) => c.code).join(', ') || 'None'}
           onPress={() => router.push('/onboarding/lecturer-setup' as Href)}
         />

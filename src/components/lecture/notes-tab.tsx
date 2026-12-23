@@ -6,14 +6,16 @@ import { UI } from '@/constants/zuri-ui';
 import type { NoteSection } from '@/types/lecture';
 import { ReportAnswer } from '@/components/report-answer';
 import { tabStyles as t } from './tab-styles';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /** Structured lecture notes: headed sections of short points. */
 export function NotesTab({ notes, refId }: { notes: NoteSection[]; refId?: string }) {
+  const words = useSchoolWords();
   if (!notes.length) {
     return (
       <View style={t.empty}>
         <Ionicons name="reader-outline" size={28} color={UI.muted} />
-        <Text style={t.emptyText}>No notes for this lecture yet.</Text>
+        <Text style={t.emptyText}>No notes for this {words.lecture} yet.</Text>
       </View>
     );
   }

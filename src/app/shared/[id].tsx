@@ -25,11 +25,14 @@ import {
 } from '@/services/sharing-api';
 import { PersonSheet, type PersonTarget } from '@/components/sharing/person-sheet';
 import { when } from '@/components/sharing/shared-item-row';
+import { useSchoolWords } from '@/context/school-words-context';
+import { reword } from '@/utils/school-words';
 
 const cacheKey = (id: string) => `zuri.shared.${id}.v1`;
 
 /** One shared item: what it is, who shared it, and its content. Kept on the phone to open offline. */
 export default function SharedItemScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const { id = '' } = useLocalSearchParams<{ id: string }>();
@@ -68,7 +71,7 @@ export default function SharedItemScreen() {
       await fn();
       after?.();
     } catch (e) {
-      Alert.alert('That didn’t work', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert('That didn’t work', e instanceof Error ? reword(e.message, words) : 'Please try again.');
     } finally {
       setBusy(null);
     }
@@ -100,14 +103,14 @@ export default function SharedItemScreen() {
   return (
     <ScreenShell back eyebrow={item ? KIND_LABEL[item.kind].toUpperCase() : 'SHARED'} title={item?.title ?? 'Shared'} edges={['top', 'bottom']}>
       {!isOnline && item && <StateView kind="offline" body="You’re offline. This is the copy saved on your phone." />}
-      {!!error && !item && <StateView kind="error" body={error} actionLabel="Try again" onAction={load} />}
+      {!!error && !item && <StateView kind="error" body={reword(error, words)} actionLabel="Try again" onAction={load} />}
       {!item ? (
         !error && <ActivityIndicator color={colors.text} style={styles.loading} />
       ) : (
         <>
           <Text variant="footnote" color="text-muted">
             {[
-              item.official ? 'From your lecturer · Official' : `From ${item.mine ? 'you' : personLabel(item.from)}`,
+              item.official ? `From your ${words.teacher} · Official` : `From ${item.mine ? 'you' : personLabel(item.from)}`,
               item.course ? item.course.code : item.to_contact ? 'Sent to you' : null,
               when(item.created_at),
             ]
@@ -149,13 +152,14 @@ export default function SharedItemScreen() {
         primary={{ label: 'Send report', onPress: sendReport, loading: busy === 'report', disabled: !reason.trim() }}
         secondary={{ label: 'Cancel', variant: 'secondary', onPress: () => setReporting(false) }}
       >
-        <TextField label="What’s wrong?" value={reason} onChangeText={setReason} maxLength={500} placeholder="e.g. Not course material, or offensive" multiline />
+        <TextField label="What’s wrong?" value={reason} onChangeText={setReason} maxLength={500} placeholder={`e.g. Not ${words.course} material, or offensive`} multiline />
       </BottomSheet>
     </ScreenShell>
   );
 }
 
 function ItemContent({ item, onOpenFile, opening, online }: { item: SharedContentDTO; onOpenFile: () => void; opening: boolean; online: boolean }) {
+  const words = useSchoolWords();
   const styles = useStyles();
   if (item.ref_type === 'material') {
     return (
@@ -169,7 +173,7 @@ function ItemContent({ item, onOpenFile, opening, online }: { item: SharedConten
   }
   if (item.ref_type === 'lecture') {
     const l = item.lecture;
-    if (!l) return <StateView kind="empty" icon="trash-outline" title="No longer available" body="The person who shared this lecture has deleted it." />;
+    if (!l) return <StateView kind="empty" icon="trash-outline" title="No longer available" body={`The person who shared this ${words.lecture} has deleted it.`} />;
     return (
       <View style={styles.stack}>
         {!!l.summary && (

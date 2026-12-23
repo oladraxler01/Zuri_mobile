@@ -8,21 +8,23 @@ import { UI } from '@/constants/zuri-ui';
 import { useInstitution } from '@/context/institution-context';
 import { useSession } from '@/context/session-context';
 import { ScreenShell, Panel, ListRow, Divider } from '@/components/dashboard';
-import { SETTINGS_SECTIONS } from '@/constants/settings-sections';
+import { settingsSections } from '@/constants/settings-sections';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /** Institution settings hub. */
 export default function InstitutionSettingsScreen() {
+  const words = useSchoolWords();
   const { hierarchy, lecturers } = useInstitution();
   const { signOut } = useSession();
   const detail: Record<string, string> = {
     ...(hierarchy ? { institution: hierarchy.name } : {}),
-    staff: `${lecturers.length} ${lecturers.length === 1 ? 'lecturer' : 'lecturers'}`,
+    staff: `${lecturers.length} ${lecturers.length === 1 ? words.teacher : words.teachers}`,
   };
 
   return (
     <ScreenShell eyebrow="ADMINISTRATION" title="Settings">
       <Panel>
-        {SETTINGS_SECTIONS.map((s, i) => (
+        {settingsSections(words).map((s, i) => (
           <View key={s.key}>
             {i > 0 && <Divider />}
             <ListRow icon={s.icon} title={s.title} subtitle={detail[s.key] ?? s.desc} onPress={() => router.push(`/admin/settings/${s.key}` as Href)} />

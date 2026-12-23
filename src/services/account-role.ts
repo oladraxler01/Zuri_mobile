@@ -49,6 +49,33 @@ export function roleFromServer(
   return null;
 }
 
+type Place = Pick<Membership, 'role' | 'status' | 'institution_id' | 'is_default'>;
+
+/** The school this account runs: its first active admin membership, or null. */
+export function managedSchool<M extends Place>(memberships: M[]): M | null {
+  return memberships.find((m) => isSchoolAdminRole(m.role) && norm(m.status ?? 'active') === 'active' && !!m.institution_id) ?? null;
+}
+
+/** The membership someone teaches under: an active one before one still waiting for approval. */
+export function teachingMembership<M extends Place>(memberships: M[]): M | null {
+  const mine = memberships.filter((m) => isLecturerRole(m.role));
+  return mine.find((m) => norm(m.status) === 'active') ?? mine.find((m) => norm(m.status) === 'pending') ?? null;
+}
+
+/**
+ * The membership behind the app that's open, so someone who teaches at one
+ * school and studies at another sees each one's words in the right place.
+ */
+export function membershipForRole<M extends Place>(memberships: M[], role: UserRole | null): M | null {
+  if (role === 'student') {
+    const studies = memberships.filter((m) => norm(m.role) === 'student' && norm(m.status) === 'active');
+    return studies.find((m) => m.is_default) ?? studies[0] ?? null;
+  }
+  const runs = managedSchool(memberships);
+  const teaches = teachingMembership(memberships);
+  return (role === 'lecturer' ? (teaches ?? runs) : (runs ?? teaches)) ?? memberships[0] ?? null;
+}
+
 /** Server first for lecturer and School Board; then what this phone remembers (never School Board). */
 export function chooseRole(server: UserRole | null, remembered: UserRole | null): UserRole | null {
   if (server === 'institution' || server === 'lecturer') return server;

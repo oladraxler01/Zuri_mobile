@@ -3,8 +3,11 @@ import {
   chooseRole,
   destinationAfterSignIn,
   isSchoolAdminRole,
+  managedSchool,
+  membershipForRole,
   rememberRole,
   roleFromServer,
+  teachingMembership,
 } from '../account-role';
 import { isExistingAccountError } from '../auth-api';
 import { ApiError } from '../api-client';
@@ -37,6 +40,25 @@ describe('roleFromServer', () => {
   it('says student only with an active student membership', () => {
     expect(roleFromServer('student', [m('student')])).toBe('student');
     expect(roleFromServer('student', [])).toBeNull();
+  });
+});
+
+describe('which school', () => {
+  const at = (id: string, role: string, status = 'active', is_default = false) => ({ role, status, institution_id: id, is_default });
+
+  it('is the active admin membership, and an approved teaching one before a waiting one', () => {
+    expect(managedSchool([at('a', 'student'), at('b', 'institution_admin', 'pending'), at('c', 'faculty_admin')])?.institution_id).toBe('c');
+    expect(managedSchool([at('a', 'lecturer')])).toBeNull();
+    expect(teachingMembership([at('a', 'lecturer', 'pending'), at('b', 'lecturer')])?.institution_id).toBe('b');
+  });
+
+  it('follows the app that is open', () => {
+    const all = [at('uni', 'student'), at('sec', 'lecturer'), at('run', 'institution_admin')];
+    expect(membershipForRole(all, 'student')?.institution_id).toBe('uni');
+    expect(membershipForRole(all, 'lecturer')?.institution_id).toBe('sec');
+    expect(membershipForRole(all, 'institution')?.institution_id).toBe('run');
+    expect(membershipForRole([at('sec', 'lecturer')], 'student')).toBeNull();
+    expect(membershipForRole([], 'lecturer')).toBeNull();
   });
 });
 

@@ -29,6 +29,8 @@ import { PermissionState } from '@/components/states/state-view';
 import { formatClock, formatDuration, upcomingClasses } from '@/utils/time';
 import { liveTranscriptionAvailable, useLiveTranscript } from '@/hooks/use-live-transcript';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital } from '@/utils/school-words';
 
 /** Voice-optimised settings from AUDIO_PROCESSING_SPEC.md: 16 kHz mono AAC, 64 kbps. */
 const LECTURE_RECORDING: RecordingOptions = {
@@ -45,6 +47,7 @@ const BAR_COUNT = 28;
 type Phase = 'checking' | 'needs-permission' | 'denied' | 'ready' | 'recording' | 'paused' | 'completed' | 'saving' | 'discarding' | 'error';
 
 export default function LectureRecordingScreen() {
+  const words = useSchoolWords();
   const router = useRouter();
   const navigation = useNavigation();
   // quick=1: the Record button. Starts at once; the course can be chosen now or later.
@@ -106,8 +109,8 @@ export default function LectureRecordingScreen() {
     return courseList.find((c) => c.id === next?.slot.courseId) ?? courseList[0];
   }, []);
   const [course, setCourse] = useState<CourseItem | undefined>(defaultCourse);
-  const courseCode = course?.code ?? params.courseCode ?? (quick ? 'Unsorted' : 'Lecture');
-  const courseTitle = course?.title ?? params.courseTitle ?? (quick ? 'Quick recording' : 'Untitled course');
+  const courseCode = course?.code ?? params.courseCode ?? (quick ? 'Unsorted' : capital(words.lecture));
+  const courseTitle = course?.title ?? params.courseTitle ?? (quick ? 'Quick recording' : `Untitled ${words.course}`);
   const vocabulary = useMemo(() => [courseCode, ...courseTitle.split(/[\s&,]+/).filter((w) => w.length > 3)], [courseCode, courseTitle]);
   const lt = useLiveTranscript({ contextualStrings: vocabulary });
   const [liveSeconds, setLiveSeconds] = useState(0);
@@ -413,7 +416,7 @@ export default function LectureRecordingScreen() {
         <Pressable style={styles.closeBtn} onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
           <Ionicons name="chevron-down" size={26} color={ZuriColors.primary} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Lecture Capture</Text>
+        <Text style={styles.topBarTitle}>{capital(words.lecture)} Capture</Text>
         <View style={styles.spacer} />
       </View>
 
@@ -538,7 +541,7 @@ export default function LectureRecordingScreen() {
                 >
                   {lt.segments.length === 0 && !lt.interim ? (
                     <Text style={styles.liveEmpty}>
-                      {phase === 'paused' ? 'Paused.' : 'Listening… words appear here as the lecturer speaks.'}
+                      {phase === 'paused' ? 'Paused.' : `Listening… words appear here as the ${words.teacher} speaks.`}
                     </Text>
                   ) : (
                     <Text style={styles.liveText}>
@@ -579,7 +582,7 @@ export default function LectureRecordingScreen() {
         {phase === 'saving' && (
           <View style={styles.centerBlock} accessibilityLiveRegion="polite">
             <ActivityIndicator size="large" color={ZuriColors.primary} />
-            <Text style={styles.blockTitle}>Saving your lecture…</Text>
+            <Text style={styles.blockTitle}>Saving your {words.lecture}…</Text>
             <Text style={styles.blockText}>Keep Zuri open for a moment. Next you’ll see the transcript and notes being made.</Text>
           </View>
         )}
@@ -600,8 +603,8 @@ export default function LectureRecordingScreen() {
             <View style={styles.summaryCard}>
               <SummaryRow
                 icon="school-outline"
-                label="Course"
-                value={course || !quick ? `${courseCode} · ${courseTitle}` : 'Not chosen yet. Choose it later from the lecture.'}
+                label={capital(words.course)}
+                value={course || !quick ? `${courseCode} · ${courseTitle}` : `Not chosen yet. Choose it later from the ${words.lecture}.`}
               />
               <SummaryRow icon="time-outline" label="Length" value={formatClock(finalSeconds)} />
               <SummaryRow icon="phone-portrait-outline" label="Saved to" value="This phone" />
@@ -672,11 +675,12 @@ function deleteFiles(uris: (string | null | undefined)[]) {
 // ─── Pieces ───────────────────────────────────────────────────────
 
 function PermissionView({ denied, onAllow }: { denied: boolean; onAllow: () => void }) {
+  const words = useSchoolWords();
   return (
     <PermissionState
       icon="mic-outline"
       title="Allow microphone access"
-      message="The microphone is used only while you’re recording a lecture. For live text, your phone’s own speech service (Google or Apple) may process the audio online."
+      message={`The microphone is used only while you’re recording a ${words.lecture}. For live text, your phone’s own speech service (Google or Apple) may process the audio online.`}
       deniedMessage="The microphone is turned off for this app. Turn it on in your phone’s settings, then come back."
       denied={denied}
       allowLabel="Allow microphone"
@@ -703,13 +707,14 @@ function SummaryRow({ icon, label, value }: { icon: any; label: string; value: s
 }
 
 function Tips() {
+  const words = useSchoolWords();
   return (
     <View style={styles.tipsCard}>
       <Text style={styles.tipsTitle}>FOR CLEARER AUDIO</Text>
       {[
-        'Sit near the front, close to the lecturer.',
+        `Sit near the front, close to the ${words.teacher}.`,
         'Place your phone face-up on the desk.',
-        'Keep Zuri open while the lecture runs.',
+        `Keep Zuri open while the ${words.lecture} runs.`,
       ].map((tip) => (
         <View key={tip} style={styles.tipRow}>
           <View style={styles.tipDot} />

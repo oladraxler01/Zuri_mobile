@@ -8,9 +8,11 @@ import { useLecturer } from '@/context/lecturer-context';
 import { ScreenShell, Panel, StatusBadge } from '@/components/dashboard';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/states/state-view';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /** Review a generated quiz: rename, keep or drop questions, see answers, publish. */
 export default function QuizReviewScreen() {
+  const words = useSchoolWords();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { quizzes, courses, saveQuiz, deleteQuiz } = useLecturer();
   const quiz = quizzes.find((q) => q.id === id);
@@ -111,7 +113,7 @@ export default function QuizReviewScreen() {
       <ConfirmSheet
         visible={confirmDelete}
         title="Delete this quiz?"
-        message="This removes the quiz. The lecture or material it came from is kept."
+        message={`This removes the quiz. The ${words.lecture} or material it came from is kept.`}
         confirmLabel="Delete"
         destructive
         onCancel={() => setConfirmDelete(false)}

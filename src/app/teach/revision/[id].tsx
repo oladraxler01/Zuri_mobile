@@ -8,16 +8,19 @@ import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
 import { ScreenShell, Panel, StatusBadge } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
+import { lectureTitle } from '@/components/lecture/lecture-card';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/states/state-view';
 import { useClassSignals } from '@/hooks/use-class-signals';
 import type { NoteSection } from '@/types/lecture';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /**
  * Revision material. /teach/revision/new?courseId= builds a pack from the
  * course's lectures and the class's weak topics; /teach/revision/<id> opens one.
  */
 export default function RevisionPackScreen() {
+  const words = useSchoolWords();
   const params = useLocalSearchParams<{ id: string; courseId?: string }>();
   const { courses, packs, savePack, deletePack } = useLecturer();
   const { lectures } = useLectures();
@@ -31,7 +34,7 @@ export default function RevisionPackScreen() {
     const ready = lectures.filter((l) => l.courseId === course.id && l.analysis);
     const sections: NoteSection[] = [];
     if (ready.length)
-      sections.push({ heading: 'Key ideas from recent lectures', points: ready.slice(0, 4).map((l) => `${l.analysis!.title}: ${l.analysis!.summary}`) });
+      sections.push({ heading: `Key ideas from recent ${words.lectures}`, points: ready.slice(0, 4).map((l) => `${lectureTitle(l, words)}: ${l.analysis!.summary}`) });
     const concepts = ready.flatMap((l) => l.analysis!.concepts).slice(0, 6);
     if (concepts.length) sections.push({ heading: 'Concepts to know', points: concepts.map((c) => `${c.title}: ${c.summary}`) });
     if (struggles?.length)
@@ -42,7 +45,7 @@ export default function RevisionPackScreen() {
     const cards = ready.flatMap((l) => l.analysis!.flashcards).slice(0, 6);
     if (cards.length) sections.push({ heading: 'Practice questions', points: cards.map((f) => `${f.question} Answer: ${f.answer.replace(/\n/g, ' ')}`) });
     return sections;
-  }, [course, lectures, struggles]);
+  }, [course, lectures, struggles, words]);
 
   const [title, setTitle] = useState(existing?.title ?? '');
   const [removed, setRemoved] = useState<Set<number>>(new Set());
@@ -53,7 +56,7 @@ export default function RevisionPackScreen() {
   if (!course) {
     return (
       <ScreenShell back title="Revision material">
-        <EmptyState icon="layers-outline" title="Add a course first" message="Revision packs are built from a course's lectures." />
+        <EmptyState icon="layers-outline" title={`Add a ${words.course} first`} message={`Revision packs are built from a ${words.course}'s ${words.lectures}.`} />
       </ScreenShell>
     );
   }
@@ -104,7 +107,7 @@ export default function RevisionPackScreen() {
       </Panel>
 
       {!lectures.some((l) => l.courseId === course.id && l.analysis) && !existing && (
-        <Text style={styles.hint}>Record {course.code} lectures to add key ideas, concepts and practice questions automatically.</Text>
+        <Text style={styles.hint}>Record {course.code} {words.lectures} to add key ideas, concepts and practice questions automatically.</Text>
       )}
 
       {sections.map((s, i) =>

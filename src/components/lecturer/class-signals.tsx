@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Card, Text, makeStyles, useTheme } from '@/theme';
 import { useSession } from '@/context/session-context';
 import { getLecturerSignals, type LecturerClassSignalDTO } from '@/services/academic-api';
+import { useSchoolWords } from '@/context/school-words-context';
 
 /**
  * Lecturer → Insights: real class data from Zuri's academic service
@@ -12,6 +13,7 @@ import { getLecturerSignals, type LecturerClassSignalDTO } from '@/services/acad
  * When the server can't report on the course, says so instead of guessing.
  */
 export function ClassSignals({ courseCode }: { courseCode: string }) {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors, size } = useTheme();
   const { user } = useSession();
@@ -29,7 +31,7 @@ export function ClassSignals({ courseCode }: { courseCode: string }) {
     return (
       <Card eyebrow="FROM YOUR STUDENTS ON ZURI" style={styles.card}>
         <Text variant="footnote" color="text-muted">
-          Class data isn't available for {courseCode} yet. It appears once the course is on Zuri and your students use it.
+          Class data isn't available for {courseCode} yet. It appears once the {words.course} is on Zuri and your students use it.
         </Text>
       </Card>
     );

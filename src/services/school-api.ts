@@ -1,7 +1,8 @@
 import { apiRequest } from '@/services/api-client';
 import { listMemberships } from '@/services/membership-api';
-import { isSchoolAdminRole } from '@/services/account-role';
+import { managedSchool } from '@/services/account-role';
 import type { LecturerCourseDTO } from '@/services/lecturer-api';
+import { capital, type SchoolWords } from '@/utils/school-words';
 
 /**
  * School Board (school admin) data from the academic service:
@@ -63,9 +64,7 @@ export interface SchoolCourseDTO extends LecturerCourseDTO {
 
 /** The school this account administers (first active admin membership), or null. */
 export async function adminInstitutionId(): Promise<string | null> {
-  const ms = await listMemberships();
-  const admin = ms.find((m) => isSchoolAdminRole(m.role) && (m.status ?? 'active') === 'active');
-  return admin?.institution_id ?? null;
+  return managedSchool(await listMemberships())?.institution_id ?? null;
 }
 
 export function getHierarchy(institutionId: string): Promise<InstitutionHierarchyDTO> {
@@ -94,9 +93,9 @@ export function verifyLecturer(userId: string, verified = true): Promise<unknown
 }
 
 /** "Dr. Ada Obi", or a fallback when the lecturer hasn't set a name. */
-export function lecturerLabel(l: Pick<SchoolLecturerDTO, 'title' | 'full_name'>): string {
+export function lecturerLabel(l: Pick<SchoolLecturerDTO, 'title' | 'full_name'>, words: SchoolWords): string {
   const name = l.full_name?.trim();
-  if (!name) return 'Lecturer (no name yet)';
+  if (!name) return `${capital(words.teacher)} (no name yet)`;
   return l.title ? `${l.title} ${name}` : name;
 }
 
@@ -173,14 +172,14 @@ export async function getSchoolAudit(institutionId: string): Promise<AuditEntryD
 }
 
 /** Plain words for an audit action. */
-export function auditLabel(action: string): string {
-  const words: Record<string, string> = {
-    lecturer_approved: 'Approved a lecturer',
-    lecturer_declined: 'Declined a lecturer request',
+export function auditLabel(action: string, words: SchoolWords): string {
+  const labels: Record<string, string> = {
+    lecturer_approved: `Approved a ${words.teacher}`,
+    lecturer_declined: `Declined a ${words.teacher} request`,
     lecturer_verified: 'Confirmed a staff ID',
     lecturer_unverified: 'Removed a staff ID check',
-    course_reassigned: 'Handed a course to another lecturer',
+    course_reassigned: `Handed a ${words.course} to another ${words.teacher}`,
     notice_sent: 'Sent a notice',
   };
-  return words[action] ?? action.replace(/_/g, ' ');
+  return labels[action] ?? action.replace(/_/g, ' ');
 }

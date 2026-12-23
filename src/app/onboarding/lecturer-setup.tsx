@@ -11,12 +11,15 @@ import { Chip } from '@/components/ui/chip';
 import { StateView } from '@/components/states/state-view';
 import type { TimetableSlot } from '@/context/academic-context';
 import { makeStyles, useTheme } from '@/theme';
+import { useSchoolWords } from '@/context/school-words-context';
+import { capital, codeAndLevel } from '@/utils/school-words';
 
 const TITLES = ['Dr.', 'Prof.', 'Engr.', 'Mr.', 'Mrs.', 'Ms.'];
 const DAYS: TimetableSlot['day'][] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Lecturer onboarding: profile → courses taught → done. */
 export default function LecturerSetupScreen() {
+  const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();
   const lecturer = useLecturer();
@@ -43,21 +46,21 @@ export default function LecturerSetupScreen() {
       lecturer.updateProfile({ title, fullName: fullName.trim(), staffId: staffId.trim(), department: department.trim() });
       setStep(2);
     } else if (step === 2) {
-      if (!courses.length) return setError('Add at least one course you teach.');
+      if (!courses.length) return setError(`Add at least one ${words.course} you teach.`);
       lecturer.setCourses(courses);
       setStep(3);
     }
   };
 
   const addCourse = () => {
-    if (!nc.code.trim() || !nc.title.trim()) return setError('Course code and title are required.');
+    if (!nc.code.trim() || !nc.title.trim()) return setError(`${capital(words.course)} code and title are required.`);
     setCourses((cs) => [
       ...cs,
       {
         id: `lc_${Date.now().toString(36)}`,
         code: nc.code.trim().toUpperCase(),
         title: nc.title.trim(),
-        level: nc.level,
+        level: words.levels.length ? nc.level : '',
         cohortSize: parseInt(nc.cohort, 10) || 0,
         slots: nc.venue.trim()
           ? [{ id: `t_${Date.now().toString(36)}`, day: nc.day, startTime: nc.start, endTime: nc.end, venue: nc.venue.trim() }]
@@ -83,11 +86,11 @@ export default function LecturerSetupScreen() {
           tone="success"
           icon="checkmark"
           title={`You’re set up, ${title} ${fullName.split(' ').slice(-1)[0]}`}
-          message={`${courses.length} ${courses.length === 1 ? 'course' : 'courses'} and ${slots} weekly ${slots === 1 ? 'class' : 'classes'} added. Record a lecture and your students get its transcript, notes and questions; you see how the class is doing.`}
+          message={`${courses.length} ${courses.length === 1 ? words.course : words.courses} and ${slots} weekly ${slots === 1 ? 'class' : 'classes'} added. Record a ${words.lecture} and your students get its transcript, notes and questions; you see how the class is doing.`}
           primary={{ label: 'Open my dashboard', icon: 'arrow-forward', onPress: finish }}
         >
           {!staffId.trim() && (
-            <Text style={styles.verifyNote}>Add your staff ID in Profile to get verified by your university.</Text>
+            <Text style={styles.verifyNote}>Add your staff ID in Profile to get verified by your {words.school}.</Text>
           )}
         </StateView>
       </SafeAreaView>
@@ -128,29 +131,29 @@ export default function LecturerSetupScreen() {
               <Text style={styles.label}>FULL NAME</Text>
               <TextInput style={styles.input} value={fullName} onChangeText={setFullName} placeholder="e.g. Folake Adeyemi" placeholderTextColor={colors['text-subtle']} />
               <Text style={styles.label}>DEPARTMENT</Text>
-              <TextInput style={styles.input} value={department} onChangeText={setDepartment} placeholder="e.g. Computer Science" placeholderTextColor={colors['text-subtle']} />
+              <TextInput style={styles.input} value={department} onChangeText={setDepartment} placeholder={`e.g. ${words.departmentExample}`} placeholderTextColor={colors['text-subtle']} />
               <Text style={styles.label}>STAFF ID (FOR VERIFICATION)</Text>
               <TextInput
                 style={styles.input}
                 value={staffId}
                 onChangeText={setStaffId}
-                placeholder="e.g. VU/STF/1042"
+                placeholder={`e.g. ${words.staffIdExample}`}
                 placeholderTextColor={colors['text-subtle']}
                 autoCapitalize="characters"
               />
-              <Text style={styles.hint}>Your university confirms this before your courses go live to students.</Text>
+              <Text style={styles.hint}>Your {words.school} confirms this before your {words.courses} go live to students.</Text>
             </>
           ) : (
             <>
-              <Text style={styles.h1}>Courses you teach</Text>
-              <Text style={styles.lead}>Add each course with its class size and weekly lecture time.</Text>
+              <Text style={styles.h1}>{capital(words.courses)} you teach</Text>
+              <Text style={styles.lead}>Add each {words.course} with its class size and weekly {words.lecture} time.</Text>
 
               <View style={{ gap: 10, marginTop: 16 }}>
                 {courses.map((c) => (
                   <View key={c.id} style={styles.courseCard}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.courseCode}>
-                        {c.code} · {c.level}
+                        {codeAndLevel(c.code, c.level, words)}
                       </Text>
                       <Text style={styles.courseTitle}>{c.title}</Text>
                       <Text style={styles.courseMeta}>
@@ -172,16 +175,18 @@ export default function LecturerSetupScreen() {
               {adding ? (
                 <View style={styles.addCard}>
                   <View style={styles.row2}>
-                    <TextInput style={[styles.input, { flex: 0.8 }]} value={nc.code} onChangeText={(v) => setNc({ ...nc, code: v })} placeholder="Code e.g. CSC 305" placeholderTextColor={colors['text-subtle']} autoCapitalize="characters" />
+                    <TextInput style={[styles.input, { flex: 0.8 }]} value={nc.code} onChangeText={(v) => setNc({ ...nc, code: v })} placeholder={`Code e.g. ${words.newCodeExample}`} placeholderTextColor={colors['text-subtle']} autoCapitalize="characters" />
                     <TextInput style={[styles.input, { flex: 0.6 }]} value={nc.cohort} onChangeText={(v) => setNc({ ...nc, cohort: v.replace(/\D/g, '') })} placeholder="Students" placeholderTextColor={colors['text-subtle']} keyboardType="number-pad" />
                   </View>
-                  <TextInput style={styles.input} value={nc.title} onChangeText={(v) => setNc({ ...nc, title: v })} placeholder="Course title" placeholderTextColor={colors['text-subtle']} />
-                  <View style={styles.wrap}>
-                    {['100L', '200L', '300L', '400L', '500L'].map((l) => (
-                      <Chip key={l} label={l} on={nc.level === l} onPress={() => setNc({ ...nc, level: l })} />
-                    ))}
-                  </View>
-                  <Text style={styles.subLabel}>WEEKLY LECTURE (OPTIONAL)</Text>
+                  <TextInput style={styles.input} value={nc.title} onChangeText={(v) => setNc({ ...nc, title: v })} placeholder={`${capital(words.course)} title`} placeholderTextColor={colors['text-subtle']} />
+                  {words.levels.length > 0 && (
+                    <View style={styles.wrap}>
+                      {words.levels.map((l) => (
+                        <Chip key={l} label={l} on={nc.level === l} onPress={() => setNc({ ...nc, level: l })} />
+                      ))}
+                    </View>
+                  )}
+                  <Text style={styles.subLabel}>WEEKLY {words.lecture.toUpperCase()} (OPTIONAL)</Text>
                   <View style={styles.wrap}>
                     {DAYS.map((d) => (
                       <Chip key={d} label={d} on={nc.day === d} onPress={() => setNc({ ...nc, day: d })} />
@@ -191,20 +196,20 @@ export default function LecturerSetupScreen() {
                     <TextInput style={[styles.input, { flex: 1 }]} value={nc.start} onChangeText={(v) => setNc({ ...nc, start: v })} placeholder="09:00 AM" placeholderTextColor={colors['text-subtle']} />
                     <TextInput style={[styles.input, { flex: 1 }]} value={nc.end} onChangeText={(v) => setNc({ ...nc, end: v })} placeholder="11:00 AM" placeholderTextColor={colors['text-subtle']} />
                   </View>
-                  <TextInput style={styles.input} value={nc.venue} onChangeText={(v) => setNc({ ...nc, venue: v })} placeholder="Venue e.g. LT B" placeholderTextColor={colors['text-subtle']} />
+                  <TextInput style={styles.input} value={nc.venue} onChangeText={(v) => setNc({ ...nc, venue: v })} placeholder={`Venue e.g. ${words.venueExample}`} placeholderTextColor={colors['text-subtle']} />
                   <View style={styles.row2}>
                     <Pressable style={[styles.secondary, { flex: 1 }]} onPress={() => setAdding(false)}>
                       <Text style={styles.secondaryText}>Cancel</Text>
                     </Pressable>
                     <Pressable style={[styles.primarySm, { flex: 1 }]} onPress={addCourse}>
-                      <Text style={styles.primaryText}>Add course</Text>
+                      <Text style={styles.primaryText}>Add {words.course}</Text>
                     </Pressable>
                   </View>
                 </View>
               ) : (
                 <Pressable style={styles.addBtn} onPress={() => setAdding(true)}>
                   <Ionicons name="add" size={18} color={colors.text} />
-                  <Text style={styles.addText}>Add a course</Text>
+                  <Text style={styles.addText}>Add a {words.course}</Text>
                 </Pressable>
               )}
             </>

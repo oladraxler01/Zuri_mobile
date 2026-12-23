@@ -11,6 +11,7 @@ import { ReportAnswer } from '@/components/report-answer';
 import { tabStyles as t } from './tab-styles';
 import { formatDueDate } from '@/utils/daily-recap';
 import { lectureRef } from './lecture-card';
+import { useSchoolWords } from '@/context/school-words-context';
 
 interface Props {
   lecture: Lecture;
@@ -25,6 +26,7 @@ type ChatMsg = { role: 'user' | 'zuri'; text: string; refs?: TranscriptSegment[]
 
 /** Summary, "what you need to know", knowledge gap and study actions. */
 export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Props) {
+  const words = useSchoolWords();
   const a = lecture.analysis!;
   const refId = lectureRef(lecture);
   // Everything AI-written below the summary, as one report.
@@ -124,7 +126,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
 
         <ReportAnswer text={keyPoints} surface="notes" refId={refId} />
 
-        <Text style={[t.sectionHeading, { marginTop: 28 }]}>Study this lecture</Text>
+        <Text style={[t.sectionHeading, { marginTop: 28 }]}>Study this {words.lecture}</Text>
         <View style={{ gap: 10 }}>
           <Pressable style={({ pressed }) => [t.primaryBtn, pressed && t.pressed]} onPress={onOpenQuiz}>
             <Ionicons name="help-circle-outline" size={18} color="#fff" />
@@ -139,7 +141,7 @@ export function OverviewTab({ lecture, canSeek, onSeek, onOpenQuiz, onCard }: Pr
             onPress={() => setAskOpen(true)}
           >
             <Ionicons name="chatbubble-ellipses-outline" size={18} color={UI.amber} />
-            <Text style={[t.secondaryBtnText, { color: '#7a4f12' }]}>Ask about this lecture</Text>
+            <Text style={[t.secondaryBtnText, { color: '#7a4f12' }]}>Ask about this {words.lecture}</Text>
           </Pressable>
         </View>
       </KeyboardAwareScrollView>
@@ -394,12 +396,13 @@ function AskSheet({
   onSeek: (s: number) => void;
   onClose: () => void;
 }) {
+  const words = useSchoolWords();
   const transcript = lecture.analysis!.transcript;
   const [input, setInput] = useState('');
   const [msgs, setMsgs] = useState<ChatMsg[]>([
     {
       role: 'zuri',
-      text: `Ask me anything about this ${lecture.courseCode} lecture. I'll point you to the exact moments in the recording.`,
+      text: `Ask me anything about this ${lecture.courseCode} ${words.lecture}. I'll point you to the exact moments in the recording.`,
     },
   ]);
 
@@ -411,7 +414,7 @@ function AskSheet({
       ? { role: 'zuri', text: 'Here is what was said about that:', refs }
       : {
           role: 'zuri',
-          text: "I couldn't find that in this lecture's transcript. Try different words, or check the Transcript tab.",
+          text: `I couldn't find that in this ${words.lecture}'s transcript. Try different words, or check the Transcript tab.`,
         };
     setMsgs((m) => [...m, { role: 'user', text: q }, reply]);
     setInput('');
@@ -424,12 +427,12 @@ function AskSheet({
       <View style={t.backdrop}>
         <View style={[t.sheet, { height: '85%' }]}>
           <View style={t.sheetHeader}>
-            <Text style={t.sheetTitle}>Ask about this lecture</Text>
+            <Text style={t.sheetTitle}>Ask about this {words.lecture}</Text>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close">
               <Ionicons name="close" size={24} color={UI.ink} />
             </Pressable>
           </View>
-          <Text style={styles.askNote}>Answers come from this lecture's transcript.</Text>
+          <Text style={styles.askNote}>Answers come from this {words.lecture}'s transcript.</Text>
 
           <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ gap: 10, paddingVertical: 8 }}>
             {msgs.map((m, i) => (
