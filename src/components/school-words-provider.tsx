@@ -2,22 +2,26 @@ import React, { useEffect, useState } from 'react';
 import { useNetwork } from '@/context/network-context';
 import { SchoolWordsContext } from '@/context/school-words-context';
 import { useSession } from '@/context/session-context';
+import { schoolAccounts, useAccess } from '@/services/access-api';
 import { membershipForRole } from '@/services/account-role';
 import { listMemberships, type Membership } from '@/services/membership-api';
 import { schoolKind, schoolWords } from '@/utils/school-words';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 
-type Known = { userId: string; memberships: Pick<Membership, 'role' | 'status' | 'institution_id' | 'is_default' | 'institution_kind'>[] };
+type Known = { userId: string; memberships: Pick<Membership, 'role' | 'status' | 'institution_id' | 'is_default' | 'institution_kind'>[]; /** The school whose app they open through a school role (principal, bursar…), which isn't a membership. */ runs?: string };
 
 /**
  * Picks the wording from the signed-in account's memberships
- * (GET /users/me/memberships → institution_kind). The last answer is kept on
+ * (GET /users/me/memberships → institution_kind), or from their school role when
+ * they run the school (GET /academic/me/access). The last answer is kept on
  * the phone, so a teacher who opens Zuri offline still sees their school's words.
  */
 export function SchoolWordsProvider({ children }: { children: React.ReactNode }) {
   const { user, role } = useSession();
   const { isOnline } = useNetwork();
   const userId = user?.id;
+  const access = useAccess();
+  const runs = schoolAccounts(access)[0]?.institution_kind;
   const [known, setKnown] = useState<Known | null>(null);
 
   useEffect(() => {
@@ -49,8 +53,7 @@ export function SchoolWordsProvider({ children }: { children: React.ReactNode })
             institution_kind: m.institution_kind,
           })),
         };
-        setKnown(next);
-        saveJSON(STORAGE_KEYS.schoolWords, next);
+        setKnown((k) => (k?.userId === userId && k.runs ? { ...next, runs: k.runs } : next));
       })
       .catch(() => {}); // offline or server trouble: the saved answer stays
     return () => {
@@ -58,7 +61,17 @@ export function SchoolWordsProvider({ children }: { children: React.ReactNode })
     };
   }, [userId, role, isOnline]);
 
+  useEffect(() => {
+    if (!userId || !access) return;
+    setKnown((k) => ({ userId, memberships: k?.userId === userId ? k.memberships : [], runs }));
+  }, [userId, access, runs]);
+
+  useEffect(() => {
+    if (known) saveJSON(STORAGE_KEYS.schoolWords, known);
+  }, [known]);
+
   const memberships = known && known.userId === userId ? known.memberships : [];
-  const words = schoolWords(schoolKind(membershipForRole(memberships, role)));
+  const byRole = role === 'institution' && known && known.userId === userId && known.runs ? { institution_kind: known.runs } : null;
+  const words = schoolWords(schoolKind(byRole ?? membershipForRole(memberships, role)));
   return <SchoolWordsContext.Provider value={words}>{children}</SchoolWordsContext.Provider>;
 }

@@ -5,6 +5,7 @@ import { RoleGate } from '@/components/role-gate';
 import { PreviewBanner } from '@/components/preview-banner';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital } from '@/utils/school-words';
+import { Tutorial } from '@/components/tutorial/tutorial';
 
 const ICONS: Record<string, ZuriTabIcon> = {
   index: { outline: 'today-outline', filled: 'today' },
@@ -21,7 +22,7 @@ export default function LecturerTabsLayout() {
       <Tabs
         tabBar={(props) => (
           <>
-            <PreviewBanner edge="top" message={`Preview. Your school confirms ${words.teacher} accounts.`} />
+            <PreviewBanner edge="top" message={`Your school confirms ${words.teacher} accounts.`} />
             <ZuriBottomTabBar {...props} icons={ICONS} />
           </>
         )}
@@ -33,6 +34,7 @@ export default function LecturerTabsLayout() {
         <Tabs.Screen name="tools" options={{ title: 'Tools' }} />
         <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
       </Tabs>
+      <Tutorial role="lecturer" />
     </RoleGate>
   );
 }

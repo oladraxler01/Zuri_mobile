@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, Pressable, Platform, StatusBar, Alert, ActivityIndicator, type TextInputInstance } from 'react-native';
+import { View, Text, TextInput, Pressable, Platform,Alert, ActivityIndicator, type TextInputInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -171,7 +171,6 @@ export default function VerifyEmailScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       {/* Top App Bar */}
       <View style={styles.header}>

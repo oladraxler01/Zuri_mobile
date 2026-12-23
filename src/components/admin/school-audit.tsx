@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, ActivityIndicator } from 'react-native';
-import { UI } from '@/constants/zuri-ui';
 import { useInstitution } from '@/context/institution-context';
 import { Panel, ListRow, Divider } from '@/components/dashboard';
 import { EmptyState, ErrorState } from '@/components/states/state-view';
@@ -8,10 +7,12 @@ import { auditLabel, getSchoolAudit, type AuditEntryDTO } from '@/services/schoo
 import { formatLectureDate } from '@/utils/time';
 import { useSchoolWords } from '@/context/school-words-context';
 import { reword } from '@/utils/school-words';
+import { useTheme } from '@/theme';
 
 /** What the school's admins did, newest first (GET /academic/school/audit). */
 export function SchoolAudit() {
   const words = useSchoolWords();
+  const { colors } = useTheme();
   const { institutionId } = useInstitution();
   const [entries, setEntries] = useState<AuditEntryDTO[] | null>(null);
   const [error, setError] = useState('');
@@ -26,7 +27,7 @@ export function SchoolAudit() {
   useEffect(load, [load]);
 
   if (error) return <ErrorState message={reword(error, words)} onRetry={load} />;
-  if (!entries) return <ActivityIndicator color={UI.ink} style={{ marginVertical: 30 }} />;
+  if (!entries) return <ActivityIndicator color={colors.text} style={{ marginVertical: 30 }} />;
   if (!entries.length) return <EmptyState icon="list-outline" title="Nothing logged yet" message={`Approvals, staff ID checks, notices and ${words.course} hand-overs are recorded here.`} />;
 
   return (

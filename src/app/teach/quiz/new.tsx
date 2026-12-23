@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
@@ -13,10 +11,12 @@ import { lectureTitle } from '@/components/lecture/lecture-card';
 import { EmptyState } from '@/components/states/state-view';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital } from '@/utils/school-words';
+import { makeStyles } from '@/theme';
 
 /** Generate a quiz: pick a lecture or material; its questions become a draft to review. */
 export default function NewQuizScreen() {
   const words = useSchoolWords();
+  const styles = useStyles();
   const params = useLocalSearchParams<{ courseId?: string }>();
   const { courses, saveQuiz } = useLecturer();
   const { lectures } = useLectures();
@@ -85,6 +85,6 @@ export default function NewQuizScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  note: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, textAlign: 'center' },
-});
+const useStyles = makeStyles((t) => ({
+  note: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center' },
+}));

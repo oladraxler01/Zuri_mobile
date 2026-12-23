@@ -5,6 +5,7 @@ import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, HBarList, InfoNote } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
 import { AICostsPanel } from '@/components/admin/ai-costs-panel';
+import { SchoolReportPanel } from '@/components/admin/school-report-panel';
 import { SchoolState } from '@/components/admin/school-state';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital } from '@/utils/school-words';
@@ -12,7 +13,7 @@ import { capital } from '@/utils/school-words';
 /** School analytics: only figures the server has (enrolment, published work, AI cost). */
 export default function InstitutionAnalyticsScreen() {
   const words = useSchoolWords();
-  const { courses } = useInstitution();
+  const { courses, can } = useInstitution();
   const byEnrolment = [...courses].sort((a, b) => (b.enrolled_count || 0) - (a.enrolled_count || 0));
   const maxEnrolled = Math.max(1, ...courses.map((c) => c.enrolled_count || 0));
   const byPublished = [...courses].sort((a, b) => (b.published_items || 0) - (a.published_items || 0));
@@ -52,9 +53,11 @@ export default function InstitutionAnalyticsScreen() {
           <EmptyState compact icon="bar-chart-outline" title={`No ${words.courses} yet`} message={`Figures appear once your ${words.teachers} add the ${words.courses} they teach.`} />
         )}
 
-        <AICostsPanel />
+        {can('report.view') && <SchoolReportPanel />}
 
-        <InfoNote text="Mastery, engagement over time and system health for the whole school aren't available yet." />
+        {can('school.manage') && <AICostsPanel />}
+
+        <InfoNote text="Engagement over time and system health for the whole school aren't available yet." />
       </SchoolState>
     </ScreenShell>
   );

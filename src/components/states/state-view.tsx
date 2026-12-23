@@ -1,9 +1,8 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, Linking, Platform, type ViewStyle } from 'react-native';
+import { View, Text, Pressable, Linking, Platform, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import type { IoniconName } from '@/types/lecture';
+import { makeStyles, useTheme, type ColorName } from '@/theme';
 
 /**
  * One building block for every empty, error, permission and status screen,
@@ -12,11 +11,11 @@ import type { IoniconName } from '@/types/lecture';
 
 type Tone = 'neutral' | 'amber' | 'error' | 'success';
 
-const TONES: Record<Tone, { bg: string; fg: string }> = {
-  neutral: { bg: UI.cardMuted, fg: UI.inkSoft },
-  amber: { bg: UI.amberSoft, fg: UI.amber },
-  error: { bg: UI.errorSoft, fg: UI.error },
-  success: { bg: UI.successSoft, fg: UI.success },
+const TONES: Record<Tone, { bg: ColorName; fg: ColorName }> = {
+  neutral: { bg: 'surface-sunken', fg: 'text-muted' },
+  amber: { bg: 'tint', fg: 'on-tint' },
+  error: { bg: 'danger-container', fg: 'danger' },
+  success: { bg: 'success-container', fg: 'success' },
 };
 
 export interface StateAction {
@@ -49,11 +48,13 @@ export function StateView({
   style,
   children,
 }: StateViewProps) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const t = TONES[tone];
   return (
     <View style={[styles.wrap, compact ? styles.compact : styles.full, style]} accessibilityRole="summary">
-      <View style={[styles.icon, compact && styles.iconCompact, { backgroundColor: t.bg }]}>
-        <Ionicons name={icon} size={compact ? 22 : 30} color={t.fg} />
+      <View style={[styles.icon, compact && styles.iconCompact, { backgroundColor: colors[t.bg] }]}>
+        <Ionicons name={icon} size={compact ? 22 : 30} color={colors[t.fg]} />
       </View>
       <Text style={[styles.title, compact && styles.titleCompact]}>{title}</Text>
       {!!message && <Text style={styles.message}>{message}</Text>}
@@ -64,7 +65,7 @@ export function StateView({
           onPress={primary.onPress}
           accessibilityRole="button"
         >
-          {primary.icon && <Ionicons name={primary.icon} size={18} color="#fff" />}
+          {primary.icon && <Ionicons name={primary.icon} size={18} color={colors['on-primary']} />}
           <Text style={styles.primaryText}>{primary.label}</Text>
         </Pressable>
       )}
@@ -74,7 +75,7 @@ export function StateView({
           onPress={secondary.onPress}
           accessibilityRole="button"
         >
-          {secondary.icon && <Ionicons name={secondary.icon} size={18} color={UI.ink} />}
+          {secondary.icon && <Ionicons name={secondary.icon} size={18} color={colors.text} />}
           <Text style={styles.secondaryText}>{secondary.label}</Text>
         </Pressable>
       )}
@@ -141,6 +142,8 @@ export function PermissionState({
   skipLabel?: string;
   points?: { icon: IoniconName; text: string }[];
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const openSettings = () => Linking.openSettings().catch(() => {});
   return (
     <StateView
@@ -167,7 +170,7 @@ export function PermissionState({
         <View style={styles.points}>
           {points.map((p) => (
             <View key={p.text} style={styles.point}>
-              <Ionicons name={p.icon} size={18} color={UI.inkSoft} />
+              <Ionicons name={p.icon} size={18} color={colors['text-muted']} />
               <Text style={styles.pointText}>{p.text}</Text>
             </View>
           ))}
@@ -177,7 +180,7 @@ export function PermissionState({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   wrap: {
     alignItems: 'center',
     alignSelf: 'center',
@@ -185,103 +188,87 @@ const styles = StyleSheet.create({
     maxWidth: 440,
   },
   full: {
-    paddingHorizontal: 24,
+    paddingHorizontal: t.space[6],
     paddingVertical: 40,
   },
   compact: {
-    paddingHorizontal: 16,
-    paddingVertical: 24,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[6],
   },
   icon: {
     width: 72,
     height: 72,
-    borderRadius: 36,
+    borderRadius: t.radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 18,
+    marginBottom: t.space[5],
   },
   iconCompact: {
     width: 52,
     height: 52,
-    borderRadius: 26,
-    marginBottom: 12,
+    borderRadius: t.radius.full,
+    marginBottom: t.space[3],
   },
-  title: {
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 24,
-    lineHeight: 30,
-    color: UI.ink,
+  title: { ...t.type['title-1'],
+    color: t.colors.text,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: t.space[2],
   },
-  titleCompact: {
-    fontSize: 19,
-    lineHeight: 25,
+  titleCompact: { ...t.type['title-2'],
   },
-  message: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    lineHeight: 22,
-    color: UI.inkSoft,
+  message: { ...t.type.callout,
+    color: t.colors['text-muted'],
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: t.space[5],
   },
   points: {
     alignSelf: 'stretch',
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    marginBottom: 20,
-  },
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[2],
+    marginBottom: t.space[5],
+   boxShadow: t.shadows.card },
   point: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 8,
+    gap: t.space[3],
+    paddingVertical: t.space[2],
   },
-  pointText: {
+  pointText: { ...t.type.subhead,
     flex: 1,
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 14,
-    color: UI.ink,
+    color: t.colors.text,
   },
   primary: {
     alignSelf: 'stretch',
     height: 54,
-    borderRadius: 27,
-    backgroundColor: UI.ink,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    marginBottom: 10,
+    gap: t.space[3],
+    marginBottom: t.space[3],
   },
-  primaryText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 15,
-    color: '#fff',
+  primaryText: { ...t.type.subhead,
+    color: t.colors['on-primary'],
   },
   secondary: {
     alignSelf: 'stretch',
     height: 54,
-    borderRadius: 27,
+    borderRadius: t.radius.full,
     borderWidth: 1,
-    borderColor: UI.border,
+    borderColor: t.colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: t.space[3],
   },
-  secondaryText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 15,
-    color: UI.ink,
+  secondaryText: { ...t.type.subhead,
+    color: t.colors.text,
   },
   pressed: {
     opacity: 0.88,
     transform: [{ scale: 0.99 }],
   },
-});
+}));

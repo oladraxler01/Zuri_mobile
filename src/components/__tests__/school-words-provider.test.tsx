@@ -13,6 +13,8 @@ jest.mock('expo-file-system', () => ({ Directory: jest.fn(), Paths: {} }));
 jest.mock('@/context/session-context', () => ({ useSession: () => mockSession }));
 jest.mock('@/context/network-context', () => ({ useNetwork: () => ({ isOnline: mockOnline }) }));
 jest.mock('@/services/membership-api', () => ({ listMemberships: jest.fn() }));
+let mockAccess: object | null = null;
+jest.mock('@/services/access-api', () => ({ ...jest.requireActual('@/services/access-api'), useAccess: () => mockAccess }));
 const list = listMemberships as jest.Mock;
 
 const member = (over: object = {}) => ({ role: 'lecturer', status: 'active', institution_id: 's1', is_default: true, ...over });
@@ -28,6 +30,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockSession = { user: { id: 'u1' }, role: 'lecturer' };
   mockOnline = true;
+  mockAccess = null;
   list.mockReset();
 });
 
@@ -66,4 +69,20 @@ it('keeps the saved words when the server can’t answer, but never another acco
   await render(tree);
   await settle();
   expect(screen.getByText('lecturer')).toBeTruthy();
+});
+
+it('a principal whose school role isn’t a membership sees the school’s words, offline too', async () => {
+  mockSession = { user: { id: 'u1' }, role: 'institution' };
+  mockAccess = { children: 0, accounts: [{ type: 'school', institution_id: 's1', institution_kind: 'secondary', role: 'school_head', permissions: [] }] };
+  list.mockResolvedValue([]);
+  const first = await render(tree);
+  await waitFor(() => expect(screen.getByText('teacher')).toBeTruthy());
+  await settle();
+  expect(screen.getByText('teacher')).toBeTruthy();
+  await first.unmount();
+
+  mockAccess = null;
+  mockOnline = false;
+  await render(tree);
+  await waitFor(() => expect(screen.getByText('teacher')).toBeTruthy());
 });

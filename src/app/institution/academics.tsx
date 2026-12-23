@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
+import { View, Text, TextInput } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge, InfoNote } from '@/components/dashboard';
 import { Segmented } from '@/components/ui/chip';
@@ -13,6 +11,8 @@ import { SchoolState } from '@/components/admin/school-state';
 import { to12h } from '@/services/lecturer-api';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital } from '@/utils/school-words';
+import { addUnit } from '@/services/school-api';
+import { Button, Chip, TextField, makeStyles, useTheme } from '@/theme';
 
 type View_ = 'structure' | 'courses' | 'timetable';
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -42,7 +42,8 @@ export default function InstitutionAcademicsScreen() {
 
 function Structure() {
   const words = useSchoolWords();
-  const { hierarchy } = useInstitution();
+  const styles = useStyles();
+  const { hierarchy, can } = useInstitution();
   const faculties = hierarchy?.faculties ?? [];
   const departments = faculties.flatMap((f) => f.departments);
   const programmes = departments.flatMap((d) => d.programs ?? []);
@@ -60,6 +61,8 @@ function Structure() {
         <Divider />
         <ListRow icon="person-outline" title={`${capital(words.teacher)} overview`} subtitle="Who teaches what, staff ID checks" onPress={() => router.push('/admin/lecturers' as Href)} />
       </Panel>
+
+      {can('school.manage') && <AddUnit />}
 
       {faculties.length ? (
         faculties.map((f) => (
@@ -87,8 +90,51 @@ function Structure() {
   );
 }
 
+/** The administrator adds a faculty, or a department in one, so deans and heads can be given it. */
+function AddUnit() {
+  const words = useSchoolWords();
+  const { hierarchy, institutionId, reload } = useInstitution();
+  const faculties = hierarchy?.faculties ?? [];
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [faculty, setFaculty] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const save = async () => {
+    setBusy(true);
+    setProblem('');
+    try {
+      await addUnit(institutionId!, name.trim(), faculty || undefined);
+      setName('');
+      setOpen(false);
+      await reload();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'Couldn’t add it. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!open) return <Button variant="tonal" icon="add-outline" label={`Add a ${words.faculty} or department`} onPress={() => setOpen(true)} />;
+  return (
+    <Panel title={`Add a ${words.faculty} or department`} action={{ label: 'Cancel', onPress: () => setOpen(false) }}>
+      <View style={{ gap: 12 }}>
+        <TextField label="Name" value={name} onChangeText={setName} placeholder={words.departmentExample} maxLength={200} error={problem || undefined} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Chip role="radio" label={`A new ${words.faculty}`} selected={!faculty} onPress={() => setFaculty('')} />
+          {faculties.map((f) => (
+            <Chip key={f.id} role="radio" label={`Department in ${f.name}`} selected={faculty === f.id} onPress={() => setFaculty(f.id)} />
+          ))}
+        </View>
+        <Button label="Add" loading={busy} disabled={!name.trim()} onPress={save} />
+      </View>
+    </Panel>
+  );
+}
+
 function Courses() {
   const words = useSchoolWords();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { courses } = useInstitution();
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -100,8 +146,8 @@ function Courses() {
   return (
     <Panel title={`${capital(words.courses)} taught`} subtitle={`${courses.length} on Zuri · tap to manage`}>
       <View style={styles.search}>
-        <Ionicons name="search" size={16} color={UI.muted} />
-        <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder={`Find a ${words.course}, code or ${words.teacher}`} placeholderTextColor={UI.muted} />
+        <Ionicons name="search" size={16} color={colors['text-subtle']} />
+        <TextInput style={styles.searchInput} value={query} onChangeText={setQuery} placeholder={`Find a ${words.course}, code or ${words.teacher}`} placeholderTextColor={colors['text-subtle']} />
       </View>
       {list.length ? (
         list.map((c, i) => (
@@ -159,8 +205,8 @@ function Timetable() {
   );
 }
 
-const styles = StyleSheet.create({
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: UI.border, borderRadius: 12, paddingHorizontal: 12, height: 44, marginBottom: 8 },
-  searchInput: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.ink },
-});
+const useStyles = makeStyles((t) => ({
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'] },
+  search: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[3], height: 44, marginBottom: t.space[2] },
+  searchInput: { ...t.type.footnote, flex: 1, color: t.colors.text },
+}));

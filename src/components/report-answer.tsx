@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
-import { Modal, View, Text, Pressable, TextInput, StyleSheet, ActivityIndicator } from 'react-native';
+import { Modal, View, Text, Pressable, TextInput, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { REPORT_REASONS, reportAiAnswer, type ReportReason, type ReportSurface } from '@/services/report-api';
+import { makeStyles, useTheme } from '@/theme';
 
 /**
  * A small "Report" link under an AI answer. Opens a sheet to pick a reason and
  * add a note, then sends it to the server. The answer itself stays on screen.
  */
 export function ReportAnswer({ text, surface, refId }: { text: string; surface: ReportSurface; refId?: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
@@ -47,7 +48,7 @@ export function ReportAnswer({ text, surface, refId }: { text: string; surface: 
         accessibilityLabel={sent ? 'Answer reported' : 'Report this answer'}
         hitSlop={8}
       >
-        <Ionicons name={sent ? 'checkmark' : 'flag-outline'} size={13} color={UI.muted} />
+        <Ionicons name={sent ? 'checkmark' : 'flag-outline'} size={13} color={colors['text-subtle']} />
         <Text style={styles.linkText}>{sent ? 'Reported' : 'Report'}</Text>
       </Pressable>
 
@@ -86,7 +87,7 @@ export function ReportAnswer({ text, surface, refId }: { text: string; surface: 
                   value={note}
                   onChangeText={setNote}
                   placeholder="Tell us more (optional)"
-                  placeholderTextColor={UI.muted}
+                  placeholderTextColor={colors['text-subtle']}
                   multiline
                   maxLength={1000}
                 />
@@ -97,7 +98,7 @@ export function ReportAnswer({ text, surface, refId }: { text: string; surface: 
                   disabled={!reason || busy}
                   accessibilityRole="button"
                 >
-                  {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Send report</Text>}
+                  {busy ? <ActivityIndicator color={colors['on-primary']} /> : <Text style={styles.primaryText}>Send report</Text>}
                 </Pressable>
                 <Pressable style={styles.cancel} onPress={close} accessibilityRole="button">
                   <Text style={styles.cancelText}>Cancel</Text>
@@ -111,34 +112,32 @@ export function ReportAnswer({ text, surface, refId }: { text: string; surface: 
   );
 }
 
-const styles = StyleSheet.create({
-  link: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 8, minHeight: 24 },
-  linkText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: UI.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 36, gap: 10 },
-  title: { fontFamily: ZuriFonts.headlineMd, fontSize: 22, color: UI.ink },
-  message: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 22, color: UI.inkSoft },
-  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 4 },
-  reason: { paddingHorizontal: 14, minHeight: 40, justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: UI.border },
-  reasonOn: { backgroundColor: UI.ink, borderColor: UI.ink },
-  reasonText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink },
-  reasonTextOn: { color: '#fff' },
-  input: {
+const useStyles = makeStyles((t) => ({
+  link: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], alignSelf: 'flex-start', marginTop: t.space[2], minHeight: 24 },
+  linkText: { ...t.type.caption, color: t.colors['text-subtle'] },
+  backdrop: { flex: 1, backgroundColor: t.colors.scrim, justifyContent: 'flex-end' },
+  sheet: { backgroundColor: t.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: t.space[6], paddingBottom: t.space[8], gap: t.space[3] },
+  title: { ...t.type['title-2'], color: t.colors.text },
+  message: { ...t.type.callout, color: t.colors['text-muted'] },
+  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], marginVertical: t.space[1] },
+  reason: { paddingHorizontal: t.space[4], minHeight: 40, justifyContent: 'center', borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border },
+  reasonOn: { backgroundColor: t.colors.primary, borderColor: t.colors.primary },
+  reasonText: { ...t.type.subhead, color: t.colors.text },
+  reasonTextOn: { color: t.colors['on-primary'] },
+  input: { ...t.type.callout,
     minHeight: 80,
-    borderRadius: 14,
+    borderRadius: t.radius.md,
     borderWidth: 1,
-    borderColor: UI.border,
-    backgroundColor: UI.cardMuted,
-    padding: 12,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    color: UI.ink,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-sunken'],
+    padding: t.space[3],
+    color: t.colors.text,
     textAlignVertical: 'top',
   },
-  error: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, color: UI.error },
-  primary: { height: 52, borderRadius: 26, backgroundColor: UI.ink, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  error: { ...t.type.footnote, color: t.colors.danger },
+  primary: { height: 52, borderRadius: t.radius.md, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: t.space[1] },
   disabled: { opacity: 0.5 },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-  cancel: { height: 52, borderRadius: 26, borderWidth: 1, borderColor: UI.border, alignItems: 'center', justifyContent: 'center' },
-  cancelText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-});
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  cancel: { height: 52, borderRadius: t.radius.full, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center' },
+  cancelText: { ...t.type.subhead, color: t.colors.text },
+}));

@@ -800,9 +800,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.space[12],
     paddingHorizontal: t.space[5],
     borderRadius: t.radius.lg,
-    backgroundColor: t.colors['surface-raised'],
-    borderWidth: 1,
-    borderColor: t.colors.border,
+    backgroundColor: t.colors['surface-raised'], boxShadow: t.shadows.card
   },
   callout: {
     flexDirection: 'row',
@@ -818,9 +816,7 @@ const useStyles = makeStyles((t) => ({
   list: {
     borderRadius: t.radius.md,
     backgroundColor: t.colors['surface-raised'],
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    overflow: 'hidden',
+    overflow: 'hidden', boxShadow: t.shadows.card
   },
   emptyBox: { padding: t.space[6] },
   row: { flexDirection: 'row', alignItems: 'flex-start' },

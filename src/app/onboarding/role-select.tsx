@@ -4,7 +4,6 @@ import {
   Text,
   Pressable,
   ScrollView,
-  StatusBar,
   Alert,
   ActivityIndicator,
 } from 'react-native';
@@ -14,13 +13,14 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useSession, ROLE_HOME } from '@/context/session-context';
-import { isLecturerRole, isSchoolAdminRole, roleFromServer } from '@/services/account-role';
+import { refreshAccess } from '@/services/access-api';
+import { isLecturerRole, isSchoolAdminRole, openableRoles, roleFromServer } from '@/services/account-role';
 import { listMemberships, requestLecturerRole, serverInstitutionFor } from '@/services/membership-api';
 import { makeStyles, useTheme } from '@/theme';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital, reword, type SchoolWords } from '@/utils/school-words';
 
-type RoleType = 'student' | 'lecturer' | 'school-board';
+type RoleType = 'student' | 'lecturer' | 'school-board' | 'parent';
 
 interface RoleOption {
   id: RoleType;
@@ -44,11 +44,23 @@ const roleOptions = (words: SchoolWords): RoleOption[] => [
   },
   {
     id: 'school-board',
-    title: words.schoolHead,
-    description: 'Oversee academic performance and institutional analytics.',
+    title: 'School leader or staff',
+    description: words.leaders,
     icon: 'business',
   },
+  {
+    id: 'parent',
+    title: 'Parent or guardian',
+    description: `Follow your child’s ${words.courses}, deadlines and study days.`,
+    icon: 'people',
+  },
 ];
+
+async function hasSchoolRole(userRole?: string | null): Promise<boolean> {
+  const access = await refreshAccess();
+  if (access) return openableRoles(access).includes('institution');
+  return roleFromServer(userRole, await listMemberships()) === 'institution';
+}
 
 export default function RoleSelectScreen() {
   const words = useSchoolWords();
@@ -61,23 +73,23 @@ export default function RoleSelectScreen() {
 
   const [selectedRole, setSelectedRole] = useState<RoleType>('student');
   const [busy, setBusy] = useState(false);
-  // School Board is only for accounts the server lists as a school admin:
-  // the account's own role, or an active admin membership.
+  // The school app only opens for accounts the server lists a school role for:
+  // the account's own role, an admin membership, or a role the school gave.
   const [schoolAdmin, setSchoolAdmin] = useState(isSchoolAdminRole(user?.role));
 
   useEffect(() => {
     if (!user || isSchoolAdminRole(user.role)) return;
     let alive = true;
-    listMemberships()
-      .then((ms) => alive && setSchoolAdmin(roleFromServer(user.role, ms) === 'institution'))
-      // Memberships unreadable (offline): School Board stays hidden, the safe side.
+    hasSchoolRole(user.role)
+      .then((yes) => alive && yes && setSchoolAdmin(true))
+      // Offline: asked again when they choose it.
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, [user]);
 
-  const roles = roleOptions(words).filter((r) => r.id !== 'school-board' || schoolAdmin);
+  const roles = roleOptions(words);
 
   if (!fontsLoaded) {
     return <View style={styles.container} />;
@@ -108,9 +120,31 @@ export default function RoleSelectScreen() {
       await requestLecturerAccess();
       return;
     }
-    // School Board is only listed for accounts the server calls a school admin.
-    completeOnboarding('institution');
-    router.replace(ROLE_HOME.institution);
+    if (selectedRole === 'parent') {
+      router.push('/parent/link' as Href);
+      return;
+    }
+    await openSchool();
+  };
+
+  // Nobody makes themselves a dean: the school's administrator gives the role, by email.
+  const openSchool = async () => {
+    setBusy(true);
+    try {
+      if (schoolAdmin || (user && (await hasSchoolRole(user.role)))) {
+        completeOnboarding('institution');
+        router.replace(ROLE_HOME.institution);
+        return;
+      }
+      Alert.alert(
+        'Your school hasn’t added you yet',
+        `Ask your school’s administrator to add ${user?.email || 'your email'} in Zuri under Roles, then choose this again. If your school isn’t on Zuri, write to support@zurilearn.com.`
+      );
+    } catch {
+      Alert.alert('Couldn’t check your role', 'Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const openLecturerPreview = () => {
@@ -149,7 +183,6 @@ export default function RoleSelectScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       {/* Top App Bar */}
       <View style={styles.header}>

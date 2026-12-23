@@ -42,6 +42,11 @@ export function formatLectureDate(iso: string, now = new Date()): string {
   return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
+/** "Tue, 9 Sep" for any day, past or coming. */
+export function dayLabel(iso: string): string {
+  return new Date(iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
 /** Parse "09:00 AM" → minutes after midnight. */
 export function parseTimeOfDay(value: string): number {
   const match = value.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);

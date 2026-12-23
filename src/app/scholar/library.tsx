@@ -5,10 +5,14 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useResearch } from '@/context/research-context';
 import { useMaterials } from '@/context/materials-context';
-import { ED, EdPage, Masthead, Rule, PaperRow, edStyles } from '@/components/research/editorial';
+import { EdPage, Masthead, Rule, PaperRow, useEdStyles } from '@/components/research/editorial';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Research library: saved papers, every paper in your projects, and your own reading material. */
 export default function ResearchLibraryScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
   const research = useResearch();
   const { materials } = useMaterials();
   const [view, setView] = useState<'saved' | 'all' | 'documents' | 'archived'>('saved');
@@ -34,11 +38,11 @@ export default function ResearchLibraryScreen() {
       <View style={styles.tabs}>
         {VIEWS.map((v) => (
           <Pressable key={v.key} style={[edStyles.tag, view === v.key && edStyles.tagOn]} onPress={() => setView(v.key)}>
-            <Text style={[edStyles.tagText, view === v.key && { color: ED.paper }]}>{v.label}</Text>
+            <Text style={[edStyles.tagText, view === v.key && { color: colors.surface }]}>{v.label}</Text>
           </Pressable>
         ))}
       </View>
-      <TextInput style={[edStyles.input, { fontSize: 16 }]} value={query} onChangeText={setQuery} placeholder="Filter by title or author" placeholderTextColor={ED.muted} />
+      <TextInput style={[edStyles.input, { fontSize: 16 }]} value={query} onChangeText={setQuery} placeholder="Filter by title or author" placeholderTextColor={colors['text-subtle']} />
       <Rule heavy />
 
       {view === 'saved' &&
@@ -49,7 +53,7 @@ export default function ResearchLibraryScreen() {
               paper={p}
               right={
                 <Pressable onPress={() => research.toggleSaved(p)} hitSlop={10} accessibilityLabel="Unsave">
-                  <Ionicons name="bookmark" size={20} color={ED.accent} />
+                  <Ionicons name="bookmark" size={20} color={colors['accent-text']} />
                 </Pressable>
               }
             />
@@ -84,8 +88,8 @@ export default function ResearchLibraryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  doc: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: 4 },
-  docTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 18, color: ED.ink },
-});
+  doc: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border, gap: 4 },
+  docTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 18, color: t.colors.text },
+}));

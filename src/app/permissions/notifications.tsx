@@ -1,23 +1,24 @@
 import { useEffect, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { PermissionState } from '@/components/states/state-view';
 import { LoadingState } from '@/components/states/loading';
-import { UI } from '@/constants/zuri-ui';
 import { useAcademic } from '@/context/academic-context';
 import {
   getNotificationPermission,
   requestNotificationPermission,
   type NotificationPermission,
 } from '@/services/notifications';
+import { makeStyles } from '@/theme';
 
 /**
  * Notification permission step. Shown at the end of student onboarding
  * (?next=/(tabs)) and from Preferences when reminders are off.
  */
 export default function NotificationPermissionScreen() {
+  const styles = useStyles();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { state, updatePreferences } = useAcademic();
   const [perm, setPerm] = useState<NotificationPermission | null>(null);
@@ -93,7 +94,7 @@ export default function NotificationPermissionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
   center: { flex: 1, justifyContent: 'center' },
-});
+}));

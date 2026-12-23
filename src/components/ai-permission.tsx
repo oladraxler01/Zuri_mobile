@@ -20,7 +20,7 @@ type Allowed = Record<string, string>;
 export function AIPermission() {
   const styles = useStyles();
   const router = useRouter();
-  const { user, hydrated, signOut } = useSession();
+  const { user, role, hydrated, signOut } = useSession();
   // The account the saved answer was read for, so switching accounts asks again.
   const words = useSchoolWords();
   const [checked, setChecked] = useState<{ id: string; allowed: boolean } | null>(null);
@@ -37,7 +37,8 @@ export function AIPermission() {
     };
   }, [hydrated, id]);
 
-  if (!id || checked?.id !== id || checked.allowed) return null;
+  // The parent app sends nothing to AI. Opening another app from it asks then.
+  if (!id || role === 'parent' || checked?.id !== id || checked.allowed) return null;
 
   const allow = async () => {
     setChecked({ id, allowed: true });

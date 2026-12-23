@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, Alert, StyleSheet } from 'react-native';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { View, Text, Pressable, Alert } from 'react-native';
 import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, Divider, StatusBadge } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
@@ -9,6 +7,7 @@ import { SchoolState } from '@/components/admin/school-state';
 import { lecturerLabel } from '@/services/school-api';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital, reword } from '@/utils/school-words';
+import { Button, makeStyles } from '@/theme';
 
 const BADGE = {
   verified: { status: 'good', label: 'Verified' },
@@ -19,7 +18,8 @@ const BADGE = {
 /** The school's active lecturers on Zuri, what they teach, and staff ID checks. */
 export default function LecturerOverviewScreen() {
   const words = useSchoolWords();
-  const { lecturers, courses, setVerified, requests, decideRequest } = useInstitution();
+  const styles = useStyles();
+  const { lecturers, courses, setVerified, requests, decideRequest, can } = useInstitution();
   const [busy, setBusy] = useState<string | null>(null);
   const verified = lecturers.filter((l) => l.verification === 'verified').length;
   const pending = lecturers.filter((l) => l.verification === 'pending').length;
@@ -69,12 +69,8 @@ export default function LecturerOverviewScreen() {
                   </View>
                 </View>
                 <View style={styles.actions}>
-                  <Pressable style={[styles.btnDark, busy === r.user_id && { opacity: 0.5 }]} disabled={busy === r.user_id} onPress={() => decide(r.user_id, true)}>
-                    <Text style={styles.btnDarkText}>Approve</Text>
-                  </Pressable>
-                  <Pressable style={[styles.btn, busy === r.user_id && { opacity: 0.5 }]} disabled={busy === r.user_id} onPress={() => decide(r.user_id, false)}>
-                    <Text style={styles.btnText}>Decline</Text>
-                  </Pressable>
+                  <Button size="sm" label="Approve" disabled={busy === r.user_id} onPress={() => decide(r.user_id, true)} />
+                  <Button size="sm" variant="text" label="Decline" disabled={busy === r.user_id} onPress={() => decide(r.user_id, false)} />
                 </View>
               </View>
             ))}
@@ -98,7 +94,7 @@ export default function LecturerOverviewScreen() {
                     </View>
                     <StatusBadge status={b.status} label={b.label} />
                   </View>
-                  {l.verification !== 'unverified' && (
+                  {can('staff.approve') && l.verification !== 'unverified' && (
                     <Pressable
                       style={[styles.btn, busy === l.user_id && { opacity: 0.5 }]}
                       disabled={busy === l.user_id}
@@ -119,13 +115,11 @@ export default function LecturerOverviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  name: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  sub: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-  btn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: UI.border, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, marginBottom: 10 },
-  btnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink },
-  actions: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  btnDark: { backgroundColor: UI.ink, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7 },
-  btnDarkText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: '#fff' },
-});
+const useStyles = makeStyles((t) => ({
+  row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] },
+  name: { ...t.type.subhead, color: t.colors.text },
+  sub: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
+  btn: { alignSelf: 'flex-start', borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[4], paddingVertical: t.space[2], marginBottom: t.space[3] },
+  btnText: { ...t.type.caption, color: t.colors.text },
+  actions: { flexDirection: 'row', gap: t.space[2], marginBottom: t.space[3] },
+}));

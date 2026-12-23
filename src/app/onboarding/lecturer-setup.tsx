@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, StatusBar, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView,Platform } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useLecturer, type TaughtCourse } from '@/context/lecturer-context';
+import { requestTutorial } from '@/components/tutorial/tutorial-store';
 import { useSession } from '@/context/session-context';
 import { Chip } from '@/components/ui/chip';
 import { StateView } from '@/components/states/state-view';
@@ -23,7 +24,7 @@ export default function LecturerSetupScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const lecturer = useLecturer();
-  const { completeOnboarding } = useSession();
+  const { completeOnboarding, user } = useSession();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [error, setError] = useState('');
 
@@ -75,6 +76,7 @@ export default function LecturerSetupScreen() {
   const finish = () => {
     lecturer.updateProfile({ onboarded: true });
     completeOnboarding('lecturer');
+    requestTutorial(user?.id);
     router.replace('/lecturer' as Href);
   };
 
@@ -99,7 +101,6 @@ export default function LecturerSetupScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable
           onPress={() => (step === 1 ? router.back() : setStep(1))}

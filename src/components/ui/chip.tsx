@@ -1,9 +1,8 @@
 import React from 'react';
-import { Pressable, Text, StyleSheet, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import type { IoniconName } from '@/types/lecture';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Selectable pill used for filters and pickers. */
 export function Chip({
@@ -17,6 +16,8 @@ export function Chip({
   onPress: () => void;
   icon?: IoniconName;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -24,8 +25,8 @@ export function Chip({
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
     >
-      {icon && <Ionicons name={icon} size={14} color={on ? '#fff' : UI.ink} />}
-      <Text style={[styles.text, on && { color: '#fff' }]}>{label}</Text>
+      {icon && <Ionicons name={icon} size={16} color={on ? colors['on-primary'] : colors.text} />}
+      <Text style={[styles.text, on && { color: colors['on-primary'] }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -40,6 +41,8 @@ export function Segmented<T extends string>({
   value: T;
   onChange: (key: T) => void;
 }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.segment} accessibilityRole="tablist">
       {options.map((o) => (
@@ -50,46 +53,42 @@ export function Segmented<T extends string>({
           accessibilityRole="tab"
           accessibilityState={{ selected: value === o.key }}
         >
-          <Text style={[styles.segText, value === o.key && { color: UI.ink }]}>{o.label}</Text>
+          <Text style={[styles.segText, value === o.key && { color: colors.text }]}>{o.label}</Text>
         </Pressable>
       ))}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: t.space[2],
     borderWidth: 1,
-    borderColor: UI.border,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: UI.card,
+    borderColor: t.colors.border,
+    borderRadius: t.radius.full,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[2],
+    backgroundColor: t.colors['surface-raised'],
   },
-  on: { backgroundColor: UI.ink, borderColor: UI.ink },
-  text: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.ink },
+  on: { backgroundColor: t.colors.primary },
+  text: { ...t.type.subhead, color: t.colors.text },
   segment: {
     flexDirection: 'row',
-    backgroundColor: UI.cardMuted,
-    borderRadius: 12,
-    padding: 3,
+    backgroundColor: t.colors['surface-sunken'],
+    borderRadius: t.radius.lg,
+    padding: t.space[1],
   },
   segItem: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingVertical: t.space[2],
+    borderRadius: t.radius.md,
   },
   segOn: {
-    backgroundColor: UI.card,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
+    backgroundColor: t.colors['surface-raised'],
+    boxShadow: t.shadows.card,
   },
-  segText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.muted },
-});
+  segText: { ...t.type.subhead, color: t.colors['text-subtle'] },
+}));

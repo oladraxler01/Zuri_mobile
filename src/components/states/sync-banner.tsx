@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useNetwork } from '@/context/network-context';
 import { onSyncStatusChange, syncSummary, type SyncSummary } from '@/services/phase3/status';
+import { makeStyles, useTheme } from '@/theme';
 
 /** A save that finishes within this long is never shown, so a normal save doesn't flash a banner. */
 export const SHOW_AFTER_MS = 6000;
@@ -22,6 +22,8 @@ export const SAVED_TEXT = 'All changes saved';
  * OfflineBanner's job.
  */
 export function SyncBanner() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { isOnline } = useNetwork();
   const insets = useSafeAreaInsets();
   const [summary, setSummary] = useState<SyncSummary>(() => syncSummary());
@@ -69,13 +71,13 @@ export function SyncBanner() {
       accessibilityLiveRegion="polite"
       testID="sync-banner"
     >
-      <Ionicons name={saved ? 'cloud-done-outline' : 'cloud-upload-outline'} size={16} color="#fff" />
+      <Ionicons name={saved ? 'cloud-done-outline' : 'cloud-upload-outline'} size={16} color={colors['text-on-inverse']} />
       <Text style={styles.text}>{phase === 'hidden' ? '' : saved ? SAVED_TEXT : SAVING_TEXT}</Text>
     </Animated.View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   banner: {
     position: 'absolute',
     top: 0,
@@ -85,18 +87,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-    backgroundColor: '#1f3a5f',
+    gap: t.space[2],
+    paddingHorizontal: t.space[4],
+    paddingBottom: t.space[3],
+    backgroundColor: t.colors['surface-inverse'],
   },
   saved: {
-    backgroundColor: '#2f6b3a',
+    backgroundColor: t.colors.success,
   },
-  text: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 13,
-    color: '#fff',
+  text: { ...t.type.caption,
+    color: t.colors['text-on-inverse'],
     flexShrink: 1,
   },
-});
+}));

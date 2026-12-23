@@ -118,10 +118,8 @@ const useStyles = makeStyles((t) => ({
   card: {
     backgroundColor: t.colors['surface-raised'],
     borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border,
     padding: t.space[4],
-    gap: t.space[2],
+    gap: t.space[2], boxShadow: t.shadows.card
   },
   cardTitle: { ...t.type.headline, color: t.colors.text },
   classHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

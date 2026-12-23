@@ -28,8 +28,7 @@ import { OnboardingStatusSync } from '@/components/onboarding-status-sync';
 import { SyncBanner } from '@/components/states/sync-banner';
 import { UpdateBanner } from '@/components/update-banner';
 import { StateView } from '@/components/states/state-view';
-import { UI } from '@/constants/zuri-ui';
-import { ThemeProvider } from '@/theme';
+import { ThemeProvider, useTheme } from '@/theme';
 import { initMonitoring, reportError, withMonitoring } from '@/services/monitoring';
 
 // Keep the native launch screen up until fonts and saved data are ready,
@@ -81,6 +80,7 @@ function AppShell() {
   const [fontsLoaded, fontError] = useZuriFonts();
   const session = useSession();
   const academic = useAcademic();
+  const { colors } = useTheme();
   const ready = (fontsLoaded || !!fontError) && session.hydrated && academic.hydrated;
 
   useEffect(() => {
@@ -90,15 +90,15 @@ function AppShell() {
   // The window behind every screen shows during screen changes. Left unset, it's black
   // on phones in dark mode, so screens flashed black when opening (BUG-011).
   useEffect(() => {
-    SystemUI.setBackgroundColorAsync(UI.bg).catch(() => {});
-  }, []);
+    SystemUI.setBackgroundColorAsync(colors.surface).catch(() => {});
+  }, [colors.surface]);
 
   if (!ready) return null;
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: colors.surface }]}>
       <ShareQueueSync />
-      <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: UI.bg } }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.surface } }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="(tabs)" />
@@ -109,6 +109,10 @@ function AppShell() {
           options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: false }}
         />
         <Stack.Screen name="lecture/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="companion/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="companion/check-in" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="companion/school" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="companion/week" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="lectures" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="course/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="upcoming-lecture" options={{ animation: 'slide_from_right' }} />
@@ -137,6 +141,8 @@ function AppShell() {
         <Stack.Screen name="recommendation/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="teach" />
         <Stack.Screen name="admin" />
+        <Stack.Screen name="parent" />
+        <Stack.Screen name="accounts" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="billing/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="billing/done" options={{ animation: 'none' }} />
         <Stack.Screen name="sso-callback" options={{ animation: 'none' }} />
@@ -162,8 +168,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
     reportError(error);
   }, [error]);
 
+  const { colors } = useTheme();
   return (
-    <View style={[styles.root, styles.center]}>
+    <View style={[styles.root, styles.center, { backgroundColor: colors.surface }]}>
       <StateView
         tone="error"
         icon="bug-outline"
@@ -178,7 +185,6 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: UI.bg,
   },
   center: {
     justifyContent: 'center',

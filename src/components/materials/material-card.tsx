@@ -1,13 +1,12 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { FEATURES } from '@/constants/features';
 import { MATERIAL_CATEGORIES, type Material } from '@/types/material';
 import type { IoniconName } from '@/types/lecture';
+import { makeStyles, useTheme } from '@/theme';
 
 export function fileIcon(m: Pick<Material, 'name' | 'mimeType'>): IoniconName {
   const n = m.name.toLowerCase();
@@ -31,12 +30,14 @@ export function categoryLabel(key: Material['category']) {
 }
 
 function StatusLine({ m }: { m: Material }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   if (m.status === 'ready') return null;
   const map: Record<string, { text: string; color: string; icon: IoniconName }> = {
-    waiting: { text: 'Waiting for internet', color: UI.inkSoft, icon: 'cloud-offline-outline' },
-    uploading: { text: `Uploading ${Math.round(Number(m.progress ?? 0) * 100)}%`, color: UI.amber, icon: 'sync' },
-    processing: { text: 'Reading the document…', color: UI.amber, icon: 'sync' },
-    failed: { text: 'Couldn’t process · tap to retry', color: UI.error, icon: 'alert-circle' },
+    waiting: { text: 'Waiting for internet', color: colors['text-muted'], icon: 'cloud-offline-outline' },
+    uploading: { text: `Uploading ${Math.round(Number(m.progress ?? 0) * 100)}%`, color: colors['accent-text'], icon: 'sync' },
+    processing: { text: 'Reading the document…', color: colors['accent-text'], icon: 'sync' },
+    failed: { text: 'Couldn’t process · tap to retry', color: colors.danger, icon: 'alert-circle' },
   };
   const s = map[m.status];
   return (
@@ -48,6 +49,8 @@ function StatusLine({ m }: { m: Material }) {
 }
 
 export function MaterialCard({ m, showCourse = true }: { m: Material; showCourse?: boolean }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
@@ -56,7 +59,7 @@ export function MaterialCard({ m, showCourse = true }: { m: Material; showCourse
       accessibilityLabel={m.analysis?.title ?? m.name}
     >
       <View style={styles.icon}>
-        <Ionicons name={fileIcon(m)} size={20} color={UI.ink} />
+        <Ionicons name={fileIcon(m)} size={20} color={colors.text} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.eyebrow}>
@@ -71,36 +74,34 @@ export function MaterialCard({ m, showCourse = true }: { m: Material; showCourse
         </Text>
         <StatusLine m={m} />
       </View>
-      {m.pinned && <Ionicons name="bookmark" size={16} color={UI.amber} />}
-      {FEATURES.classmates && m.visibility === 'course' && <Ionicons name="people-outline" size={16} color={UI.muted} />}
+      {m.pinned && <Ionicons name="bookmark" size={16} color={colors['accent-text']} />}
+      {FEATURES.classmates && m.visibility === 'course' && <Ionicons name="people-outline" size={16} color={colors['text-subtle']} />}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 16,
-  },
+    gap: t.space[4],
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[4],
+   boxShadow: t.shadows.card },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   icon: {
     width: 42,
     height: 48,
-    borderRadius: 10,
-    backgroundColor: UI.amberSoft,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.tint,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-start',
   },
-  eyebrow: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 0.8, color: UI.amber, marginBottom: 2 },
-  title: { fontFamily: ZuriFonts.bodyMedium, fontSize: 15, lineHeight: 21, color: UI.ink },
-  meta: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted, marginTop: 2 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
-  statusText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11 },
-});
+  eyebrow: { ...t.type.eyebrow, color: t.colors['accent-text'], marginBottom: 2 },
+  title: { ...t.type.subhead, color: t.colors.text },
+  meta: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], marginTop: t.space[2] },
+  statusText: { ...t.type.caption, },
+}));

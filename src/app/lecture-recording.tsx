@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, StatusBar, ActivityIndicator, Platform, type ScrollViewInstance } from 'react-native';
+import { View, Text, Pressable, ScrollView,ActivityIndicator, Platform, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { setRecordingBusy } from '@/services/recording/busy';
+import { noteRecordingStarted } from '@/services/companion';
 import { useRouter, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,8 +16,6 @@ import {
   requestRecordingPermissionsAsync,
   type RecordingOptions,
 } from 'expo-audio';
-import { ZuriColors, ZuriFonts, ZuriSpacing } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useAcademic, type CourseItem } from '@/context/academic-context';
 import { useSession } from '@/context/session-context';
@@ -31,6 +30,7 @@ import { liveTranscriptionAvailable, useLiveTranscript } from '@/hooks/use-live-
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital } from '@/utils/school-words';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Voice-optimised settings from AUDIO_PROCESSING_SPEC.md: 16 kHz mono AAC, 64 kbps. */
 const LECTURE_RECORDING: RecordingOptions = {
@@ -48,6 +48,8 @@ type Phase = 'checking' | 'needs-permission' | 'denied' | 'ready' | 'recording' 
 
 export default function LectureRecordingScreen() {
   const words = useSchoolWords();
+  const styles = useStyles();
+  const { colors } = useTheme();
   const router = useRouter();
   const navigation = useNavigation();
   // quick=1: the Record button. Starts at once; the course can be chosen now or later.
@@ -231,6 +233,11 @@ export default function LectureRecordingScreen() {
     }
   };
 
+  // Recording a class answers "is it holding?".
+  useEffect(() => {
+    if (phase === 'recording' && !isLecturer) noteRecordingStarted(state.timetable, params.courseId);
+  }, [phase, isLecturer, state.timetable, params.courseId]);
+
   // Quick record: start as soon as the microphone is allowed.
   const autoStarted = useRef(false);
   useEffect(() => {
@@ -394,7 +401,7 @@ export default function LectureRecordingScreen() {
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={c ? c.code : 'Choose later'}
               >
-                <Text style={[styles.courseChipText, on && { color: '#fff' }]}>{c ? c.code : 'Later'}</Text>
+                <Text style={[styles.courseChipText, on && { color: colors['on-primary'] }]}>{c ? c.code : 'Later'}</Text>
               </Pressable>
             );
           })}
@@ -410,11 +417,10 @@ export default function LectureRecordingScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
 
       <View style={styles.topBar}>
         <Pressable style={styles.closeBtn} onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
-          <Ionicons name="chevron-down" size={26} color={ZuriColors.primary} />
+          <Ionicons name="chevron-down" size={26} color={colors.text} />
         </Pressable>
         <Text style={styles.topBarTitle}>{capital(words.lecture)} Capture</Text>
         <View style={styles.spacer} />
@@ -429,8 +435,8 @@ export default function LectureRecordingScreen() {
 
         {phase === 'error' && (
           <View style={styles.centerBlock}>
-            <View style={[styles.bigIcon, { backgroundColor: UI.errorSoft }]}>
-              <Ionicons name="mic-off-outline" size={30} color={UI.error} />
+            <View style={[styles.bigIcon, { backgroundColor: colors['danger-container'] }]}>
+              <Ionicons name="mic-off-outline" size={30} color={colors.danger} />
             </View>
             <Text style={styles.blockTitle}>Recording stopped</Text>
             <Text style={styles.blockText}>{errorMsg}</Text>
@@ -454,7 +460,7 @@ export default function LectureRecordingScreen() {
                     accessibilityRole="radio"
                     accessibilityState={{ checked: on }}
                   >
-                    <Text style={[styles.courseChipText, on && { color: '#fff' }]}>{c.code}</Text>
+                    <Text style={[styles.courseChipText, on && { color: colors['on-primary'] }]}>{c.code}</Text>
                   </Pressable>
                 );
               })}
@@ -513,7 +519,7 @@ export default function LectureRecordingScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={phase === 'paused' ? 'Resume recording' : 'Pause recording'}
                 >
-                  <Ionicons name={phase === 'paused' ? 'play' : 'pause'} size={26} color={ZuriColors.primary} />
+                  <Ionicons name={phase === 'paused' ? 'play' : 'pause'} size={26} color={colors.text} />
                 </Pressable>
                 <Pressable
                   style={({ pressed }) => [styles.stopBtn, pressed && styles.btnPressed]}
@@ -521,7 +527,7 @@ export default function LectureRecordingScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Stop recording"
                 >
-                  <Ionicons name="stop" size={20} color="#ffffff" />
+                  <Ionicons name="stop" size={20} color={colors['on-primary']} />
                   <Text style={styles.stopBtnText}>Stop</Text>
                 </Pressable>
               </View>
@@ -561,7 +567,7 @@ export default function LectureRecordingScreen() {
 
             {phase === 'paused' && (
               <View style={styles.pausedNote}>
-                <Ionicons name="pause-circle-outline" size={18} color={UI.amber} />
+                <Ionicons name="pause-circle-outline" size={18} color={colors['accent-text']} />
                 <Text style={styles.pausedNoteText}>
                   Recording is paused. Nothing is being captured until you resume.
                 </Text>
@@ -574,14 +580,14 @@ export default function LectureRecordingScreen() {
 
         {phase === 'discarding' && (
           <View style={styles.centerBlock} accessibilityLiveRegion="polite">
-            <ActivityIndicator size="large" color={ZuriColors.primary} />
+            <ActivityIndicator size="large" color={colors.text} />
             <Text style={styles.blockTitle}>Discarding…</Text>
           </View>
         )}
 
         {phase === 'saving' && (
           <View style={styles.centerBlock} accessibilityLiveRegion="polite">
-            <ActivityIndicator size="large" color={ZuriColors.primary} />
+            <ActivityIndicator size="large" color={colors.text} />
             <Text style={styles.blockTitle}>Saving your {words.lecture}…</Text>
             <Text style={styles.blockText}>Keep Zuri open for a moment. Next you’ll see the transcript and notes being made.</Text>
           </View>
@@ -589,8 +595,8 @@ export default function LectureRecordingScreen() {
 
         {phase === 'completed' && (
           <View style={styles.centerBlock}>
-            <View style={[styles.bigIcon, { backgroundColor: UI.successSoft }]}>
-              <Ionicons name="checkmark" size={32} color={UI.success} />
+            <View style={[styles.bigIcon, { backgroundColor: colors['success-container'] }]}>
+              <Ionicons name="checkmark" size={32} color={colors.success} />
             </View>
             <Text style={styles.blockTitle}>Recording complete</Text>
             <Text style={styles.blockText}>
@@ -610,9 +616,9 @@ export default function LectureRecordingScreen() {
               <SummaryRow icon="phone-portrait-outline" label="Saved to" value="This phone" />
             </View>
 
-            {!!saveError && <Text style={[styles.blockText, { color: UI.error }]}>{saveError}</Text>}
+            {!!saveError && <Text style={[styles.blockText, { color: colors.danger }]}>{saveError}</Text>}
             <Pressable style={({ pressed }) => [styles.primaryWide, pressed && styles.btnPressed]} onPress={save}>
-              <Ionicons name="cloud-upload-outline" size={18} color="#fff" />
+              <Ionicons name="cloud-upload-outline" size={18} color={colors['on-primary']} />
               <Text style={styles.primaryWideText}>Save & process</Text>
             </Pressable>
             <Pressable style={({ pressed }) => [styles.secondaryWide, pressed && styles.btnPressed]} onPress={() => setConfirmDiscard(true)}>
@@ -695,9 +701,11 @@ function PermissionView({ denied, onAllow }: { denied: boolean; onAllow: () => v
 }
 
 function SummaryRow({ icon, label, value }: { icon: any; label: string; value: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.summaryRow}>
-      <Ionicons name={icon} size={18} color={UI.inkSoft} />
+      <Ionicons name={icon} size={18} color={colors['text-muted']} />
       <Text style={styles.summaryLabel}>{label}</Text>
       <Text style={styles.summaryValue} numberOfLines={1}>
         {value}
@@ -708,6 +716,7 @@ function SummaryRow({ icon, label, value }: { icon: any; label: string; value: s
 
 function Tips() {
   const words = useSchoolWords();
+  const styles = useStyles();
   return (
     <View style={styles.tipsCard}>
       <Text style={styles.tipsTitle}>FOR CLEARER AUDIO</Text>
@@ -726,6 +735,7 @@ function Tips() {
 }
 
 function PulseDot({ paused }: { paused: boolean }) {
+  const styles = useStyles();
   const s = useSharedValue(1);
   useEffect(() => {
     s.value = paused ? withTiming(1) : withRepeat(withTiming(1.35, { duration: 800, easing: Easing.inOut(Easing.quad) }), -1, true);
@@ -734,197 +744,170 @@ function PulseDot({ paused }: { paused: boolean }) {
   return <Animated.View style={[styles.pulseDot, paused && styles.pulseDotPaused, style]} />;
 }
 
-const styles = StyleSheet.create({
-  quickPicker: { alignSelf: 'stretch', marginBottom: 12 },
-  liveCard: { marginTop: 16, backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, padding: 16 },
-  liveHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  liveLabel: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.2, color: UI.muted },
-  liveCount: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.muted },
+const useStyles = makeStyles((t) => ({
+  quickPicker: { alignSelf: 'stretch', marginBottom: t.space[3] },
+  liveCard: { marginTop: t.space[4], backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4] , boxShadow: t.shadows.card },
+  liveHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: t.space[2] },
+  liveLabel: { ...t.type.eyebrow, color: t.colors['text-subtle'] },
+  liveCount: { ...t.type.caption, color: t.colors['text-subtle'] },
   liveScroll: { maxHeight: 220 },
-  liveEmpty: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 21, color: UI.muted },
-  liveText: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 23, color: UI.ink },
-  liveInterim: { color: UI.muted },
-  liveWarning: { fontFamily: ZuriFonts.bodyRegular, fontSize: 12, color: UI.amber, marginTop: 8 },
+  liveEmpty: { ...t.type.footnote, color: t.colors['text-subtle'] },
+  liveText: { ...t.type.callout, color: t.colors.text },
+  liveInterim: { color: t.colors['text-subtle'] },
+  liveWarning: { ...t.type.caption, color: t.colors['accent-text'], marginTop: t.space[2] },
   container: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: t.colors.surface,
   },
   topBar: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: ZuriSpacing.containerPaddingH,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(26, 28, 22, 0.08)',
+    paddingHorizontal: t.space[5],
   },
   closeBtn: {
-    padding: 6,
+    padding: t.space[2],
     marginLeft: -6,
   },
-  topBarTitle: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 14,
-    color: ZuriColors.primary,
-    letterSpacing: 0.5,
+  topBarTitle: { ...t.type.subhead,
+    color: t.colors.text,
   },
   spacer: {
     width: 36,
   },
   scrollContent: {
-    paddingHorizontal: ZuriSpacing.containerPaddingH,
-    paddingTop: 24,
+    paddingHorizontal: t.space[5],
+    paddingTop: t.space[6],
     paddingBottom: 40,
     maxWidth: 440,
     width: '100%',
     alignSelf: 'center',
   },
-  label: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: UI.muted,
-    marginBottom: 10,
+  label: { ...t.type.eyebrow,
+    color: t.colors['text-subtle'],
+    marginBottom: t.space[3],
   },
   courseChips: {
-    gap: 8,
-    paddingBottom: 14,
+    gap: t.space[2],
+    paddingBottom: t.space[4],
   },
   courseChip: {
     borderWidth: 1,
-    borderColor: UI.border,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: UI.card,
+    borderColor: t.colors.border,
+    borderRadius: t.radius.full,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[2],
+    backgroundColor: t.colors['surface-raised'],
   },
   courseChipOn: {
-    backgroundColor: UI.ink,
-    borderColor: UI.ink,
+    backgroundColor: t.colors.primary,
+    borderColor: t.colors.primary,
   },
-  courseChipText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 13,
-    color: UI.ink,
+  courseChipText: { ...t.type.caption,
+    color: t.colors.text,
   },
   headerSection: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: t.space[6],
   },
-  courseHeadline: {
-    fontFamily: ZuriFonts.headlineLgMobile,
-    fontSize: 22,
-    lineHeight: 28,
-    color: ZuriColors.primary,
+  courseHeadline: { ...t.type['title-2'],
+    color: t.colors.text,
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: t.space[4],
   },
   statusBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: t.space[2],
   },
   pulseDot: {
     width: 10,
     height: 10,
-    borderRadius: 5,
-    backgroundColor: '#ba1a1a',
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors.danger,
   },
   pulseDotPaused: {
-    backgroundColor: ZuriColors.outline,
+    backgroundColor: t.colors['border-strong'],
   },
-  statusBadgeText: {
-    fontFamily: ZuriFonts.bodyMd,
-    fontSize: 14,
-    color: ZuriColors.onSurfaceVariant,
+  statusBadgeText: { ...t.type.footnote,
+    color: t.colors['text-muted'],
   },
   hubCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(26, 28, 22, 0.1)',
-    paddingVertical: 32,
-    paddingHorizontal: 20,
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    paddingVertical: t.space[8],
+    paddingHorizontal: t.space[5],
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: t.space[6],
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.04,
     shadowRadius: 14,
-    elevation: 2,
+    elevation: 2, boxShadow: t.shadows.card
   },
-  timerDisplay: {
-    fontFamily: ZuriFonts.headlineLgMobile,
-    fontSize: 44,
-    lineHeight: 50,
-    color: ZuriColors.primary,
-    letterSpacing: -1,
-    marginBottom: 24,
-    fontWeight: '700',
+  timerDisplay: { ...t.type.display,
+    color: t.colors.text,
+    marginBottom: t.space[6],
     fontVariant: ['tabular-nums'],
   },
   recordBtn: {
     width: 88,
     height: 88,
-    borderRadius: 44,
+    borderRadius: t.radius.full,
     borderWidth: 4,
-    borderColor: 'rgba(186, 26, 26, 0.18)',
+    borderColor: t.colors['danger-container'],
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: t.space[4],
   },
   recordDot: {
     width: 64,
     height: 64,
-    borderRadius: 32,
-    backgroundColor: '#ba1a1a',
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors.danger,
   },
-  hint: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 14,
-    color: UI.muted,
+  hint: { ...t.type.footnote,
+    color: t.colors['text-subtle'],
   },
   waveContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: t.space[1],
     height: 60,
-    marginBottom: 28,
+    marginBottom: t.space[6],
   },
   waveBar: {
     width: 4,
     borderRadius: 2,
-    backgroundColor: '#272e0a',
+    backgroundColor: t.colors.primary,
   },
   controlsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: t.space[4],
   },
   pauseBtn: {
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: '#f5f3ee',
+    borderRadius: t.radius.full,
+    backgroundColor: t.colors['surface-sunken'],
     borderWidth: 1,
-    borderColor: 'rgba(26, 28, 22, 0.12)',
+    borderColor: t.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: t.space[3],
     height: 56,
-    backgroundColor: ZuriColors.primaryContainer,
-    paddingHorizontal: 30,
-    borderRadius: 28,
+    backgroundColor: t.colors['primary-pressed'],
+    paddingHorizontal: t.space[8],
+    borderRadius: t.radius.md,
   },
-  stopBtnText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 15,
-    color: '#ffffff',
-    letterSpacing: 0.3,
+  stopBtnText: { ...t.type.subhead,
+    color: t.colors['on-primary'],
   },
   btnPressed: {
     opacity: 0.88,
@@ -932,136 +915,113 @@ const styles = StyleSheet.create({
   },
   pausedNote: {
     flexDirection: 'row',
-    gap: 10,
+    gap: t.space[3],
     alignItems: 'center',
-    backgroundColor: UI.amberSoft,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 20,
+    backgroundColor: t.colors.tint,
+    borderRadius: t.radius.md,
+    padding: t.space[3],
+    marginBottom: t.space[5],
   },
-  pausedNoteText: {
+  pausedNoteText: { ...t.type.footnote,
     flex: 1,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 13,
-    lineHeight: 19,
-    color: '#6b4511',
+    color: t.colors['on-tint'],
   },
   tipsCard: {
-    backgroundColor: '#f5f3ee',
-    borderRadius: 16,
-    padding: 18,
+    backgroundColor: t.colors['surface-sunken'],
+    borderRadius: t.radius.md,
+    padding: t.space[5],
     borderWidth: 1,
-    borderColor: 'rgba(26, 28, 22, 0.08)',
-    gap: 8,
+    borderColor: t.colors.border,
+    gap: t.space[2],
   },
-  tipsTitle: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: ZuriColors.onSurfaceVariant,
-    marginBottom: 4,
+  tipsTitle: { ...t.type.eyebrow,
+    color: t.colors['text-muted'],
+    marginBottom: t.space[1],
   },
   tipRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: t.space[3],
     alignItems: 'center',
   },
   tipDot: {
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: UI.amber,
+    backgroundColor: t.colors.accent,
   },
-  tipText: {
+  tipText: { ...t.type.footnote,
     flex: 1,
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 14,
-    color: UI.inkSoft,
+    color: t.colors['text-muted'],
   },
   centerBlock: {
     alignItems: 'center',
-    paddingTop: 12,
+    paddingTop: t.space[3],
   },
   bigIcon: {
     width: 72,
     height: 72,
-    borderRadius: 36,
+    borderRadius: t.radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 18,
+    marginBottom: t.space[5],
   },
-  blockTitle: {
-    fontFamily: ZuriFonts.headlineMd,
-    fontSize: 24,
-    color: UI.ink,
+  blockTitle: { ...t.type['title-1'],
+    color: t.colors.text,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: t.space[2],
   },
-  blockText: {
-    fontFamily: ZuriFonts.bodyRegular,
-    fontSize: 15,
-    lineHeight: 22,
-    color: UI.inkSoft,
+  blockText: { ...t.type.callout,
+    color: t.colors['text-muted'],
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: t.space[5],
   },
   summaryCard: {
     alignSelf: 'stretch',
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    marginBottom: 20,
-  },
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[2],
+    marginBottom: t.space[5],
+   boxShadow: t.shadows.card },
   summaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
+    gap: t.space[3],
+    paddingVertical: t.space[3],
   },
-  summaryLabel: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 14,
-    color: UI.muted,
+  summaryLabel: { ...t.type.subhead,
+    color: t.colors['text-subtle'],
     width: 64,
   },
-  summaryValue: {
+  summaryValue: { ...t.type.subhead,
     flex: 1,
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 14,
-    color: UI.ink,
+    color: t.colors.text,
     textAlign: 'right',
   },
   primaryWide: {
     alignSelf: 'stretch',
     height: 54,
-    borderRadius: 27,
-    backgroundColor: UI.ink,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    marginBottom: 10,
+    gap: t.space[3],
+    marginBottom: t.space[3],
   },
-  primaryWideText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 15,
-    color: '#fff',
+  primaryWideText: { ...t.type.subhead,
+    color: t.colors['on-primary'],
   },
   secondaryWide: {
     alignSelf: 'stretch',
     height: 54,
-    borderRadius: 27,
+    borderRadius: t.radius.full,
     borderWidth: 1,
-    borderColor: UI.border,
+    borderColor: t.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryWideText: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 15,
-    color: UI.error,
+  secondaryWideText: { ...t.type.subhead,
+    color: t.colors.danger,
   },
-});
+}));

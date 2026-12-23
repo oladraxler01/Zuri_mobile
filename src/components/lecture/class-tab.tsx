@@ -4,8 +4,8 @@ import { router } from 'expo-router';
 import { EmptyState } from '@/components/states/state-view';
 import { ClassSignals } from '@/components/lecturer/class-signals';
 import type { Lecture } from '@/types/lecture';
-import { tabStyles as t } from './tab-styles';
 import { useSchoolWords } from '@/context/school-words-context';
+import { useTabStyles } from './tab-styles';
 
 /**
  * Lecturer-only: how the class is doing on this lecture's course. Per-question
@@ -14,6 +14,7 @@ import { useSchoolWords } from '@/context/school-words-context';
  */
 export function ClassTab({ lecture, courseId }: { lecture: Lecture; courseId?: string }) {
   const words = useSchoolWords();
+  const t = useTabStyles();
   return (
     <ScrollView contentContainerStyle={t.scroll}>
       {lecture.courseCode ? <ClassSignals courseCode={lecture.courseCode} /> : null}

@@ -1,27 +1,34 @@
-import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { ScreenShell, Grid, Panel, ListRow, Divider, StatusBadge } from '@/components/dashboard';
+import { atSecondary, refreshAccess, useAccess } from '@/services/access-api';
 import type { IoniconName } from '@/types/lecture';
 import { formatDue } from '@/utils/planner';
 import { formatLectureDate } from '@/utils/time';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital } from '@/utils/school-words';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Teaching tools: generate quizzes and revision material, assessments, announcements. */
 export default function LecturerToolsScreen() {
   const words = useSchoolWords();
   const { courses, quizzes, packs, assessments, announcements } = useLecturer();
+  const access = useAccess();
+  useEffect(() => {
+    if (!access) refreshAccess().catch(() => {});
+  }, [access]);
   const code = (id: string) => courses.find((c) => c.id === id)?.code ?? '';
 
   return (
     <ScreenShell eyebrow="TEACHING TOOLS" title="Tools">
       <Grid min={240}>
+        {atSecondary(access, 'lecturer') && (
+          <Tool icon="ribbon-outline" title="Results" desc="Enter your classes’ scores and comments for the term." onPress={() => router.push('/teach/results' as Href)} />
+        )}
         <Tool
           icon="help-circle-outline"
           title="Generate quiz"
@@ -114,10 +121,12 @@ export default function LecturerToolsScreen() {
 }
 
 function Tool({ icon, title, desc, onPress }: { icon: IoniconName; title: string; desc: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable style={({ pressed }) => [styles.tool, pressed && { opacity: 0.9 }]} onPress={onPress} accessibilityRole="button">
       <View style={styles.toolIcon}>
-        <Ionicons name={icon} size={22} color={UI.ink} />
+        <Ionicons name={icon} size={22} color={colors.text} />
       </View>
       <Text style={styles.toolTitle}>{title}</Text>
       <Text style={styles.toolDesc}>{desc}</Text>
@@ -125,12 +134,12 @@ function Tool({ icon, title, desc, onPress }: { icon: IoniconName; title: string
   );
 }
 
-const styles = StyleSheet.create({
-  tool: { backgroundColor: UI.card, borderRadius: 18, borderWidth: 1, borderColor: UI.border, padding: 16, minHeight: 150 },
-  toolIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: UI.amberSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  toolTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 17, color: UI.ink },
-  toolDesc: { fontFamily: ZuriFonts.bodyRegular, fontSize: 13, lineHeight: 19, color: UI.inkSoft, marginTop: 4 },
-});
+const useStyles = makeStyles((t) => ({
+  tool: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4], minHeight: 150 , boxShadow: t.shadows.card },
+  toolIcon: { width: 44, height: 44, borderRadius: t.radius.md, backgroundColor: t.colors.tint, alignItems: 'center', justifyContent: 'center', marginBottom: t.space[3] },
+  toolTitle: { ...t.type['title-2'], color: t.colors.text },
+  toolDesc: { ...t.type.footnote, color: t.colors['text-muted'], marginTop: t.space[1] },
+}));
 
 /** Shown on anything still waiting to reach the server. */
 function notSynced(x: { synced?: boolean }): string {

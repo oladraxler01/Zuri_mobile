@@ -3,11 +3,13 @@ import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { ZuriBottomTabBar } from '@/components/zuri-bottom-tab-bar';
 import { RoleGate } from '@/components/role-gate';
-import { UI } from '@/constants/zuri-ui';
 import { AssistantFab } from '@/components/assistant/assistant-fab';
 import { RecordFab } from '@/components/record-fab';
+import { Tutorial } from '@/components/tutorial/tutorial';
+import { useTheme } from '@/theme';
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
   const [barHeight, setBarHeight] = useState(76);
   return (
     <RoleGate role="student">
@@ -17,7 +19,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         // No black flash while a tab draws for the first time (BUG-011).
-        sceneStyle: { backgroundColor: UI.bg },
+        sceneStyle: { backgroundColor: colors.surface },
       }}
     >
       <Tabs.Screen
@@ -53,6 +55,7 @@ export default function TabsLayout() {
     </Tabs>
     <RecordFab bottom={barHeight + 14} />
     <AssistantFab bottom={barHeight + 14} />
+    <Tutorial role="student" />
     </View>
     </RoleGate>
   );

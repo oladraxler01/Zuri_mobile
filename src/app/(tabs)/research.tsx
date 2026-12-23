@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
 import { useResearch } from '@/context/research-context';
 import { useAcademic } from '@/context/academic-context';
 import { useNetwork } from '@/context/network-context';
 import { PreviewBanner } from '@/components/preview-banner';
-import { ED, EdPage, Masthead, Rule, SectionHead, PaperRow, edStyles } from '@/components/research/editorial';
+import { EdPage, Masthead, SectionHead, PaperRow, useEdStyles } from '@/components/research/editorial';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Research home: search the literature, your projects, saved papers. */
 export default function ResearchHomeScreen() {
+  const { colors } = useTheme();
+  const edStyles = useEdStyles();
+  const styles = useStyles();
   const { projects, saved, papers } = useResearch();
   const { state } = useAcademic();
   const { isOnline } = useNetwork();
@@ -23,9 +26,8 @@ export default function ResearchHomeScreen() {
   const search = (q: string) => q.trim() && router.push({ pathname: '/scholar/search', params: { q: q.trim() } } as any);
 
   return (
-    <EdPage back={false} right={<Pressable onPress={() => router.push('/scholar/library' as Href)} hitSlop={10} accessibilityLabel="Library"><Ionicons name="library-outline" size={22} color={ED.ink} /></Pressable>}>
-      <Masthead kicker="ZURI RESEARCH" title="Read the literature, build an argument" dek="Search millions of scholarly papers, collect evidence into projects, and draft a synthesis with every source cited." />
-      <Rule heavy />
+    <EdPage back={false} right={<Pressable onPress={() => router.push('/scholar/library' as Href)} hitSlop={10} accessibilityLabel="Library"><Ionicons name="library-outline" size={22} color={colors.text} /></Pressable>}>
+      <Masthead kicker="ZURI RESEARCH" title="Research" dek="Search millions of scholarly papers, collect evidence into projects, and draft a synthesis with every source cited." />
       <PreviewBanner message="Search is live. Projects stay on this phone, and syntheses quote your sources rather than writing new text." style={{ marginBottom: 12 }} />
 
       <View style={styles.searchRow}>
@@ -35,11 +37,11 @@ export default function ResearchHomeScreen() {
           onChangeText={setQuery}
           onSubmitEditing={() => search(query)}
           placeholder="Search papers, authors, topics"
-          placeholderTextColor={ED.muted}
+          placeholderTextColor={colors['text-subtle']}
           returnKeyType="search"
         />
         <Pressable onPress={() => search(query)} style={styles.go} accessibilityLabel="Search">
-          <Ionicons name="arrow-forward" size={20} color={ED.paper} />
+          <Ionicons name="arrow-forward" size={20} color={colors.surface} />
         </Pressable>
       </View>
       {!isOnline && <Text style={edStyles.muted}>You’re offline. Saved papers and projects still open; searching needs a connection.</Text>}
@@ -83,15 +85,15 @@ export default function ResearchHomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  searchRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 8 },
-  go: { width: 46, height: 46, backgroundColor: ED.ink, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
-  suggest: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  empty: { borderWidth: 1, borderColor: ED.rule, borderStyle: 'dashed', padding: 18, gap: 6 },
-  emptyTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 19, color: ED.ink },
-  project: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ED.rule, gap: 4 },
-  projectTitle: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 21, lineHeight: 27, color: ED.ink },
-  projectQ: { fontFamily: 'SourceSerif4_400Regular', fontSize: 15, lineHeight: 22, color: ED.inkSoft, fontStyle: 'italic' },
-  projectMeta: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 0.6, color: ED.muted },
-  credit: { fontFamily: ZuriFonts.bodyRegular, fontSize: 11, color: ED.muted, textAlign: 'center', marginTop: 16 },
-});
+const useStyles = makeStyles((t) => ({
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], marginTop: t.space[2] },
+  go: { width: 52, height: 52, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.md },
+  suggest: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  empty: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, boxShadow: t.shadows.card, padding: t.space[4], gap: t.space[2] },
+  emptyTitle: { ...t.type['title-2'], color: t.colors.text },
+  project: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, boxShadow: t.shadows.card, padding: t.space[4], gap: t.space[1] },
+  projectTitle: { ...t.type['title-2'], color: t.colors.text },
+  projectQ: { ...t.type.callout, color: t.colors['text-muted'] },
+  projectMeta: { ...t.type.caption, color: t.colors['text-subtle'] },
+  credit: { ...t.type.caption, color: t.colors['text-subtle'], textAlign: 'center', marginTop: t.space[4] },
+}));

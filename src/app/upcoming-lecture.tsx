@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { useAcademic } from '@/context/academic-context';
 import { ClassChangeCard } from '@/components/academic/class-change';
@@ -14,9 +12,12 @@ import { useLectures } from '@/context/lectures-context';
 import { describeStart, nextOccurrence, upcomingClasses } from '@/utils/time';
 import { lectureTitle } from '@/components/lecture/lecture-card';
 import { useSchoolWords } from '@/context/school-words-context';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Upcoming lecture + preparation from the previous lecture in the same course. */
 export default function UpcomingLectureScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ slotId?: string }>();
   const [fontsLoaded] = useZuriFonts();
@@ -51,7 +52,7 @@ export default function UpcomingLectureScreen() {
   if (!slot || !occ) {
     return (
       <SafeAreaView style={[styles.container, { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }]}>
-        <Ionicons name="calendar-outline" size={30} color={UI.muted} />
+        <Ionicons name="calendar-outline" size={30} color={colors['text-subtle']} />
         <Text style={styles.body}>No classes on your timetable yet.</Text>
         <Pressable onPress={goBack} style={styles.outlineBtn}>
           <Text style={styles.outlineBtnText}>Go back</Text>
@@ -64,10 +65,9 @@ export default function UpcomingLectureScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color={UI.ink} />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <Text style={styles.topTitle}>Upcoming lecture</Text>
         <View style={{ width: 24 }} />
@@ -76,9 +76,9 @@ export default function UpcomingLectureScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Hero */}
         <View style={styles.hero}>
-          <View style={[styles.whenPill, occ.inProgress && { backgroundColor: '#ffe3e0' }]}>
+          <View style={[styles.whenPill, occ.inProgress && { backgroundColor: colors['danger-container'] }]}>
             {occ.inProgress && <View style={styles.liveDot} />}
-            <Text style={[styles.whenText, occ.inProgress && { color: UI.error }]}>{when.toUpperCase()}</Text>
+            <Text style={[styles.whenText, occ.inProgress && { color: colors.danger }]}>{when.toUpperCase()}</Text>
           </View>
           <Text style={styles.code}>{slot.courseCode}</Text>
           <Text style={styles.title}>{course?.title ?? 'Course'}</Text>
@@ -108,13 +108,13 @@ export default function UpcomingLectureScreen() {
               </Text>
               <View style={styles.linkRow}>
                 <Text style={styles.linkText}>Open lecture</Text>
-                <Ionicons name="arrow-forward" size={14} color={UI.ink} />
+                <Ionicons name="arrow-forward" size={14} color={colors.text} />
               </View>
             </Pressable>
 
             {previous.analysis.knowledgeGap && (
               <View style={[styles.card, styles.gapCard]}>
-                <Text style={[styles.cardEyebrow, { color: UI.error }]}>REVISIT BEFORE CLASS</Text>
+                <Text style={[styles.cardEyebrow, { color: colors.danger }]}>REVISIT BEFORE CLASS</Text>
                 <Text style={styles.cardTitle}>{previous.analysis.knowledgeGap.concept}</Text>
                 <Text style={styles.cardBody}>{previous.analysis.knowledgeGap.reason}</Text>
               </View>
@@ -147,7 +147,7 @@ export default function UpcomingLectureScreen() {
           {['Arrive early and sit near the front.', 'Charge your phone; long lectures use battery.', 'Keep Zuri open while recording.'].map(
             (tip) => (
               <View key={tip} style={styles.tip}>
-                <Ionicons name="checkmark-circle-outline" size={18} color={UI.success} />
+                <Ionicons name="checkmark-circle-outline" size={18} color={colors.success} />
                 <Text style={styles.tipText}>{tip}</Text>
               </View>
             )
@@ -162,12 +162,12 @@ export default function UpcomingLectureScreen() {
             onPress={() => openMeeting(slot.meetingUrl!)}
             accessibilityRole="button"
           >
-            <Ionicons name="videocam" size={18} color={UI.ink} />
+            <Ionicons name="videocam" size={18} color={colors.text} />
             <Text style={styles.joinBtnText}>Join on {meetingPlatform(slot.meetingUrl)}</Text>
           </Pressable>
         ) : null}
         <Pressable style={({ pressed }) => [styles.recordBtn, pressed && styles.pressed]} onPress={record}>
-          <Ionicons name="mic" size={18} color="#fff" />
+          <Ionicons name="mic" size={18} color={colors['on-primary']} />
           <Text style={styles.recordBtnText}>{occ.inProgress ? 'Record now' : 'Record this lecture'}</Text>
         </Pressable>
       </View>
@@ -176,125 +176,122 @@ export default function UpcomingLectureScreen() {
 }
 
 function Fact({ icon, text }: { icon: any; text: string }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={styles.fact}>
-      <Ionicons name={icon} size={16} color={UI.inkSoft} />
+      <Ionicons name={icon} size={16} color={colors['text-muted']} />
       <Text style={styles.factText}>{text}</Text>
     </View>
   );
 }
 
 function QuickAction({ icon, label, onPress }: { icon: any; label: string; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <Pressable style={({ pressed }) => [styles.quick, pressed && styles.pressed]} onPress={onPress}>
-      <Ionicons name={icon} size={20} color={UI.ink} />
+      <Ionicons name={icon} size={20} color={colors.text} />
       <Text style={styles.quickText}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
   topBar: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: UI.borderSoft,
+    paddingHorizontal: t.space[5],
   },
-  topTitle: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  scroll: { padding: 20, paddingBottom: 32, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
+  scroll: { padding: t.space[5], paddingBottom: t.space[8], maxWidth: 640, width: '100%', alignSelf: 'center' },
   hero: {
-    backgroundColor: UI.ink,
-    borderRadius: 22,
-    padding: 22,
+    backgroundColor: t.colors['surface-inverse'],
+    borderRadius: t.radius.lg,
+    padding: t.space[6],
   },
   whenPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: t.space[2],
     alignSelf: 'flex-start',
-    backgroundColor: '#fdf1df',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginBottom: 14,
+    backgroundColor: t.colors.tint,
+    borderRadius: t.radius.full,
+    paddingHorizontal: t.space[3],
+    paddingVertical: t.space[1],
+    marginBottom: t.space[4],
   },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: UI.error },
-  whenText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1, color: '#7a4f12' },
-  code: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, letterSpacing: 1.4, color: '#e9c349' },
-  title: { fontFamily: ZuriFonts.headlineLg, fontSize: 26, lineHeight: 32, color: '#fff', marginTop: 4 },
-  facts: { marginTop: 16, gap: 8 },
+  liveDot: { width: 7, height: 7, borderRadius: t.radius.full, backgroundColor: t.colors.danger },
+  whenText: { ...t.type.eyebrow, color: t.colors['on-tint'] },
+  code: { ...t.type.caption, color: t.colors.accent },
+  title: { ...t.type['title-1'], color: t.colors['text-on-inverse'], marginTop: t.space[1] },
+  facts: { marginTop: t.space[4], gap: t.space[2] },
   fact: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    gap: t.space[2],
+    backgroundColor: t.colors['surface-raised'],
     alignSelf: 'flex-start',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: t.radius.md,
+    paddingHorizontal: t.space[3],
+    paddingVertical: t.space[2],
   },
-  factText: { fontFamily: ZuriFonts.bodyMedium, fontSize: 13, color: UI.ink },
-  sectionLabel: {
-    fontFamily: ZuriFonts.labelSmBold,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: UI.muted,
-    marginTop: 24,
-    marginBottom: 10,
+  factText: { ...t.type.caption, color: t.colors.text },
+  sectionLabel: { ...t.type.eyebrow,
+    color: t.colors['text-subtle'],
+    marginTop: t.space[6],
+    marginBottom: t.space[3],
   },
-  card: { backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, padding: 16, marginBottom: 10 },
-  gapCard: { backgroundColor: '#fff8f6', borderColor: UI.errorSoft },
+  card: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4], marginBottom: t.space[3] , boxShadow: t.shadows.card },
+  gapCard: { backgroundColor: t.colors['danger-container'], borderColor: t.colors['danger-container'] },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
-  cardEyebrow: { fontFamily: ZuriFonts.labelSmBold, fontSize: 10, letterSpacing: 1.2, color: UI.amber, marginBottom: 4 },
-  cardTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 18, color: UI.ink, marginBottom: 4 },
-  cardBody: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, lineHeight: 20, color: UI.inkSoft },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
-  linkText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.ink, textDecorationLine: 'underline' },
-  quickRow: { flexDirection: 'row', gap: 10 },
+  cardEyebrow: { ...t.type.eyebrow, color: t.colors['accent-text'], marginBottom: t.space[1] },
+  cardTitle: { ...t.type['title-2'], color: t.colors.text, marginBottom: t.space[1] },
+  cardBody: { ...t.type.footnote, color: t.colors['text-muted'] },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], marginTop: t.space[3] },
+  linkText: { ...t.type.subhead, color: t.colors.text, textDecorationLine: 'underline' },
+  quickRow: { flexDirection: 'row', gap: t.space[3] },
   quick: {
     flex: 1,
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 14,
-    gap: 8,
-  },
-  quickText: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink },
-  tip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
-  tipText: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.inkSoft },
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, color: UI.inkSoft, textAlign: 'center' },
-  outlineBtn: { borderWidth: 1, borderColor: UI.border, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 10 },
-  outlineBtnText: { fontFamily: ZuriFonts.labelSmBold, color: UI.ink },
-  footer: { padding: 16, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: UI.borderSoft, backgroundColor: UI.bg },
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[4],
+    gap: t.space[2],
+   boxShadow: t.shadows.card },
+  quickText: { ...t.type.subhead, color: t.colors.text },
+  tip: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[1] },
+  tipText: { ...t.type.footnote, flex: 1, color: t.colors['text-muted'] },
+  body: { ...t.type.callout, color: t.colors['text-muted'], textAlign: 'center' },
+  outlineBtn: { borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[5], paddingVertical: t.space[3] },
+  outlineBtnText: { fontFamily: 'Inter_600SemiBold', color: t.colors.text },
+  footer: { padding: t.space[4], paddingHorizontal: t.space[5], borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: t.colors.surface },
   recordBtn: {
     height: 54,
-    borderRadius: 27,
-    backgroundColor: UI.ink,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: t.space[3],
     maxWidth: 600,
     width: '100%',
     alignSelf: 'center',
   },
   joinBtn: {
     height: 54,
-    borderRadius: 27,
-    backgroundColor: UI.amberSoft,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.tint,
     borderWidth: 1,
-    borderColor: UI.amber,
+    borderColor: t.colors.accent,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginBottom: 10,
+    gap: t.space[2],
+    marginBottom: t.space[3],
   },
-  joinBtnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  recordBtnText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-});
+  joinBtnText: { ...t.type.subhead, color: t.colors.text },
+  recordBtnText: { ...t.type.subhead, color: t.colors['on-primary'] },
+}));

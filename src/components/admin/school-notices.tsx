@@ -1,7 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, StyleSheet } from 'react-native';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { View, Text, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { useInstitution } from '@/context/institution-context';
 import { Panel, ListRow, Divider } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
@@ -10,17 +8,24 @@ import { getSchoolNotices, sendSchoolNotice, type NoticeAudience, type SchoolNot
 import { formatLectureDate } from '@/utils/time';
 import { useSchoolWords } from '@/context/school-words-context';
 import { reword } from '@/utils/school-words';
+import { makeStyles, useTheme } from '@/theme';
 
 const AUDIENCES: { key: NoticeAudience; label: string }[] = [
   { key: 'students', label: 'Students' },
   { key: 'staff', label: 'Staff' },
+  { key: 'parents', label: 'Parents' },
   { key: 'everyone', label: 'Everyone' },
 ];
 
 /** Send a notice to the school, and see what was sent (server-backed). */
 export function SchoolNotices() {
   const words = useSchoolWords();
-  const { institutionId } = useInstitution();
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const { institutionId, can, overview } = useInstitution();
+  // A dean or head of department writes to their own people, and never to parents.
+  const ownPart = overview?.whole_school === false;
+  const audiences = AUDIENCES.filter((a) => a.key !== 'parents' || (!!overview && !ownPart));
   const [list, setList] = useState<SchoolNoticeDTO[] | null>(null);
   const [error, setError] = useState('');
   const [audience, setAudience] = useState<NoticeAudience>('students');
@@ -55,24 +60,26 @@ export function SchoolNotices() {
 
   return (
     <>
-      <Panel title="New notice" subtitle="Sent as a notification to everyone in the group">
+      {can('notices.send') && (
+      <Panel title="New notice" subtitle={ownPart ? 'Goes to the students and staff of your part of the school' : 'Sent as a notification to everyone in the group'}>
         <View style={styles.chips}>
-          {AUDIENCES.map((a) => (
+          {audiences.map((a) => (
             <Chip key={a.key} label={a.label} on={audience === a.key} onPress={() => setAudience(a.key)} />
           ))}
         </View>
-        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={UI.muted} maxLength={200} />
-        <TextInput style={[styles.input, styles.body]} value={body} onChangeText={setBody} placeholder="Message" placeholderTextColor={UI.muted} multiline maxLength={5000} />
+        <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={colors['text-subtle']} maxLength={200} />
+        <TextInput style={[styles.input, styles.body]} value={body} onChangeText={setBody} placeholder="Message" placeholderTextColor={colors['text-subtle']} multiline maxLength={5000} />
         <Pressable style={[styles.primary, (!title.trim() || !body.trim() || sending) && { opacity: 0.4 }]} disabled={!title.trim() || !body.trim() || sending} onPress={send}>
           <Text style={styles.primaryText}>{sending ? 'Sending…' : 'Send notice'}</Text>
         </Pressable>
       </Panel>
+      )}
 
       <Panel title="Sent notices">
         {error ? (
           <ErrorState compact message={reword(error, words)} onRetry={load} />
         ) : !list ? (
-          <ActivityIndicator color={UI.ink} />
+          <ActivityIndicator color={colors.text} />
         ) : list.length ? (
           list.map((n, i) => (
             <View key={n.id}>
@@ -92,10 +99,10 @@ export function SchoolNotices() {
   );
 }
 
-const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  input: { borderWidth: 1, borderColor: UI.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.ink, marginBottom: 8 },
+const useStyles = makeStyles((t) => ({
+  chips: { flexDirection: 'row', gap: t.space[2], marginBottom: t.space[3] },
+  input: { ...t.type.footnote, borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[3], paddingVertical: t.space[3], color: t.colors.text, marginBottom: t.space[2] },
   body: { minHeight: 100, textAlignVertical: 'top' },
-  primary: { backgroundColor: UI.ink, borderRadius: 22, paddingVertical: 12, alignItems: 'center' },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: '#fff' },
-});
+  primary: { backgroundColor: t.colors.primary, borderRadius: t.radius.md, paddingVertical: t.space[3], alignItems: 'center' },
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+}));

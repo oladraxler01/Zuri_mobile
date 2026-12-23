@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, Text, ScrollView, Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useLecturer } from '@/context/lecturer-context';
 import { useLectures } from '@/context/lectures-context';
 import { ScreenShell, Panel, Grid, StatTile, Divider, InfoNote } from '@/components/dashboard';
@@ -12,10 +10,12 @@ import { courseConcepts } from '@/utils/lecturer';
 import { ClassSignals } from '@/components/lecturer/class-signals';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital } from '@/utils/school-words';
+import { makeStyles } from '@/theme';
 
 /** Class intelligence for one course: only real figures (course, lectures, struggle signals). */
 export default function LecturerInsightsScreen() {
   const words = useSchoolWords();
+  const styles = useStyles();
   const params = useLocalSearchParams<{ courseId?: string }>();
   const { courses } = useLecturer();
   const { lectures } = useLectures();
@@ -79,10 +79,10 @@ export default function LecturerInsightsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  overviewTitle: { fontFamily: ZuriFonts.headlineMd, fontSize: 19, color: UI.ink },
-  topic: { fontFamily: ZuriFonts.bodyMedium, fontSize: 14, color: UI.ink, paddingVertical: 10 },
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted },
-  link: { marginTop: 12 },
-  linkText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 14, color: UI.amber },
-});
+const useStyles = makeStyles((t) => ({
+  overviewTitle: { ...t.type['title-2'], color: t.colors.text },
+  topic: { ...t.type.subhead, color: t.colors.text, paddingVertical: t.space[3] },
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'] },
+  link: { marginTop: t.space[3] },
+  linkText: { ...t.type.subhead, color: t.colors['accent-text'] },
+}));

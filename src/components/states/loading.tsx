@@ -1,14 +1,15 @@
 import React, { useEffect } from 'react';
-import { View, Text, ActivityIndicator, StyleSheet, type DimensionValue, type ViewStyle } from 'react-native';
+import { View, Text, ActivityIndicator, type DimensionValue, type ViewStyle } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing } from 'react-native-reanimated';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { makeStyles, useTheme } from '@/theme';
 
 /** Centered spinner with an optional label. */
 export function LoadingState({ label, style }: { label?: string; style?: ViewStyle }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   return (
     <View style={[styles.center, style]} accessibilityRole="progressbar" accessibilityLabel={label ?? 'Loading'}>
-      <ActivityIndicator size="large" color={UI.amber} />
+      <ActivityIndicator size="large" color={colors['accent-text']} />
       {!!label && <Text style={styles.label}>{label}</Text>}
     </View>
   );
@@ -26,6 +27,7 @@ export function Skeleton({
   radius?: number;
   style?: ViewStyle;
 }) {
+  const { colors } = useTheme();
   const o = useSharedValue(0.5);
   useEffect(() => {
     o.value = withRepeat(withTiming(1, { duration: 800, easing: Easing.inOut(Easing.quad) }), -1, true);
@@ -33,7 +35,7 @@ export function Skeleton({
   const anim = useAnimatedStyle(() => ({ opacity: o.value }));
   return (
     <Animated.View
-      style={[{ width, height, borderRadius: radius, backgroundColor: UI.cardMuted }, anim, style]}
+      style={[{ width, height, borderRadius: radius, backgroundColor: colors['surface-sunken'] }, anim, style]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     />
@@ -42,6 +44,7 @@ export function Skeleton({
 
 /** Placeholder shaped like a list card. */
 export function SkeletonCard() {
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       <Skeleton width={42} height={42} radius={12} />
@@ -54,26 +57,22 @@ export function SkeletonCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
-    padding: 24,
+    gap: t.space[4],
+    padding: t.space[6],
   },
-  label: {
-    fontFamily: ZuriFonts.bodyMedium,
-    fontSize: 14,
-    color: UI.muted,
+  label: { ...t.type.subhead,
+    color: t.colors['text-subtle'],
   },
   card: {
     flexDirection: 'row',
-    gap: 14,
-    backgroundColor: UI.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: UI.border,
-    padding: 16,
-  },
-});
+    gap: t.space[4],
+    backgroundColor: t.colors['surface-raised'],
+    borderRadius: t.radius.lg,
+    padding: t.space[4],
+   boxShadow: t.shadows.card },
+}));

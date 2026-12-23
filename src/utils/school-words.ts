@@ -28,6 +28,11 @@ export interface SchoolWords {
   /** The area for people who run the school, and who it is for. */
   schoolArea: string;
   schoolHead: string;
+  /** The people who run it, listed for someone choosing a role. */
+  leaders: string;
+  /** Roles the head gives out, and what people call them. */
+  schoolRoles: string;
+  titleExample: string;
   /** Parts of the school's structure. */
   faculty: string;
   faculties: string;
@@ -61,6 +66,9 @@ const WORDS: Record<SchoolKind, SchoolWords> = {
     institution: 'institution',
     schoolArea: 'School Board',
     schoolHead: 'School Board',
+    leaders: 'Vice-chancellor, dean, head of department, quality assurance or registry.',
+    schoolRoles: 'Deans, heads of department, quality assurance, registry',
+    titleExample: 'Rector or Deputy Vice-Chancellor',
     faculty: 'faculty',
     faculties: 'faculties',
     programme: 'programme',
@@ -89,6 +97,9 @@ const WORDS: Record<SchoolKind, SchoolWords> = {
     institution: 'school',
     schoolArea: 'school',
     schoolHead: 'Principal',
+    leaders: 'Principal, vice principal, head of department or school office.',
+    schoolRoles: 'Heads of department, school office, bursar',
+    titleExample: 'Vice Principal or Head of Science',
     faculty: 'section',
     faculties: 'sections',
     programme: 'class',

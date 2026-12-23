@@ -1,13 +1,12 @@
 import React, { useEffect } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, StatusBar } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
 import { useFeed } from '@/context/feed-context';
 import { StateView } from '@/components/states/state-view';
+import { makeStyles, useTheme } from '@/theme';
 
 const KIND_LABEL: Record<string, string> = {
   gap: 'CONCEPT TO REVISIT',
@@ -18,6 +17,8 @@ const KIND_LABEL: Record<string, string> = {
 
 /** One recommendation: why it's suggested, what to do, and quick actions. */
 export default function RecommendationScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { items, markRead, dismiss, snooze } = useFeed();
   const item = items.find((i) => i.id === id);
@@ -44,15 +45,14 @@ export default function RecommendationScreen() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.topBar}>
         <Pressable onPress={goBack} hitSlop={10} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color={UI.ink} />
+          <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.icon}>
-          <Ionicons name={item.icon} size={26} color={UI.amber} />
+          <Ionicons name={item.icon} size={26} color={colors['accent-text']} />
         </View>
         <Text style={styles.eyebrow}>{KIND_LABEL[item.kind] ?? 'RECOMMENDATION'}</Text>
         <Text style={styles.title}>{item.title}</Text>
@@ -109,25 +109,25 @@ export default function RecommendationScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: UI.bg },
-  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20 },
-  scroll: { padding: 20, paddingTop: 4, paddingBottom: 48, maxWidth: 600, width: '100%', alignSelf: 'center' },
-  icon: { width: 56, height: 56, borderRadius: 16, backgroundColor: UI.amberSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  eyebrow: { fontFamily: ZuriFonts.labelSmBold, fontSize: 11, letterSpacing: 1.4, color: UI.amber },
-  title: { fontFamily: ZuriFonts.headlineLg, fontSize: 26, lineHeight: 32, color: UI.ink, marginTop: 4, marginBottom: 8 },
-  body: { fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 22, color: UI.inkSoft },
-  section: { fontFamily: ZuriFonts.headlineMd, fontSize: 18, color: UI.ink, marginTop: 24, marginBottom: 8 },
-  card: { backgroundColor: UI.card, borderRadius: 16, borderWidth: 1, borderColor: UI.border, paddingHorizontal: 14 },
-  step: { flexDirection: 'row', gap: 12, paddingVertical: 12 },
-  stepBorder: { borderTopWidth: 1, borderTopColor: UI.borderSoft },
-  stepNum: { fontFamily: ZuriFonts.headlineMd, fontSize: 16, color: UI.amber, width: 18 },
-  stepText: { flex: 1, fontFamily: ZuriFonts.bodyRegular, fontSize: 15, lineHeight: 21, color: UI.ink },
-  primary: { height: 52, borderRadius: 26, backgroundColor: UI.ink, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: '#fff' },
-  secondary: { height: 52, borderRadius: 26, borderWidth: 1, borderColor: UI.border, alignItems: 'center', justifyContent: 'center', backgroundColor: UI.card },
-  secondaryText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 15, color: UI.ink },
-  later: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 20 },
-  laterText: { fontFamily: ZuriFonts.labelSmBold, fontSize: 13, color: UI.muted },
-  sep: { color: UI.muted },
-});
+const useStyles = makeStyles((t) => ({
+  container: { flex: 1, backgroundColor: t.colors.surface },
+  topBar: { height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: t.space[5] },
+  scroll: { padding: t.space[5], paddingTop: t.space[1], paddingBottom: t.space[12], maxWidth: 600, width: '100%', alignSelf: 'center' },
+  icon: { width: 56, height: 56, borderRadius: t.radius.md, backgroundColor: t.colors.tint, alignItems: 'center', justifyContent: 'center', marginBottom: t.space[4] },
+  eyebrow: { ...t.type.eyebrow, color: t.colors['accent-text'] },
+  title: { ...t.type['title-1'], color: t.colors.text, marginTop: t.space[1], marginBottom: t.space[2] },
+  body: { ...t.type.callout, color: t.colors['text-muted'] },
+  section: { ...t.type['title-2'], color: t.colors.text, marginTop: t.space[6], marginBottom: t.space[2] },
+  card: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingHorizontal: t.space[4] , boxShadow: t.shadows.card },
+  step: { flexDirection: 'row', gap: t.space[3], paddingVertical: t.space[3] },
+  stepBorder: { borderTopWidth: 1, borderTopColor: t.colors.border },
+  stepNum: { ...t.type['title-2'], color: t.colors['accent-text'], width: 18 },
+  stepText: { ...t.type.callout, flex: 1, color: t.colors.text },
+  primary: { height: 52, borderRadius: t.radius.md, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
+  secondary: { height: 52, borderRadius: t.radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors['surface-raised'] , boxShadow: t.shadows.card },
+  secondaryText: { ...t.type.subhead, color: t.colors.text },
+  later: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: t.space[3], marginTop: t.space[5] },
+  laterText: { ...t.type.caption, color: t.colors['text-subtle'] },
+  sep: { color: t.colors['text-subtle'] },
+}));

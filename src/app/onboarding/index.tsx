@@ -413,7 +413,7 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  edition: { ...t.type.eyebrow, color: 'rgba(251, 249, 248, 0.38)',
+  edition: { ...t.type.eyebrow, color: 'rgba(251, 249, 248, 0.62)',
   },
   center: {
     alignItems: 'center',

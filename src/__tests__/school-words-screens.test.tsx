@@ -56,8 +56,11 @@ jest.mock('expo-audio', () => ({
 jest.mock('react-native-reanimated', () => {
   const { View, Text, ScrollView } = require('react-native');
   const same = (v: unknown) => v;
+  // Entry animations are chained: FadeInDown.delay(40).duration(200)
+  const entry: any = new Proxy({}, { get: () => () => entry });
   return {
     __esModule: true,
+    FadeIn: entry, FadeInDown: entry, FadeInUp: entry, FadeOut: entry, ReduceMotion: { System: 'system' }, useReducedMotion: () => false,
     default: { View, Text, ScrollView, createAnimatedComponent: same },
     useSharedValue: (value: unknown) => ({ value }),
     useAnimatedStyle: () => ({}),
@@ -127,6 +130,13 @@ jest.mock('@/services/api-client', () => ({
     if (path === '/users/me/memberships') return { data: [{ role: 'institution_admin', status: 'active', institution_id: 's1' }] };
     if (path === '/ai/analytics/costs')
       return { institution_id: 'ALL', total_requests: 1, total_tokens: 1, total_cost_usd: 1, cache_hits: 0, cache_hit_rate: 0, estimated_avoided_tokens: 0 };
+    if (path.startsWith('/academic/companion/school-report'))
+      return { from: '2026-12-01', to: '2026-12-08', days: 7, activity: null, classes: [], topics: [], insights: [], note: '' };
+    if (path === '/academic/school/people')
+      return {
+        people: [],
+        roles: ['school_head', 'faculty_admin', 'department_admin', 'registry_officer'].map((role) => ({ role, label: role, unit: role === 'faculty_admin' ? 'faculty' : null })),
+      };
     if (mockEmpty) return { students: [], entries: [], notices: [], items: [], groups: [], courses: [], contacts: [], signals: [] };
     return {
       students: [{ user_id: 'p1', name: 'Bayo Ali', email: 'b@x.com', matric_number: 'A12', courses: 2 }],
@@ -169,7 +179,12 @@ function setUp(empty: boolean) {
     },
     courses: empty ? [] : [taught],
     lecturers: empty ? [] : [{ user_id: 't1', title: null, full_name: null, department: 'Science', verification: 'pending' }],
-    requests: [],
+    requests: [], accounts: [], can: () => true,
+    overview: {
+      institution_id: 's1', institution_name: 'Hill School', institution_kind: 'university', whole_school: true, scope: null, quiet_after_days: 14, unplaced_courses: 2,
+      totals: { students: 3, lecturers: 1, classes: 1, courses: 2, without_lecturer: 1, quiet: 1, open_reviews: 1 },
+      departments: empty ? [] : [{ id: 'd1', name: 'Science', faculty_id: 'f1', faculty: 'Senior', lecturers: 2, courses: 2, without_lecturer: 1, quiet: 1, open_reviews: 0 }],
+    },
   };
   mockTeaching = {
     ...teachActions,
@@ -191,7 +206,7 @@ function said(node: any): string[] {
   return [accessibilityLabel, accessibilityHint, placeholder, ...own].filter((x): x is string => typeof x === 'string');
 }
 
-const UNIVERSITY_WORD = /lectur|\bcourses?\b|semester|matric|universit|facult|programme|school board|\b[1-5]00L\b/i;
+const UNIVERSITY_WORD = /lectur|\bcourses?\b|semester|matric|universit|facult|programme|school board|\bdeans?\b|vice-chancellor|\b[1-5]00L\b/i;
 
 type Case = [name: string, load: () => React.ComponentType, params?: Record<string, string>, role?: string];
 const SCREENS: Case[] = [
@@ -209,6 +224,9 @@ const SCREENS: Case[] = [
   ...['institution', 'staff', 'notifications', 'audit', 'roles'].map(
     (section): Case => [`settings: ${section}`, () => require('@/app/admin/settings/[section]').default, { section }, 'institution']
   ),
+  ['roles', () => require('@/app/admin/people').default, {}, 'institution'],
+  ['reviews', () => require('@/app/admin/reviews').default, {}, 'institution'],
+  ['my parents', () => require('@/app/profile/parents').default, {}, 'student'],
   ['teacher tabs', () => require('@/app/lecturer/_layout').default],
   ['teacher today', () => require('@/app/lecturer/index').default],
   ['teacher courses', () => require('@/app/lecturer/courses').default],
@@ -233,6 +251,7 @@ jest.setTimeout(60_000);
 
 async function draw(load: () => React.ComponentType, kind: SchoolKind): Promise<string[]> {
   const Screen = load();
+  (mockSchool.overview as { institution_kind: string }).institution_kind = kind;
   const view = await render(
     <SchoolWordsContext.Provider value={schoolWords(kind)}>
       <Screen />

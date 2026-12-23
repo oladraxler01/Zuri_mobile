@@ -5,7 +5,9 @@ import {
   isSchoolAdminRole,
   managedSchool,
   membershipForRole,
+  openableRoles,
   rememberRole,
+  roleFromAccess,
   roleFromServer,
   teachingMembership,
 } from '../account-role';
@@ -76,6 +78,23 @@ describe('chooseRole', () => {
   it('reuses the remembered role otherwise', () => {
     expect(chooseRole(null, 'lecturer')).toBe('lecturer');
     expect(chooseRole('student', null)).toBe('student');
+  });
+});
+
+describe('the accounts the server lists', () => {
+  const access = (types: string[], children = 0) => ({ accounts: types.map((type) => ({ type })), children }) as any;
+
+  it('opens the school app first, or the one last used if it is still theirs', () => {
+    expect(openableRoles(access(['lecturer', 'school'], 1))).toEqual(['institution', 'lecturer', 'parent']);
+    expect(roleFromAccess(access(['lecturer', 'school']), null)).toBe('institution');
+    expect(roleFromAccess(access(['lecturer', 'school']), 'lecturer')).toBe('lecturer');
+    expect(roleFromAccess(access([], 1), null)).toBe('parent');
+  });
+
+  it('decides nothing when the role was taken away or the server is older', () => {
+    expect(roleFromAccess(access(['lecturer']), 'institution')).toBeNull();
+    expect(roleFromAccess(null, 'student')).toBeNull();
+    expect(roleFromAccess(access([], 1), 'student')).toBeNull();
   });
 });
 

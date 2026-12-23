@@ -3,6 +3,7 @@ import * as Notifications from "expo-notifications";
 import type { CourseItem, TimetableSlot } from "@/context/academic-context";
 import type { Assessment } from "@/types/planner";
 import type { StudyBlock } from "@/utils/planner";
+import type { PlannedNote } from "@/utils/companion";
 import { parseTimeOfDay } from "@/utils/time";
 import { meetingPlatform } from "@/utils/meeting-link";
 import { registerThisDevice } from "@/services/notification-api";
@@ -23,6 +24,7 @@ export const notificationsSupported = Platform.OS !== "web";
 const CHANNEL_CLASS = "class-alerts";
 const CHANNEL_STUDY = "study-time";
 const CHANNEL_DEADLINE = "deadlines";
+const CHANNEL_FRIENDLY = "from-zuri";
 const OLD_CHANNELS = ["lectures"];
 
 async function setUpChannels(): Promise<void> {
@@ -55,6 +57,14 @@ async function setUpChannels(): Promise<void> {
     sound: "default",
     vibrationPattern: [0, 400, 250, 400],
     enableVibrate: true,
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+  });
+  // Ordinary importance: these can arrive in or near a class, so never loud.
+  await Notifications.setNotificationChannelAsync(CHANNEL_FRIENDLY, {
+    name: "From Zuri",
+    description: "Class check-ins, your streak, questions and ideas for the day.",
+    importance: Notifications.AndroidImportance.DEFAULT,
+    sound: "default",
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
   });
   for (const id of OLD_CHANNELS)
@@ -114,6 +124,46 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 }
 
+/** The companion's own notifications; everything else belongs to syncLectureReminders. */
+const COMPANION_ID = "zuri-";
+
+async function cancelScheduled(match: (id: string) => boolean): Promise<void> {
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    all
+      .filter((n) => match(n.identifier))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+}
+
+/** Replace the companion's scheduled notifications with this plan (utils/companion.ts). */
+export async function syncCompanionNotes(notes: PlannedNote[]): Promise<number> {
+  if (!notificationsSupported) return 0;
+  if ((await getNotificationPermission()) !== "granted") return 0;
+  await cancelScheduled((id) => id.startsWith(COMPANION_ID));
+  if (!notes.length) return 0;
+  await setUpChannels();
+  let count = 0;
+  for (const n of notes) {
+    if (n.at.getTime() <= Date.now()) continue;
+    try {
+      await Notifications.scheduleNotificationAsync({
+        identifier: n.id,
+        content: { title: n.title, body: n.body, data: { href: n.href }, sound: "default" },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: n.at,
+          channelId: CHANNEL_FRIENDLY,
+        },
+      });
+      count++;
+    } catch (e) {
+      console.warn("Could not schedule", n.id, e);
+    }
+  }
+  return count;
+}
+
 /**
  * Replace all scheduled reminders:
  * - one weekly reminder per timetable class (`leadMinutes` before)
@@ -134,7 +184,7 @@ export async function syncLectureReminders(opts: {
   if (!notificationsSupported) return 0;
   if ((await getNotificationPermission()) !== "granted") return 0;
 
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  await cancelScheduled((id) => !id.startsWith(COMPANION_ID));
   await setUpChannels();
   const deadlineCount =
     (await scheduleDeadlines(opts)) +

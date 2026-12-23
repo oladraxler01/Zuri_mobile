@@ -1,24 +1,24 @@
 import React, { useState } from 'react';
-import { View, Text, Alert, StyleSheet } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import { ZuriFonts } from '@/constants/zuri-theme';
-import { UI } from '@/constants/zuri-ui';
+import { View, Text, Alert } from 'react-native';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/states/state-view';
 import { SchoolState } from '@/components/admin/school-state';
 import { ClassSignals } from '@/components/lecturer/class-signals';
-import { lecturerLabel } from '@/services/school-api';
+import { lecturerLabel, setCourseDepartment } from '@/services/school-api';
 import { to12h } from '@/services/lecturer-api';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital, codeAndLevel, reword } from '@/utils/school-words';
+import { makeStyles } from '@/theme';
 
 /** One course taught at the school: who teaches it, class times, real class signals, hand-over. */
 export default function AdminCourseScreen() {
   const words = useSchoolWords();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { courses, lecturers, reassign } = useInstitution();
+  const { courses, lecturers, reassign, can, hierarchy, reload } = useInstitution();
   const c = courses.find((x) => x.id === id);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,6 +31,20 @@ export default function AdminCourseScreen() {
       setPicking(false);
     } catch (e: any) {
       Alert.alert('Could not reassign', reword(e?.message || 'Please try again.', words));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const departments = (hierarchy?.faculties ?? []).flatMap((f) => f.departments);
+  const place = async (departmentId: string | null) => {
+    if (!c) return;
+    setBusy(true);
+    try {
+      await setCourseDepartment(c.id, departmentId);
+      await reload();
+    } catch (e: any) {
+      Alert.alert('Couldn’t move the course', e?.message || 'Please try again.');
     } finally {
       setBusy(false);
     }
@@ -51,7 +65,7 @@ export default function AdminCourseScreen() {
               <StatTile label="Items published" value={`${c.published_items}`} icon="megaphone-outline" />
             </Grid>
 
-            <Panel title={capital(words.teacher)} action={others.length ? { label: picking ? 'Cancel' : 'Reassign', onPress: () => setPicking((p) => !p) } : undefined}>
+            <Panel title={capital(words.teacher)} action={can('courses.manage') && others.length ? { label: picking ? 'Cancel' : 'Reassign', onPress: () => setPicking((p) => !p) } : undefined}>
               <View style={styles.row}>
                 <Text style={styles.name}>{c.former_staff ? `No ${words.teacher}` : c.lecturer_name || `${capital(words.teacher)} (no name yet)`}</Text>
                 {c.former_staff && <StatusBadge status="critical" label="Left Zuri" />}
@@ -80,6 +94,26 @@ export default function AdminCourseScreen() {
               )}
             </Panel>
 
+            {can('school.manage') && departments.length > 0 && (
+              <Panel title="Department" subtitle={words.kind === 'secondary' ? `Its head sees this ${words.course}` : 'Its head and dean see this course'}>
+                <View style={styles.pick}>
+                  {departments.map((d) => (
+                    <Chip key={d.id} label={d.name} on={c.department_id === d.id} onPress={() => !busy && place(c.department_id === d.id ? null : d.id)} />
+                  ))}
+                </View>
+              </Panel>
+            )}
+            {can('reviews.raise') && (
+              <Panel>
+                <ListRow
+                  icon="eye-outline"
+                  title="Ask for a review"
+                  subtitle="The head of department gets it and answers"
+                  onPress={() => router.push({ pathname: '/admin/reviews', params: { course: c.id } } as unknown as Href)}
+                />
+              </Panel>
+            )}
+
             <ClassSignals courseCode={c.code} />
           </>
         )}
@@ -88,9 +122,9 @@ export default function AdminCourseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: { fontFamily: ZuriFonts.labelSmBold, fontSize: 16, color: UI.ink, flex: 1 },
-  muted: { fontFamily: ZuriFonts.bodyRegular, fontSize: 14, color: UI.muted, marginTop: 6 },
-  pick: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-});
+const useStyles = makeStyles((t) => ({
+  row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3] },
+  name: { ...t.type.headline, color: t.colors.text, flex: 1 },
+  muted: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: t.space[2] },
+  pick: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2], marginTop: t.space[3] },
+}));
