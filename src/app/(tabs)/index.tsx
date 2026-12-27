@@ -180,7 +180,7 @@ function AcademicHomeScreen() {
                   : recentLecture.status === 'failed'
                     ? 'NEEDS ATTENTION'
                     : recentLecture.status === 'waiting'
-                      ? 'SAVED · WAITING FOR INTERNET'
+                      ? 'SAVED · WAITING TO UPLOAD'
                     : 'PROCESSING YOUR LECTURE'}
               </Text>
               <Ionicons
@@ -198,7 +198,7 @@ function AcademicHomeScreen() {
                 : recentLecture.status === 'failed'
                   ? 'Processing stopped. Tap to try again.'
                   : recentLecture.status === 'waiting'
-                    ? `${formatDuration(recentLecture.durationSeconds)} recorded · uploads when you’re back online`
+                    ? `${formatDuration(recentLecture.durationSeconds)} recorded · uploads by itself when it can`
                   : `${formatDuration(recentLecture.durationSeconds)} recorded · ${recentLecture.status === 'uploading' ? `uploading ${Math.round((recentLecture.progress ?? 0) * 100)}%` : 'preparing notes'}`}
             </Text>
             {recentLecture.status === 'ready' && (

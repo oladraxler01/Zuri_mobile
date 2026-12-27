@@ -45,7 +45,7 @@ export function StatusPill({ lecture }: { lecture: Lecture }) {
     return (
       <View style={[styles.pill, { backgroundColor: colors['surface-sunken'] }]}>
         <Ionicons name="cloud-offline-outline" size={12} color={colors['text-muted']} />
-        <Text style={[styles.pillText, { color: colors['text-muted'] }]}>Waiting for internet</Text>
+        <Text style={[styles.pillText, { color: colors['text-muted'] }]}>Waiting to upload</Text>
       </View>
     );
   }

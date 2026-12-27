@@ -367,6 +367,17 @@ function Recording() {
         Standard records 16 kHz mono speech, which transcribes just as accurately and uses about half the space (roughly 30 MB per hour). High uses
         44.1 kHz.
       </Text>
+      {Platform.OS !== 'web' && (
+        <>
+          <Divider />
+          <Toggle
+            title="Record with the phone locked"
+            desc="On: recording carries on when your phone locks or you use another app. There’s no live text; Zuri makes the transcript once the recording has uploaded. Off: live text, with Zuri open on the screen."
+            value={!!p.recordLocked}
+            onChange={(v) => updatePreferences({ recordLocked: v })}
+          />
+        </>
+      )}
       <Divider />
       <Toggle
         title="Keep audio after processing"

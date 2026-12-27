@@ -43,7 +43,10 @@ The account starts empty, like a new student's. To see the main features:
 
 2. Lecture recording: open a class and tap Record. Speak for 30 seconds or so,
    then stop. Zuri transcribes it and makes notes. The microphone is only used
-   while recording, with the app open on screen.
+   while recording, which always starts with a tap on Record in the open app.
+   To record with the phone locked, turn on Settings > Recording > "Record with
+   the phone locked", record, then lock the phone. Android shows a "Recording
+   audio" notification with a Stop button; iPhone shows the orange dot.
 
 3. Ask: tap Ask and ask a question about the course. Each AI answer has a
    "Report" link for wrong or offensive answers. The same link is on AI

@@ -100,6 +100,8 @@ export interface StudentPreferences {
   keepAudio: boolean;
   /** upload recordings on Wi-Fi only (off = mobile data too) */
   uploadOnWifiOnly: boolean;
+  /** Record audio only, so it carries on with the phone locked; no live text meanwhile (missing: off). */
+  recordLocked?: boolean;
   /** how much Ask Zuri shows per answer */
   aiAnswerStyle: 'concise' | 'detailed';
   /** use your activity to personalise recommendations */

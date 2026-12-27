@@ -3,7 +3,7 @@ import type { Ionicons } from '@expo/vector-icons';
 export type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /** Where a lecture is in the pipeline: record → upload → process → ready. */
-/** 'waiting' = saved, but no internet yet; uploads automatically when back online. */
+/** 'waiting' = saved, not on Zuri yet; carries on by itself once there is a connection (and the recording is uploaded). */
 export type LectureStatus = 'waiting' | 'uploading' | 'processing' | 'ready' | 'failed';
 
 export interface TranscriptSegment {
@@ -79,6 +79,8 @@ export interface Lecture {
   audioUri?: string;
   /** Transcript written live on the phone while recording (speech recognition). */
   liveTranscript?: TranscriptSegment[];
+  /** liveTranscript was made by Zuri from the uploaded recording, not while recording. */
+  transcribedByZuri?: boolean;
   /** Extra audio files when live transcription restarted mid-lecture. */
   extraAudioUris?: string[];
   /** The copy of the recording on Zuri's server. Missing = not synced yet. */

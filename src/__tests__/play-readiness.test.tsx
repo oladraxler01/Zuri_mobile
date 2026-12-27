@@ -252,11 +252,13 @@ describe('Android config', () => {
     expect(blocked(undefined, 'development')).not.toContain(overlay);
   });
 
-  it('asks for no background audio, so Google Play needs no foreground-service declaration', () => {
+  it('can record with the phone locked, and asks for no background playback', () => {
     const [, audio] = expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === 'expo-audio');
-    expect(audio).toMatchObject({ enableBackgroundRecording: false, enableBackgroundPlayback: false });
-    // With the permission gone, asking for it makes Android refuse to record at all.
-    const screenCode = jest.requireActual('fs').readFileSync('src/app/lecture-recording.tsx', 'utf8');
-    expect(screenCode).not.toContain('allowsBackgroundRecording: true');
+    expect(audio).toMatchObject({ enableBackgroundRecording: true, enableBackgroundPlayback: false });
+    // Google Play then needs the foreground-service declaration: docs/store/PLAY_FOREGROUND_SERVICE.md.
+    // Builds up to 1.3.1 lack the permission, so this JavaScript must not reach them as an update.
+    const [major, minor] = expo.version.split('.').map(Number);
+    expect(major > 1 || (major === 1 && minor >= 4)).toBe(true);
+    expect(expo.runtimeVersion).toEqual({ policy: 'appVersion' });
   });
 });

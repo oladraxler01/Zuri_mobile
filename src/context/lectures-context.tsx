@@ -15,8 +15,11 @@ import { notifyLectureReady } from '@/services/notifications';
 import { onReset } from '@/utils/reset';
 import { isOn, loadFlags } from '@/services/feature-flags';
 import { clearRemovals, currentUri, queueRemoval } from '@/services/recording-backup';
+import { recordingTranscript } from '@/services/recording-transcript';
 
 const STORAGE_KEY = STORAGE_KEYS.lectures;
+/** How often to look whether Zuri has finished a transcript. */
+const TRANSCRIPT_POLL_MS = 30_000;
 
 interface NewLecture {
   courseId?: string;
@@ -90,12 +93,9 @@ function deleteAudio(uri?: string) {
   }
 }
 
-/** Zuri can't turn an audio file into notes yet; only live transcription gives them. */
-const NO_TRANSCRIPT = 'Zuri can’t transcribe this recording yet, so it has no notes.';
-
 /**
  * RecordingSync already keeps this recording on Zuri (for as long as their plan allows), so it isn't sent a second
- * time as a study file. One that was sent before this keeps being followed as it was.
+ * time as a study file: its transcript is made from that copy. One that was sent before this keeps being followed as it was.
  */
 export function keptAsRecording(lecture: Lecture): boolean {
   return Platform.OS !== 'web' && isOn('recording') && !lecture.uploaded;
@@ -173,8 +173,62 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
     setLectures((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   }, []);
 
+  const dropLocalAudio = useCallback(
+    (id: string) => {
+      const lecture = lecturesRef.current.find((l) => l.id === id);
+      if (!lecture) return;
+      deleteAudio(lecture.audioUri);
+      lecture.extraAudioUris?.forEach(deleteAudio);
+      updateLecture(id, { audioUri: undefined, extraAudioUris: undefined, audioPartStarts: undefined });
+    },
+    [updateLecture]
+  );
+
+  /**
+   * A recording without live text: once RecordingSync has it on Zuri, ask for the transcript and look
+   * again until it is there. Resolves with the lecture and its words, ready for notes; otherwise null.
+   */
+  const transcribeOnZuri = useCallback(
+    async (lecture: Lecture, polling: boolean): Promise<Lecture | null> => {
+      const { id } = lecture;
+      const fail = (error: string) => updateLecture(id, { status: 'failed', progress: 0, error });
+      if (lecture.backup?.state === 'refused') {
+        fail(lecture.backup.error ?? 'Zuri couldn’t save this recording.');
+        return null;
+      }
+      if (lecture.backup?.state !== 'synced') {
+        updateLecture(id, { status: 'waiting', progress: 0, error: undefined });
+        return null;
+      }
+      updateLecture(id, { status: 'processing', progress: 0, error: undefined });
+      const lookAgain = () => {
+        setTimeout(() => {
+          const latest = lecturesRef.current.find((l) => l.id === id);
+          if (latest?.status === 'processing') runRef.current(latest, true);
+        }, TRANSCRIPT_POLL_MS);
+      };
+      try {
+        const got = await recordingTranscript(id, !polling);
+        if (!lecturesRef.current.some((l) => l.id === id)) return null; // deleted meanwhile
+        if (got.status === 'processing') lookAgain();
+        else if (got.status === 'failed') fail(got.error);
+        else {
+          const words = { liveTranscript: got.segments, transcribedByZuri: true };
+          updateLecture(id, words);
+          return { ...lecture, ...words };
+        }
+      } catch (e) {
+        if (e instanceof ApiError && e.kind === 'network') lookAgain();
+        else fail(e instanceof Error ? e.message : 'Something went wrong while transcribing.');
+      }
+      return null;
+    },
+    [updateLecture]
+  );
+  const runRef = useRef<(lecture: Lecture, polling?: boolean) => Promise<void>>(async () => {});
+
   const run = useCallback(
-    async (lecture: Lecture) => {
+    async (lecture: Lecture, polling = false): Promise<void> => {
       if (lecture.classSessionId) return; // made on the server (online class); nothing to upload
       if (lecture.liveTranscript) {
         if (running.current.has(lecture.id)) return;
@@ -199,6 +253,8 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
           );
           updateLecture(lecture.id, { status: 'ready', progress: 1, analysis, seenAt: lecture.seenAt });
           notifyLectureReady(lecture, !analysis.notesPending);
+          // Preference: delete the audio once processed. Zuri made this transcript, so it has the recording.
+          if (lecture.transcribedByZuri && !keepAudioRef.current) dropLocalAudio(lecture.id);
         } catch (e) {
           // Keep the transcript readable whatever happened on the server.
           const why = e instanceof Error ? e.message : 'Something went wrong.';
@@ -227,7 +283,7 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
         }
         return;
       }
-      if (!lecture.audioUri) {
+      if (!lecture.audioUri && lecture.backup?.state !== 'synced') {
         updateLecture(lecture.id, { status: 'failed', error: 'The recording file is missing.' });
         return;
       }
@@ -239,8 +295,14 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
       running.current.add(lecture.id);
       await loadFlags();
       if (keptAsRecording(lecture)) {
+        const next = await transcribeOnZuri(lecture, polling);
         running.current.delete(lecture.id);
-        updateLecture(lecture.id, { status: 'failed', progress: 0, error: NO_TRANSCRIPT });
+        if (next) await run(next);
+        return;
+      }
+      if (!lecture.audioUri) {
+        running.current.delete(lecture.id);
+        updateLecture(lecture.id, { status: 'failed', error: 'The recording file is missing.' });
         return;
       }
       updateLecture(lecture.id, { status: lecture.uploaded ? 'processing' : 'uploading', progress: 0, error: undefined });
@@ -295,8 +357,20 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
         running.current.delete(lecture.id);
       }
     },
-    [updateLecture]
+    [updateLecture, dropLocalAudio, transcribeOnZuri]
   );
+  runRef.current = run;
+
+  // A recording without live text has reached Zuri (or was refused): carry on with it.
+  const arrived = lectures
+    .filter((l) => l.status === 'waiting' && !l.liveTranscript && !l.classSessionId && l.backup)
+    .map((l) => l.id)
+    .join();
+  useEffect(() => {
+    if (!loaded || !isOnline || !arrived) return;
+    const ids = arrived.split(',');
+    lecturesRef.current.filter((l) => ids.includes(l.id)).forEach((l) => run(l));
+  }, [arrived, isOnline, loaded, run]);
 
   // Resume anything waiting once the device is online (and after loading).
   useEffect(() => {
@@ -360,17 +434,6 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
       return changed ? [...byId.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : prev;
     });
   }, []);
-
-  const dropLocalAudio = useCallback(
-    (id: string) => {
-      const lecture = lecturesRef.current.find((l) => l.id === id);
-      if (!lecture) return;
-      deleteAudio(lecture.audioUri);
-      lecture.extraAudioUris?.forEach(deleteAudio);
-      updateLecture(id, { audioUri: undefined, extraAudioUris: undefined, audioPartStarts: undefined });
-    },
-    [updateLecture]
-  );
 
   const deleteLecture = useCallback((id: string) => {
     const lecture = lecturesRef.current.find((l) => l.id === id);

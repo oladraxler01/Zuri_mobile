@@ -98,7 +98,9 @@ export function ProcessingView({ lecture }: { lecture: Lecture }) {
     {
       state: 'done',
       title: `Transcript ready · ${words.toLocaleString()} words`,
-      desc: 'Written live while you recorded. You can read it as soon as the notes are done.',
+      desc: lecture.transcribedByZuri
+        ? 'Made from your recording. You can read it as soon as the notes are done.'
+        : 'Written live while you recorded. You can read it as soon as the notes are done.',
     },
     {
       state: uploading ? 'active' : 'done',
@@ -139,7 +141,7 @@ export function ProcessingView({ lecture }: { lecture: Lecture }) {
       <Text style={styles.eyebrow}>{uploading ? 'UPLOADING' : 'PROCESSING'}</Text>
       <Text style={styles.heading}>Working on your {lecture.courseCode} {school.lecture}</Text>
       <Text style={styles.sub}>
-        This usually takes under a minute. You can leave this screen; we'll keep going while the app is open.
+        {lecture.liveTranscript ? 'This usually takes under a minute.' : `A long ${school.lecture} can take several minutes.`} You can leave this screen; we'll keep going while the app is open.
       </Text>
 
       <View style={styles.card}>
@@ -402,7 +404,7 @@ const useStyles = makeStyles((t) => ({
   },
 }));
 
-/** Saved on the phone but offline: uploads automatically when back online. */
+/** Saved on the phone, not on Zuri yet: carries on by itself (offline, or the recording is still uploading). */
 export function WaitingView({ lecture }: { lecture: Lecture }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -411,10 +413,10 @@ export function WaitingView({ lecture }: { lecture: Lecture }) {
       <View style={[styles.bigIcon, { backgroundColor: colors['surface-sunken'] }]}>
         <Ionicons name="cloud-offline-outline" size={30} color={colors['text-muted']} />
       </View>
-      <Text style={[styles.heading, { textAlign: 'center' }]}>Waiting for internet</Text>
+      <Text style={[styles.heading, { textAlign: 'center' }]}>Waiting to upload</Text>
       <Text style={[styles.sub, { textAlign: 'center' }]}>
-        Your {formatDuration(lecture.durationSeconds)} {lecture.courseCode} recording is safe on this phone. It will upload
-        and process automatically as soon as you’re back online.
+        Your {formatDuration(lecture.durationSeconds)} {lecture.courseCode} recording is safe on this phone. Once it’s on
+        Zuri, your transcript and notes are made automatically.
       </Text>
     </ScrollView>
   );
