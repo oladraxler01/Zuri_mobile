@@ -50,13 +50,13 @@ export default function ForgotPasswordScreen() {
 
   const reset = async () => {
     if (busy) return;
-    if (!code.trim()) return setError('Paste the reset code from the email.');
+    if (!code.trim()) return setError('Enter the 6-digit code from the email.');
     if (password.length < MIN_PASSWORD_LENGTH) return setError(`Your new password needs at least ${MIN_PASSWORD_LENGTH} characters.`);
     if (password !== confirm) return setError('The two passwords don’t match.');
     setError('');
     setBusy(true);
     try {
-      await resetPassword(code, password);
+      await resetPassword(email, code, password);
       setStep('done');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'We couldn’t reset your password. Please try again.');
@@ -114,14 +114,17 @@ export default function ForgotPasswordScreen() {
                     <Text style={styles.label}>Reset code from the email</Text>
                     <TextInput
                       style={styles.input}
-                      placeholder="Paste the code here"
+                      placeholder="6-digit code"
                       placeholderTextColor={colors['text-subtle']}
                       value={code}
                       onChangeText={setCode}
+                      keyboardType="number-pad"
+                      autoComplete="one-time-code"
+                      textContentType="oneTimeCode"
                       autoCapitalize="none"
                       autoCorrect={false}
                     />
-                    <Text style={styles.hint}>Tip: copy the whole code from the email and paste it here.</Text>
+                    <Text style={styles.hint}>The code works for 15 minutes.</Text>
                   </View>
                   <View style={styles.field}>
                     <Text style={styles.label}>New password</Text>
