@@ -183,19 +183,22 @@ export async function requestPasswordReset(email: string): Promise<void> {
 }
 
 /**
- * POST /auth/reset-password { token, new_password }. The token is the code from
- * the reset email (currently a long code; a 6-digit one is requested from the backend).
+ * POST /auth/reset-password { email, code, new_password }. The server looks the
+ * 6-digit code up by email, so it refuses even a right code sent without one.
  */
-export async function resetPassword(code: string, newPassword: string): Promise<void> {
+export async function resetPassword(email: string, code: string, newPassword: string): Promise<void> {
   try {
     await apiRequest('/auth/reset-password', {
       method: 'POST',
       auth: false,
-      body: { token: code.replace(/\s+/g, ''), new_password: newPassword },
+      body: { email: email.trim().toLowerCase(), code: code.replace(/\s+/g, ''), new_password: newPassword },
     });
   } catch (e) {
     if (e instanceof ApiError && e.status === 400 && /token|reset/i.test(e.message)) {
       throw new ApiError('server', 'That reset code is wrong or has expired. Ask for a new one.', { status: 400 });
+    }
+    if (e instanceof ApiError && e.status === 429) {
+      throw new ApiError('server', 'Too many wrong codes. Ask for a new one, or wait a few minutes.', { status: 429 });
     }
     if (e instanceof ApiError && /'NewPassword' failed on the 'min'/.test(e.message)) {
       throw new ApiError('server', `Your new password needs at least ${MIN_PASSWORD_LENGTH} characters.`, { status: 400 });
