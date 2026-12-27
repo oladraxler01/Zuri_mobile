@@ -114,7 +114,13 @@ function AppShell() {
           name="lecture-recording"
           options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: false }}
         />
-        <Stack.Screen name="lecture/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="lecture/[id]/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="lecture/[id]/ideas" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="lecture/[id]/quiz" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="lecture/[id]/cards" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="week" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="month" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="tutorial" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="companion/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="companion/check-in" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="companion/school" options={{ animation: 'slide_from_right' }} />

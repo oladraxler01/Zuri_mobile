@@ -126,7 +126,7 @@ const useStyles = makeStyles((t) => ({
     gap: t.space[2],
     paddingHorizontal: t.space[5],
     paddingTop: t.space[3],
-    maxWidth: 640,
+    maxWidth: 680,
     width: '100%',
     alignSelf: 'center',
   },

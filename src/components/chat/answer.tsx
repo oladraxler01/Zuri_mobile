@@ -13,7 +13,7 @@ import type { SourceHit } from '@/utils/source-search';
 /** Opens a cited source at the right spot (lecture second, material passages, paper). */
 export function openSource(hit: SourceHit) {
   if (hit.kind === 'lecture') {
-    router.push({ pathname: '/lecture/[id]', params: { id: hit.id, tab: 'transcript', t: String(hit.seconds ?? 0) } } as any);
+    router.push({ pathname: '/lecture/[id]/transcript', params: { id: hit.id, t: String(hit.seconds ?? 0) } } as any);
   } else if (hit.kind === 'paper') {
     router.push({ pathname: '/scholar/paper/[id]', params: { id: hit.id } } as any);
   } else {

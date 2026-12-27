@@ -11,7 +11,7 @@ export function SourceCard({ hit, index }: { hit: SourceHit; index?: number }) {
   const { colors } = useTheme();
   const open = () => {
     if (hit.kind === 'lecture') {
-      router.push({ pathname: '/lecture/[id]', params: { id: hit.id, tab: 'transcript', t: String(hit.seconds ?? 0) } } as any);
+      router.push({ pathname: '/lecture/[id]/transcript', params: { id: hit.id, t: String(hit.seconds ?? 0) } } as any);
     } else if (hit.kind === 'paper') {
       router.push({ pathname: '/scholar/paper/[id]', params: { id: hit.id } } as any);
     } else {

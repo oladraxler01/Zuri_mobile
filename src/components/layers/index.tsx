@@ -88,31 +88,14 @@ function LayerBody({
   children,
 }: LayerProps) {
   const styles = useStyles();
-  const { colors, size } = useTheme();
+  const { colors } = useTheme();
   const grid = useGrid();
   const [refreshing, setRefreshing] = useState(false);
   const column: ViewStyle = { width: '100%', maxWidth: grid.content + grid.margin * 2, alignSelf: 'center', paddingHorizontal: grid.margin };
 
   return (
     <SafeAreaView edges={bottomEdge ? ['top', 'bottom'] : ['top']} style={styles.screen}>
-      {(leave || headerActions?.length) && (
-        <View style={styles.header}>
-          {leave && (
-            <Pressable
-              onPress={onLeave ?? (() => leaveLayer(leaveTo))}
-              style={styles.iconBtn}
-              accessibilityRole="button"
-              accessibilityLabel={leave === 'close' ? 'Close' : 'Go back'}
-            >
-              <Ionicons name={leave === 'close' ? 'close' : 'arrow-back'} size={size['icon-lg']} color={colors.text} />
-            </Pressable>
-          )}
-          <Text variant="callout" color="text-muted" style={styles.grow} numberOfLines={1}>
-            {label}
-          </Text>
-          {headerActions?.map((a) => <IconAction key={a.label} {...a} />)}
-        </View>
-      )}
+      {(leave || headerActions?.length) && <LayerHeader leave={leave} onLeave={onLeave} leaveTo={leaveTo} label={label} headerActions={headerActions} />}
       {step && <StepBar {...step} />}
       <KeyboardAwareScrollView
         bottomOffset={24}
@@ -141,6 +124,25 @@ function LayerBody({
       </KeyboardAwareScrollView>
       {footer ? <View style={[styles.footer, column]}>{footer}</View> : null}
     </SafeAreaView>
+  );
+}
+
+/** The bar at the top: how to leave, where you are. For screens that scroll in their own way. */
+export function LayerHeader({ leave, onLeave, leaveTo, label, headerActions }: Pick<LayerProps, 'leave' | 'onLeave' | 'leaveTo' | 'label' | 'headerActions'>) {
+  const styles = useStyles();
+  const { colors, size } = useTheme();
+  return (
+    <View style={styles.header}>
+      {leave && (
+        <Pressable onPress={onLeave ?? (() => leaveLayer(leaveTo))} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={leave === 'close' ? 'Close' : 'Go back'}>
+          <Ionicons name={leave === 'close' ? 'close' : 'arrow-back'} size={size['icon-lg']} color={colors.text} />
+        </Pressable>
+      )}
+      <Text variant="callout" color="text-muted" style={styles.grow} numberOfLines={1}>
+        {label}
+      </Text>
+      {headerActions?.map((a) => <IconAction key={a.label} {...a} />)}
+    </View>
   );
 }
 
