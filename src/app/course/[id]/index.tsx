@@ -1,0 +1,79 @@
+import React from 'react';
+import { Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
+import { CourseFormSheet } from '@/components/course/course-form-sheet';
+import { withCourse } from '@/components/course/with-course';
+import { Layer, Row, Rows, TextLink } from '@/components/layers';
+import { useSheet } from '@/components/layers/use-sheet';
+import { FEATURES } from '@/constants/features';
+import { useLectures } from '@/context/lectures-context';
+import { useMaterials } from '@/context/materials-context';
+import { usePlanner } from '@/context/planner-context';
+import { useMastery } from '@/hooks/use-mastery';
+import { BottomSheet, Button } from '@/theme';
+
+/** Older links name a tab: each one is its own layer now. */
+const TAB_LAYER: Record<string, string> = { schedule: 'times', lectures: 'lectures', materials: 'materials', assessments: 'deadlines', topics: 'topics', activity: 'activity' };
+
+const count = (n: number, one: string, none: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}` : none);
+
+/** One course: four places to go, and recording today's class. */
+export default withCourse(function CourseScreen({ course }) {
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const { lectures } = useLectures();
+  const { materials } = useMaterials();
+  const { assessments } = usePlanner();
+  const topics = useMastery(course.id);
+  const [sheet, setSheet] = useSheet<'more' | 'edit'>();
+
+  const layer = tab ? TAB_LAYER[tab] : undefined;
+  if (layer) return <Redirect href={`/course/${course.id}/${layer}` as Href} />;
+
+  const open = (to: string) => router.push(`/course/${course.id}/${to}` as Href);
+  const leave = (href: unknown) => {
+    setSheet(null);
+    router.push(href as Href);
+  };
+  const due = assessments.filter((a) => a.courseId === course.id && a.status !== 'done').length;
+  const weak = topics.filter((t) => t.level === 'weak').length;
+  const named = !!course.title && course.title !== course.code;
+
+  return (
+    <>
+      <Layer
+        leave="back"
+        leaveTo="/(tabs)/explore"
+        label={named ? course.code : undefined}
+        title={named ? course.title : course.code}
+        footer={
+          <>
+            <Button
+              label="Record this class"
+              onPress={() => router.push({ pathname: '/lecture-recording', params: { courseId: course.id, courseCode: course.code, courseTitle: course.title } } as unknown as Href)}
+              block
+            />
+            <TextLink center label="More" onPress={() => setSheet('more')} />
+          </>
+        }
+      >
+        <Rows>
+          {!named && <Row icon="create-outline" title="Add the course name" onPress={() => setSheet('edit')} />}
+          <Row icon="mic-outline" title="Lectures" hint={count(lectures.filter((l) => l.courseId === course.id).length, 'recording', 'None yet')} onPress={() => open('lectures')} />
+          <Row icon="document-text-outline" title="Materials" hint={count(materials.filter((m) => m.courseId === course.id).length, 'file', 'None yet')} onPress={() => open('materials')} />
+          <Row icon="calendar-outline" title="Deadlines" hint={due ? `${due} coming up` : 'Nothing due'} onPress={() => open('deadlines')} />
+          <Row icon="flash-outline" title="What I know" hint={weak ? count(weak, 'topic', '') + ' to work on' : count(topics.length, 'topic', 'Nothing tested yet')} onPress={() => open('topics')} />
+        </Rows>
+      </Layer>
+
+      <BottomSheet visible={sheet === 'more'} onDismiss={() => setSheet(null)} title={course.code}>
+        <Rows>
+          <Row icon="sparkles-outline" title="Ask about this course" onPress={() => leave({ pathname: '/ask', params: { courseId: course.id } })} />
+          <Row icon="calendar-outline" title="Class times" onPress={() => leave(`/course/${course.id}/times`)} />
+          <Row icon="time-outline" title="Activity" onPress={() => leave(`/course/${course.id}/activity`)} />
+          {FEATURES.classmates && <Row icon="people-outline" title="Missed a class? Ask classmates" onPress={() => leave({ pathname: '/classmates/new', params: { courseId: course.id } })} />}
+          <Row icon="create-outline" title="Name and lecturer" hint={course.lecturer} onPress={() => setSheet('edit')} />
+        </Rows>
+      </BottomSheet>
+      {sheet === 'edit' && <CourseFormSheet course={course} onClose={() => setSheet(null)} />}
+    </>
+  );
+});

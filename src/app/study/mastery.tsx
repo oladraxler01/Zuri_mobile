@@ -1,66 +1,65 @@
-import React, { useMemo, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { router } from 'expo-router';
-import { useAcademic } from '@/context/academic-context';
-import { useLectures } from '@/context/lectures-context';
-import { useMaterials } from '@/context/materials-context';
-import { useProgress } from '@/context/progress-context';
-import { ScreenShell, Panel, HBarList, Grid, StatTile } from '@/components/dashboard';
-import { Chip } from '@/components/ui/chip';
-import { CourseTopics } from '@/components/course/course-topics';
-import { EmptyState } from '@/components/states/state-view';
-import { courseMastery, overallMastery } from '@/utils/mastery';
+import React, { useState } from 'react';
+import { router, type Href } from 'expo-router';
+import { Layer, Row, Rows, TextLink } from '@/components/layers';
+import { TopicRows } from '@/components/study/topic-rows';
 import { AccountMasteryPanel } from '@/components/progress/account-progress';
+import { useAcademic } from '@/context/academic-context';
+import { useMastery } from '@/hooks/use-mastery';
+import { BottomSheet, Button, Text } from '@/theme';
 
-/** Concept mastery across all courses. */
-export default function ConceptMasteryScreen() {
+/** Shown before "Show all", so the list never starts as a wall. */
+const FIRST = 8;
+
+/** What I know: topics, the ones to work on first. */
+export default function WhatIKnowScreen() {
   const { state } = useAcademic();
-  const { lectures } = useLectures();
-  const { materials } = useMaterials();
-  const { events } = useProgress();
-  const [courseId, setCourseId] = useState<string | null>(null);
-
-  const perCourse = useMemo(
-    () => state.courses.map((c) => ({ course: c, list: courseMastery(c.id, lectures, materials, events) })).filter((x) => x.list.length),
-    [state.courses, lectures, materials, events]
-  );
-  const all = perCourse.flatMap((x) => x.list);
-  const selected = perCourse.find((x) => x.course.id === courseId);
+  const topics = useMastery();
+  const [sheet, setSheet] = useState<'course' | 'account' | null>(null);
+  const [all, setAll] = useState(false);
+  const tested = topics.filter((t) => t.level !== 'new');
+  const list = tested.length ? tested : topics;
 
   return (
-    <ScreenShell back eyebrow="STUDY" title="Concept mastery" edges={['top', 'bottom']}>
-      <AccountMasteryPanel />
-      {!perCourse.length ? (
-        <EmptyState icon="git-network-outline" title="No topics yet" message="Topics appear once you have processed lectures or materials." />
-      ) : (
-        <>
-          <Grid min={140}>
-            <StatTile label="Topics" value={`${all.length}`} icon="layers-outline" />
-            <StatTile label="Strong" value={`${all.filter((c) => c.level === 'strong').length}`} icon="checkmark-circle-outline" />
-            <StatTile label="Weak" value={`${all.filter((c) => c.level === 'weak').length}`} icon="flag-outline" />
-            <StatTile label="Not tested" value={`${all.filter((c) => c.level === 'new').length}`} icon="ellipse-outline" />
-          </Grid>
-
-          <Panel title="By course" subtitle="Average mastery of tested topics">
-            <HBarList
-              rows={perCourse.map((x) => ({
-                label: `${x.course.code} · ${x.course.title}`,
-                value: overallMastery(x.list) ?? 0,
-                sub: overallMastery(x.list) === null ? 'Not tested yet' : `${x.list.filter((c) => c.score !== null).length} of ${x.list.length} topics tested`,
-              }))}
-              warnBelow={50}
-              onPressRow={(i) => setCourseId(perCourse[i].course.id)}
-            />
-          </Panel>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {perCourse.map((x) => (
-              <Chip key={x.course.id} label={x.course.code} on={x.course.id === (selected ?? perCourse[0]).course.id} onPress={() => setCourseId(x.course.id)} />
-            ))}
-          </ScrollView>
-          <CourseTopics concepts={(selected ?? perCourse[0]).list} courseId={(selected ?? perCourse[0]).course.id} onRecord={() => router.push('/lecture-recording' as any)} />
-        </>
-      )}
-    </ScreenShell>
+    <>
+      <Layer
+        leave="back"
+        leaveTo="/you/progress"
+        title="What I know"
+        footer={tested.length ? null : <Button label="Practise" onPress={() => router.push('/study' as Href)} block />}
+      >
+        {!tested.length && <Text color="text-muted">Answer a few questions first. Then you’ll see what’s strong and what needs work.</Text>}
+        <TopicRows topics={all ? topics : list.slice(0, FIRST)} />
+        {!all && topics.length > Math.min(FIRST, list.length) && <TextLink label={`Show all ${topics.length}`} onPress={() => setAll(true)} />}
+        {topics.length > 0 && <TextLink label="By course" onPress={() => setSheet('course')} />}
+        <TextLink label="How I learn" onPress={() => router.push('/profile/learning' as Href)} />
+        <TextLink label="On all my devices" onPress={() => setSheet('account')} />
+      </Layer>
+      <BottomSheet visible={sheet === 'course'} onDismiss={() => setSheet(null)} title="By course">
+        <Rows>
+          {state.courses
+            .filter((c) => topics.some((t) => t.course.id === c.id))
+            .map((c) => {
+              const mine = topics.filter((t) => t.course.id === c.id);
+              const work = mine.filter((t) => t.level === 'weak').length;
+              const strong = mine.filter((t) => t.level === 'strong').length;
+              return (
+                <Row
+                  key={c.id}
+                  icon="school-outline"
+                  title={c.title || c.code}
+                  hint={work || strong ? [strong && `${strong} strong`, work && `${work} to work on`].filter(Boolean).join(', ') : 'Not tested yet'}
+                  onPress={() => {
+                    setSheet(null);
+                    router.push(`/course/${c.id}/topics` as Href);
+                  }}
+                />
+              );
+            })}
+        </Rows>
+      </BottomSheet>
+      <BottomSheet visible={sheet === 'account'} onDismiss={() => setSheet(null)} title="On all my devices">
+        <AccountMasteryPanel />
+      </BottomSheet>
+    </>
   );
 }

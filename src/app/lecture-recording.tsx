@@ -22,6 +22,7 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { File } from 'expo-file-system';
 import { CourseSheet, MicOff, NotSavedYet, ReadyToRecord, RecordingFailed, RecordingNow, Working } from '@/components/recording/recording-layers';
 import { TextLink } from '@/components/layers';
+import { useSheet } from '@/components/layers/use-sheet';
 import { formatDuration, upcomingClasses } from '@/utils/time';
 import { liveTranscriptionAvailable, useLiveTranscript } from '@/hooks/use-live-transcript';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -80,7 +81,7 @@ export default function LectureRecordingScreen() {
   const [levels, setLevels] = useState<number[]>(() => Array(BAR_COUNT).fill(0.08));
   const [finalSeconds, setFinalSeconds] = useState(0);
   const [recordingUri, setRecordingUri] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'course' | 'finish' | 'delete' | null>(null);
+  const [sheet, setSheet] = useSheet<'course' | 'finish' | 'delete'>();
   const [saveError, setSaveError] = useState('');
   const [savedId, setSavedId] = useState<string | null>(null);
   const allowLeave = useRef(false);

@@ -1,196 +1,102 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
-import type { Href } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useState } from 'react';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { Layer, Mark, TextLink, Rows } from '@/components/layers';
+import { MaterialCard } from '@/components/materials/material-card';
 import { useAcademic } from '@/context/academic-context';
 import { useMaterials } from '@/context/materials-context';
-import { MaterialCard } from '@/components/materials/material-card';
-import { Chip } from '@/components/ui/chip';
-import { EmptyState } from '@/components/states/state-view';
-import { SkeletonCard } from '@/components/states/loading';
-import { MATERIAL_CATEGORIES, type Material, type MaterialCategory } from '@/types/material';
+import { BottomSheet, Button, Chip, Skeleton, Text } from '@/theme';
+import { MATERIAL_CATEGORIES, type MaterialCategory } from '@/types/material';
 import { pickAndUploadMaterial } from '@/utils/pick-material';
-import { makeStyles, useTheme } from '@/theme';
+import { View } from 'react-native';
 
-type Sort = 'recent' | 'name';
-
-function matches(m: Material, q: string) {
-  const a = m.analysis;
-  return [m.name, m.courseCode, a?.title, a?.summary, ...(a?.concepts.map((c) => c.title) ?? [])]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase()
-    .includes(q);
-}
-
-/** Materials library: everything uploaded, searchable and organised by course and type. */
+/** Everything uploaded: pinned first, then newest. Filters are one tap away. */
 export default function MaterialsScreen() {
-  const styles = useStyles();
-  const { colors } = useTheme();
   const params = useLocalSearchParams<{ courseId?: string; upload?: string }>();
   const { state } = useAcademic();
   const { materials, loaded } = useMaterials();
-  const [query, setQuery] = useState('');
   const [course, setCourse] = useState<string | null>(params.courseId || null);
   const [category, setCategory] = useState<MaterialCategory | null>(null);
-  const [sort, setSort] = useState<Sort>('recent');
+  const [byName, setByName] = useState(false);
+  const [filtering, setFiltering] = useState(false);
+  const add = () => router.push('/material/new' as Href);
 
   useEffect(() => {
     if (params.upload === '1') pickAndUploadMaterial(params.courseId);
   }, []);
 
-  const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return materials
-      .filter((m) => !course || m.courseId === course)
-      .filter((m) => !category || m.category === category)
-      .filter((m) => !q || matches(m, q))
-      .sort((a, b) => {
-        if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
-        return sort === 'name'
-          ? (a.analysis?.title ?? a.name).localeCompare(b.analysis?.title ?? b.name)
-          : b.addedAt.localeCompare(a.addedAt);
-      });
-  }, [materials, query, course, category, sort]);
+  const list = materials
+    .filter((m) => (!course || m.courseId === course) && (!category || m.category === category))
+    .sort(
+      (a, b) =>
+        Number(!!b.pinned) - Number(!!a.pinned) ||
+        (byName ? (a.analysis?.title ?? a.name).localeCompare(b.analysis?.title ?? b.name) : b.addedAt.localeCompare(a.addedAt)),
+    );
+  const courses = state.courses.filter((c) => materials.some((m) => m.courseId === c.id));
+  const filters = [state.courses.find((c) => c.id === course)?.code, MATERIAL_CATEGORIES.find((c) => c.key === category)?.label].filter(Boolean).join(', ');
 
-  const coursesWith = state.courses.filter((c) => materials.some((m) => m.courseId === c.id));
-  const upload = () => pickAndUploadMaterial(course ?? undefined);
-
+  if (loaded && !materials.length) {
+    return (
+      <Layer focus leave="back" footer={<Button label="Choose a file" onPress={add} block />}>
+        <Mark icon="cloud-upload-outline" />
+        <Text variant="title-1">Upload your first file</Text>
+        <Text color="text-muted">Notes, slides or past questions.</Text>
+      </Layer>
+    );
+  }
   return (
-    <SafeAreaView edges={['top']} style={styles.container}>
-      <View style={styles.topBar}>
-        <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)' as Href))}
-          hitSlop={10}
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.topTitle}>Materials</Text>
-        <Pressable onPress={upload} style={styles.uploadPill} accessibilityLabel="Upload material">
-          <Ionicons name="cloud-upload-outline" size={15} color={colors['on-primary']} />
-          <Text style={styles.uploadText}>Upload</Text>
-        </Pressable>
-      </View>
-
-      <KeyboardAwareScrollView bottomOffset={24} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        {materials.length > 0 && (
-          <>
-            <View style={styles.search}>
-              <Ionicons name="search" size={16} color={colors['text-subtle']} />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Search titles, topics and concepts"
-                placeholderTextColor={colors['text-subtle']}
-                value={query}
-                onChangeText={setQuery}
-              />
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              <Chip label="All types" on={!category} onPress={() => setCategory(null)} />
-              {MATERIAL_CATEGORIES.map((c) => (
-                <Chip key={c.key} label={c.label} on={category === c.key} onPress={() => setCategory(c.key)} />
-              ))}
-            </ScrollView>
-            {coursesWith.length > 1 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                <Chip label="All courses" on={!course} onPress={() => setCourse(null)} />
-                {coursesWith.map((c) => (
-                  <Chip key={c.id} label={c.code} on={course === c.id} onPress={() => setCourse(c.id)} />
-                ))}
-              </ScrollView>
-            )}
-            <View style={styles.sortRow}>
-              <Text style={styles.count}>
-                {list.length} {list.length === 1 ? 'item' : 'items'}
-              </Text>
-              <Pressable onPress={() => setSort(sort === 'recent' ? 'name' : 'recent')} style={styles.sortBtn}>
-                <Ionicons name="swap-vertical" size={14} color={colors['text-muted']} />
-                <Text style={styles.sortText}>{sort === 'recent' ? 'Newest first' : 'A–Z'}</Text>
-              </Pressable>
-            </View>
-          </>
-        )}
-
-        {!loaded ? (
-          <View style={{ gap: 10 }}>
-            <SkeletonCard />
-            <SkeletonCard />
-          </View>
-        ) : materials.length === 0 ? (
-          <EmptyState
-            icon="folder-open-outline"
-            title="No materials yet"
-            message="Upload lecture notes, slides or past questions. Each one gets a summary, key concepts, practice questions and quotable passages."
-            primary={{ label: 'Upload a file', icon: 'cloud-upload-outline', onPress: upload }}
-          />
-        ) : list.length === 0 ? (
-          <EmptyState
-            compact
-            icon="search-outline"
-            title="No matches"
-            message="Try a different search or filter."
-            secondary={{
-              label: 'Clear filters',
-              onPress: () => {
-                setQuery('');
-                setCategory(null);
-                setCourse(null);
-              },
-            }}
-          />
-        ) : (
-          <View style={{ gap: 10 }}>
-            {list.map((m) => (
-              <MaterialCard key={m.id} m={m} />
-            ))}
-          </View>
-        )}
-      </KeyboardAwareScrollView>
-    </SafeAreaView>
+    <>
+      <Layer
+        leave="back"
+        title="Materials"
+        actions={[
+          { icon: 'search-outline', label: 'Search', onPress: () => router.push('/search' as Href) },
+          { icon: 'add', label: 'Upload a file', onPress: add },
+        ]}
+      >
+        {!loaded && <Skeleton height={60} />}
+        {materials.length > 1 && <TextLink label={filters ? `Only ${filters}. Change` : 'Filter'} onPress={() => setFiltering(true)} />}
+        <Rows>
+          {list.map((m) => (
+            <MaterialCard key={m.id} m={m} />
+          ))}
+        </Rows>
+        {loaded && !list.length && <Text color="text-muted">Nothing matches. Change the filter to see more.</Text>}
+      </Layer>
+      <BottomSheet
+        visible={filtering}
+        onDismiss={() => setFiltering(false)}
+        title="Filter"
+        primary={{ label: 'Done', onPress: () => setFiltering(false) }}
+        secondary={{
+          label: 'Clear',
+          variant: 'text',
+          onPress: () => {
+            setCourse(null);
+            setCategory(null);
+            setByName(false);
+            setFiltering(false);
+          },
+        }}
+      >
+        <Choices label="Course" options={[{ key: null, label: 'All' }, ...courses.map((c) => ({ key: c.id as string | null, label: c.code }))]} value={course} onChange={setCourse} />
+        <Choices label="Type" options={[{ key: null, label: 'All' }, ...MATERIAL_CATEGORIES.map((c) => ({ key: c.key as MaterialCategory | null, label: c.label }))]} value={category} onChange={setCategory} />
+        <Choices label="Order" options={[{ key: 'new', label: 'Newest first' }, { key: 'name', label: 'A to Z' }]} value={byName ? 'name' : 'new'} onChange={(k) => setByName(k === 'name')} />
+      </BottomSheet>
+    </>
   );
 }
 
-const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.surface },
-  topBar: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: t.space[5],
-  },
-  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
-  uploadPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space[2],
-    backgroundColor: t.colors.primary,
-    borderRadius: t.radius.full,
-    paddingHorizontal: t.space[3],
-    paddingVertical: t.space[2],
-  },
-  uploadText: { ...t.type.caption, color: t.colors['on-primary'] },
-  scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space[2],
-    height: 44,
-    borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderColor: t.colors.border,
-    backgroundColor: t.colors['surface-raised'],
-    paddingHorizontal: t.space[4],
-    marginBottom: t.space[3],
-  },
-  searchInput: { ...t.type.footnote, flex: 1, color: t.colors.text },
-  chips: { gap: t.space[2], paddingBottom: t.space[3] },
-  sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: t.space[3], marginTop: t.space[1] },
-  count: { ...t.type.caption, color: t.colors['text-subtle'] },
-  sortBtn: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },
-  sortText: { ...t.type.caption, color: t.colors['text-muted'] },
-}));
+function Choices<K extends string | null>({ label, options, value, onChange }: { label: string; options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Text variant="footnote" color="text-muted">
+        {label}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {options.map((o) => (
+          <Chip key={String(o.key)} label={o.label} role="radio" selected={o.key === value} onPress={() => onChange(o.key)} />
+        ))}
+      </View>
+    </View>
+  );
+}

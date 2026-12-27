@@ -126,7 +126,7 @@ function AppShell() {
         <Stack.Screen name="companion/school" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="companion/week" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="lectures" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="course/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="course/[id]/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="upcoming-lecture" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="permissions/notifications" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="permissions/microphone" options={{ animation: 'slide_from_right' }} />

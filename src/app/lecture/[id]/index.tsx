@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
 import { Layer, leaveLayer, Row, Rows, TextLink } from '@/components/layers';
+import { useSheet } from '@/components/layers/use-sheet';
 import { CoursePickerSheet } from '@/components/lecture/course-picker-sheet';
 import { lectureRef, lectureTitle } from '@/components/lecture/lecture-card';
 import { FailedLayer, ReadyLayer, WaitingLayer, WorkingLayer } from '@/components/lecture/lecture-status';
@@ -31,7 +32,7 @@ export default function LectureScreen() {
   const { state } = useAcademic();
   const { role } = useSession();
   const lecture = getLecture(id);
-  const [sheet, setSheet] = useState<'more' | 'summary' | 'todos' | 'course' | 'share' | 'delete' | null>(null);
+  const [sheet, setSheet] = useSheet<'more' | 'summary' | 'todos' | 'course' | 'share' | 'delete'>();
   const close = () => setSheet(null);
 
   if (!loaded) return <Layer leave="back" />;

@@ -1,105 +1,83 @@
-import React, { useMemo } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
-import { router } from 'expo-router';
-import type { Href } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useState } from 'react';
+import { router, type Href } from 'expo-router';
+import { Layer, leaveLayer, Mark, Row, Rows, Statement, TextLink } from '@/components/layers';
 import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { useProgress } from '@/context/progress-context';
-import { usePlanner } from '@/context/planner-context';
-import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider } from '@/components/dashboard';
-import { Chip } from '@/components/ui/chip';
-import { courseMastery } from '@/utils/mastery';
-import { buildStudyPlan, localDateKey } from '@/utils/planner';
-import { formatDuration, formatLectureDate } from '@/utils/time';
-import { makeStyles, useTheme } from '@/theme';
+import { useMastery } from '@/hooks/use-mastery';
+import { BottomSheet, Button, Text } from '@/theme';
+import { buildSession } from '@/utils/study-session';
 
-/** Study hub: start a personalised session, review weak topics, see mastery and history. */
-export default function StudyHubScreen() {
-  const styles = useStyles();
-  const { colors } = useTheme();
+const start = (params: Record<string, string> = {}) => router.push({ pathname: '/study/session', params } as unknown as Href);
+
+/** Practise: one button. What to practise instead is behind it. */
+export default function PractiseScreen() {
   const { state } = useAcademic();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
   const { events } = useProgress();
-  const { assessments } = usePlanner();
+  const topics = useMastery();
+  const [choosing, setChoosing] = useState(false);
+  const leave = () => leaveLayer('/(tabs)');
+  const ready = buildSession({ size: 1 }, { lectures, materials, events }).length > 0;
 
-  const all = useMemo(
-    () => state.courses.flatMap((c) => courseMastery(c.id, lectures, materials, events).map((m) => ({ ...m, course: c }))),
-    [state.courses, lectures, materials, events]
-  );
-  const weak = all.filter((c) => c.level === 'weak' || c.level === 'developing');
-  const sessions = events.filter((e) => e.type === 'study-session').sort((a, b) => b.at.localeCompare(a.at));
-  const today = localDateKey(new Date());
-  const planned = buildStudyPlan(assessments, state.preferences.weeklyStudyHours, 1).filter((b) => b.date === today);
-  const minutesThisWeek = sessions
-    .filter((s) => Date.now() - new Date(s.at).getTime() < 7 * 86400_000)
-    .reduce((n, s) => n + (s.minutes ?? 0), 0);
-  const coursesWithContent = state.courses.filter((c) => all.some((m) => m.course.id === c.id));
+  if (!ready) {
+    return (
+      <Layer
+        focus
+        leave="close"
+        onLeave={leave}
+        footer={
+          <>
+            <Button label="Record a class" onPress={() => router.push({ pathname: '/lecture-recording', params: { quick: '1' } } as unknown as Href)} block />
+            <TextLink center label="Upload notes instead" onPress={() => router.push('/material/new' as Href)} />
+          </>
+        }
+      >
+        <Mark icon="flash-outline" />
+        <Statement>Nothing to practise yet</Statement>
+        <Text variant="title-2" color="text-muted">
+          Zuri makes practice from your own lectures and notes.
+        </Text>
+      </Layer>
+    );
+  }
+
+  const weakest = topics.find((t) => t.level === 'weak' || t.level === 'developing');
+  const courses = state.courses.filter((c) => topics.some((t) => t.course.id === c.id));
+  const choose = (params: Record<string, string>) => {
+    setChoosing(false);
+    start(params);
+  };
 
   return (
-    <ScreenShell back eyebrow="STUDY" title="Study" edges={['top', 'bottom']}>
-      <Pressable style={styles.hero} onPress={() => router.push('/study/session' as Href)} accessibilityRole="button">
-        <View style={{ flex: 1 }}>
-          <Text style={styles.heroTag}>PERSONALISED SESSION · ABOUT 10 MIN</Text>
-          <Text style={styles.heroTitle}>Start studying</Text>
-          <Text style={styles.heroSub}>Questions and flashcards from your lectures, weighted to what you know least.</Text>
-        </View>
-        <View style={styles.heroBtn}>
-          <Ionicons name="play" size={22} color={colors.text} />
-        </View>
-      </Pressable>
-
-      {weak.length > 0 && (
-        <Pressable style={styles.weak} onPress={() => router.push({ pathname: '/study/session', params: { mode: 'weak' } } as any)}>
-          <Ionicons name="flag-outline" size={20} color={colors.danger} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.weakTitle}>Review {weak.length} weak {weak.length === 1 ? 'topic' : 'topics'}</Text>
-            <Text style={styles.weakSub} numberOfLines={1}>
-              {weak.slice(0, 3).map((w) => w.concept).join(', ')}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors['text-subtle']} />
-        </Pressable>
-      )}
-
-      {coursesWithContent.length > 0 && (
-        <View>
-          <Text style={styles.label}>STUDY ONE COURSE</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {coursesWithContent.map((c) => (
-              <Chip key={c.id} label={c.code} on={false} onPress={() => router.push({ pathname: '/study/session', params: { courseId: c.id } } as any)} />
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      <Grid min={150}>
-        <StatTile label="Studied this week" value={formatDuration(minutesThisWeek * 60)} icon="time-outline" />
-        <StatTile label="Topics strong" value={`${all.filter((c) => c.level === 'strong').length}/${all.length}`} icon="school-outline" />
-        <StatTile label="Planned today" value={formatDuration(planned.reduce((n, b) => n + b.minutes, 0) * 60)} icon="calendar-outline" />
-      </Grid>
-
-      <Panel>
-        <ListRow icon="git-network-outline" title="Concept mastery" subtitle="Every topic, across all courses" onPress={() => router.push('/study/mastery' as Href)} />
-        <Divider />
-        <ListRow icon="stats-chart-outline" title="Study history" subtitle={sessions[0] ? `Last session ${formatLectureDate(sessions[0].at)}` : 'No sessions yet'} onPress={() => router.push('/study/history' as Href)} />
-        <Divider />
-        <ListRow icon="calendar-outline" title="This week’s study plan" subtitle="Sessions planned around your deadlines" onPress={() => router.push('/(tabs)/plan' as Href)} />
-      </Panel>
-    </ScreenShell>
+    <>
+      <Layer
+        focus
+        leave="close"
+        onLeave={leave}
+        footer={
+          <>
+            <Button label="Start" accessibilityLabel="Start practising" onPress={() => start()} block />
+            <TextLink center label="Choose something else" onPress={() => setChoosing(true)} />
+          </>
+        }
+      >
+        <Mark icon="flash-outline" />
+        <Statement>Ready for 10 minutes?</Statement>
+        <Text variant="title-2" color="text-muted">
+          {weakest ? `It starts with what you know least, like ${weakest.concept}.` : 'Questions and cards from your own classes.'}
+        </Text>
+      </Layer>
+      <BottomSheet visible={choosing} onDismiss={() => setChoosing(false)} title="What do you want to practise?">
+        <Rows>
+          {weakest && <Row icon="flash-outline" title="My weak topics" onPress={() => choose({ mode: 'weak' })} />}
+          {courses.map((c) => (
+            <Row key={c.id} icon="school-outline" title={c.title || c.code} hint={c.code} onPress={() => choose({ courseId: c.id })} />
+          ))}
+        </Rows>
+      </BottomSheet>
+    </>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  hero: { flexDirection: 'row', alignItems: 'center', gap: t.space[4], backgroundColor: t.colors['surface-inverse'], borderRadius: t.radius.lg, padding: t.space[5] },
-  heroTag: { ...t.type.eyebrow, color: t.colors.accent },
-  heroTitle: { ...t.type['title-1'], color: t.colors['text-on-inverse'], marginTop: t.space[1] },
-  heroSub: { ...t.type.footnote, color: t.colors['text-on-inverse-muted'], marginTop: t.space[1] },
-  heroBtn: { width: 56, height: 56, borderRadius: t.radius.full, backgroundColor: t.colors['surface-raised'], alignItems: 'center', justifyContent: 'center' },
-  weak: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], backgroundColor: t.colors['danger-container'], borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors['danger-container'], padding: t.space[4] },
-  weakTitle: { ...t.type.subhead, color: t.colors.text },
-  weakSub: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
-  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginBottom: t.space[2] },
-}));
