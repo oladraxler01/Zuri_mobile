@@ -48,7 +48,7 @@ export default function UploadScreen() {
       <Layer focus leave="close" onLeave={leave} footer={<Button label="Choose a file" onPress={choose} block />}>
         <Mark icon="cloud-upload-outline" />
         <Statement>What are you adding?</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           Notes, slides or past questions, as a PDF or text file.
         </Text>
         {!!problem && <Text color="danger">{problem}</Text>}

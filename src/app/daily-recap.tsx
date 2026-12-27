@@ -25,7 +25,7 @@ export default function DailyRecapScreen() {
       <Layer focus leave="back" label={day} footer={<Button label="Record a class" onPress={() => router.push({ pathname: '/lecture-recording', params: { quick: '1' } } as unknown as Href)} block />}>
         <Mark icon={recap.pending ? 'time-outline' : 'mic-outline'} />
         <Statement>{recap.pending ? 'Your notes are being made' : 'No class notes yet'}</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           Record a class and what you covered shows here.
         </Text>
       </Layer>

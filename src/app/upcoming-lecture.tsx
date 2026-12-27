@@ -9,7 +9,7 @@ import { useSchoolWords } from '@/context/school-words-context';
 import { useFlag } from '@/services/feature-flags';
 import { BottomSheet, Button, Text } from '@/theme';
 import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
-import { describeStart, nextOccurrence, upcomingClasses } from '@/utils/time';
+import { describeStart, nextOccurrence, shortTime, upcomingClasses } from '@/utils/time';
 
 /** The next class: when, where, and what it follows on from. */
 export default function NextClassScreen() {
@@ -32,7 +32,7 @@ export default function NextClassScreen() {
     return (
       <Layer focus leave="back" footer={<Button label="Add timetable" onPress={() => router.replace('/onboarding/student-timetable' as Href)} block />}>
         <Statement>No classes yet</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           Add your timetable and Zuri will show what’s next.
         </Text>
       </Layer>
@@ -66,7 +66,7 @@ export default function NextClassScreen() {
       >
         <Text color="text-muted">{[describeStart(occ, now), slot.venue].filter(Boolean).join(' · ')}</Text>
         <Statement>{course?.title || slot.courseCode}</Statement>
-        <Text color="text-muted">{`${slot.startTime} to ${slot.endTime}`}</Text>
+        <Text color="text-muted">{`${shortTime(slot.startTime)} to ${shortTime(slot.endTime)}`}</Text>
         {last && (
           <Rows>
             <Row icon="flash-outline" title="Refresh my memory" hint={`Last time: ${lectureTitle(last, words)}`} onPress={() => router.push(`/lecture/${last.id}/ideas` as Href)} />

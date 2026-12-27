@@ -53,7 +53,7 @@ export function ReadyToRecord({ code, title, onStart, onClose, onCourse, live }:
       >
         <Statement>{code}</Statement>
         {title !== code && (
-          <Text variant="title-2" color="text-muted">
+          <Text color="text-muted">
             {title}
           </Text>
         )}
@@ -79,7 +79,7 @@ export function MicOff({ denied, onAllow, onClose }: { denied: boolean; onAllow:
     >
       <Mark icon="mic-off-outline" tone={denied ? 'problem' : 'calm'} />
       <Statement>{denied ? 'Zuri can’t hear yet' : 'Let Zuri hear your classes'}</Statement>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         {denied ? 'Turn on the microphone for Zuri in your phone’s settings, then come back.' : 'It only listens after you tap Record.'}
       </Text>
       <Text color="text-muted">{`For live text, your phone’s own speech service (Google or Apple) may process the ${words.lecture} online.`}</Text>
@@ -92,7 +92,7 @@ export function RecordingFailed({ message, onRetry, onClose }: { message: string
     <Layer focus leave="close" onLeave={onClose} footer={<Button label="Try again" onPress={onRetry} block />}>
       <Mark icon="mic-off-outline" tone="problem" />
       <Statement>Recording stopped</Statement>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         {message}
       </Text>
     </Layer>
@@ -141,7 +141,7 @@ export function RecordingNow({ code, seconds, paused, levels, live, onPause, onF
       >
         <Text variant="title-2">
           {live.text || live.interim ? live.text : `Listening… words show here as the ${words.teacher} speaks.`}
-          {live.interim ? <Text variant="title-2" color="text-muted">{` ${live.interim}`}</Text> : null}
+          {live.interim ? <Text color="text-muted">{` ${live.interim}`}</Text> : null}
         </Text>
         {!!live.warning && <Text color="warning">{live.warning}</Text>}
       </Layer>
@@ -215,7 +215,7 @@ export function Working({ title, note }: { title: string; note?: string }) {
       <Mark icon="time-outline" />
       <Statement>{title}</Statement>
       {!!note && (
-        <Text variant="title-2" color="text-muted" accessibilityLiveRegion="polite">
+        <Text color="text-muted" accessibilityLiveRegion="polite">
           {note}
         </Text>
       )}
@@ -237,7 +237,7 @@ export function NotSavedYet({ message, onSave, onDelete }: { message: string; on
     >
       <Mark icon="alert" tone="problem" />
       <Statement>It isn’t saved yet</Statement>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         {message}
       </Text>
     </Layer>

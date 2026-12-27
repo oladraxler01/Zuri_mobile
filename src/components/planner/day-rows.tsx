@@ -6,7 +6,8 @@ import { useAcademic, type TimetableSlot } from '@/context/academic-context';
 import { usePlanner } from '@/context/planner-context';
 import type { Assessment, CalendarEvent } from '@/types/planner';
 import { buildStudyPlan, daysUntil, describeDue, localDateKey, startOfDay, type StudyBlock } from '@/utils/planner';
-import { formatDuration, parseTimeOfDay } from '@/utils/time';
+import { formatMinutes } from '@/utils/home-bento';
+import { parseTimeOfDay, shortTime } from '@/utils/time';
 
 const SLOT_DAY: TimetableSlot['day'][] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -59,7 +60,7 @@ const count = (n: number, one: string, many = `${one}s`) => (n ? `${n} ${n === 1
 export function daySummary(d: PlanDay): string {
   const minutes = d.study.reduce((n, b) => n + b.minutes, 0);
   const open = d.due.filter((a) => a.status !== 'done').length;
-  return [d.events[0]?.title, count(d.classes.length, 'class', 'classes'), open ? `${open} due` : '', minutes ? `${formatDuration(minutes * 60)} study` : ''].filter(Boolean).join(', ') || 'Free';
+  return [d.events[0]?.title, count(d.classes.length, 'class', 'classes'), open ? `${open} due` : '', minutes ? `${formatMinutes(minutes)} study` : ''].filter(Boolean).join(', ') || 'Free';
 }
 
 export function dueHint(a: Assessment): { hint: string; hintTone: 'text-muted' | 'danger' | 'warning' } {
@@ -102,7 +103,7 @@ export function DayRows({ day, courses, onLeave }: { day: PlanDay; courses: { id
           key={s.id}
           icon="calendar-outline"
           title={courses.find((c) => c.id === s.courseId)?.title || s.courseCode}
-          hint={[s.startTime, s.venue].filter(Boolean).join(' · ')}
+          hint={[shortTime(s.startTime), s.venue].filter(Boolean).join(' · ')}
           onPress={() => open({ pathname: '/upcoming-lecture', params: { slotId: s.id } })}
         />
       ))}
@@ -111,7 +112,7 @@ export function DayRows({ day, courses, onLeave }: { day: PlanDay; courses: { id
           key={`study-${b.assessmentId}`}
           icon="book-outline"
           title={b.title}
-          hint={`Study for ${formatDuration(b.minutes * 60)}`}
+          hint={`Study for ${formatMinutes(b.minutes)}`}
           onPress={() => open(`/assessment/${b.assessmentId}`)}
         />
       ))}

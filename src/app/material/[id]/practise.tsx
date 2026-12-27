@@ -120,7 +120,7 @@ export default withMaterial(function MaterialPractiseScreen({ material: m }) {
         }}>
         <Mark icon="time-outline" />
         <Statement>{WRITING[busy]}</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           From this file. It takes a few seconds.
         </Text>
       </Layer>

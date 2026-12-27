@@ -64,14 +64,9 @@ export function BottomSheet({
   const [progress] = useState(() => new Animated.Value(visible ? 1 : 0)); // 0 hidden → 1 shown
   const [drag] = useState(() => new Animated.Value(0));
 
-  // Stay mounted while the closing animation runs. Track the previous `visible`
-  // during render (React's "adjusting state when a prop changes" pattern).
-  const [mounted, setMounted] = useState(visible);
-  const [prevVisible, setPrevVisible] = useState(visible);
-  if (visible !== prevVisible) {
-    setPrevVisible(visible);
-    if (visible) setMounted(true);
-  }
+  // An open sheet is always drawn. A closing one stays until its animation has finished.
+  const [gone, setGone] = useState(!visible);
+  if (visible && gone) setGone(false);
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
@@ -80,24 +75,21 @@ export function BottomSheet({
   }, []);
 
   useEffect(() => {
-    if (visible) {
-      drag.setValue(0);
-      Animated.timing(progress, {
-        toValue: 1,
-        duration: 300,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    } else {
-      Animated.timing(progress, {
-        toValue: 0,
-        duration: 220,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (finished) setMounted(false);
-      });
-    }
+    if (visible) drag.setValue(0);
+    const move = Animated.timing(progress, {
+      toValue: visible ? 1 : 0,
+      duration: visible ? 300 : 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    // Reopened before it finished closing: the old animation must not take the sheet away.
+    let current = true;
+    move.start(({ finished }) => {
+      if (current && finished && !visible) setGone(true);
+    });
+    return () => {
+      current = false;
+    };
   }, [visible, drag, progress]);
 
   const pan = useMemo(
@@ -116,7 +108,7 @@ export function BottomSheet({
     [dismissible, onDismiss, drag],
   );
 
-  if (!mounted) return null;
+  if (!visible && gone) return null;
 
   // Under Reduce Motion the sheet cross-fades instead of sliding.
   const translateY = reduceMotion

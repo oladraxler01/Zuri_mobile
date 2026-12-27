@@ -482,6 +482,7 @@ export default function AskScreen() {
                 onChangeText={setInput}
                 onKeyPress={onKeyPress}
                 multiline
+                rows={1}
                 maxLength={4000}
                 accessibilityLabel="Your question"
               />

@@ -46,7 +46,7 @@ export function WorkingLayer({ lecture }: { lecture: Lecture }) {
       >
         <Mark icon="document-text-outline" />
         <Statement>{online ? 'Making your class notes' : `Your ${words.lecture} is safe`}</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           Zuri is making your notes. You can leave, they’ll be in {capital(words.lectures)} when they’re ready.
         </Text>
         {!isBackendConfigured && <Text color="text-muted">{`${capital(words.lecture)} notes are switched off in this build, so this one is only saved on your phone.`}</Text>}
@@ -67,7 +67,7 @@ export function WaitingLayer({ lecture }: { lecture: Lecture }) {
     <Layer focus leave="close" onLeave={leave} label={lecture.courseCode} footer={<Button label="Done" onPress={leave} block />}>
       <Mark icon="cloud-offline-outline" />
       <Statement>Saved on your phone</Statement>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         Your notes start by themselves when you’re back online.
       </Text>
     </Layer>
@@ -91,7 +91,7 @@ export function FailedLayer({ lecture, onRetry, onDelete }: { lecture: Lecture; 
     >
       <Mark icon="alert" tone="problem" />
       <Statement>We couldn’t finish your notes</Statement>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         Your recording is still saved on this phone.
       </Text>
       {!!lecture.error && <Text color="text-muted">{reword(lecture.error, words)}</Text>}
@@ -123,7 +123,7 @@ export function ReadyLayer({ lecture, onIdeas, onOpen }: { lecture: Lecture; onI
     >
       <Mark icon="checkmark" />
       <Statement>{lectureTitle(lecture, words)}</Statement>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         {ideas ? `Your notes are ready, with ${ideas} key ${ideas === 1 ? 'idea' : 'ideas'}.` : 'Your notes are ready.'}
       </Text>
     </Layer>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { router, type Href } from 'expo-router';
 import { Layer, Row, Rows, TextLink } from '@/components/layers';
+import { useSheet } from '@/components/layers/use-sheet';
 import { TopicRows } from '@/components/study/topic-rows';
 import { AccountMasteryPanel } from '@/components/progress/account-progress';
 import { useAcademic } from '@/context/academic-context';
@@ -14,7 +15,7 @@ const FIRST = 8;
 export default function WhatIKnowScreen() {
   const { state } = useAcademic();
   const topics = useMastery();
-  const [sheet, setSheet] = useState<'course' | 'account' | null>(null);
+  const [sheet, setSheet] = useSheet<'ways' | 'course' | 'account'>();
   const [all, setAll] = useState(false);
   const tested = topics.filter((t) => t.level !== 'new');
   const list = tested.length ? tested : topics;
@@ -30,10 +31,22 @@ export default function WhatIKnowScreen() {
         {!tested.length && <Text color="text-muted">Answer a few questions first. Then you’ll see what’s strong and what needs work.</Text>}
         <TopicRows topics={all ? topics : list.slice(0, FIRST)} />
         {!all && topics.length > Math.min(FIRST, list.length) && <TextLink label={`Show all ${topics.length}`} onPress={() => setAll(true)} />}
-        {topics.length > 0 && <TextLink label="By course" onPress={() => setSheet('course')} />}
-        <TextLink label="How I learn" onPress={() => router.push('/profile/learning' as Href)} />
-        <TextLink label="On all my devices" onPress={() => setSheet('account')} />
+        <TextLink label="See it another way" onPress={() => setSheet('ways')} />
       </Layer>
+      <BottomSheet visible={sheet === 'ways'} onDismiss={() => setSheet(null)} title="See it another way">
+        <Rows>
+          {topics.length > 0 && <Row icon="school-outline" title="By course" onPress={() => setSheet('course')} />}
+          <Row
+            icon="analytics-outline"
+            title="How I learn"
+            onPress={() => {
+              setSheet(null);
+              router.push('/profile/learning' as Href);
+            }}
+          />
+          <Row icon="cloud-outline" title="On all my devices" onPress={() => setSheet('account')} />
+        </Rows>
+      </BottomSheet>
       <BottomSheet visible={sheet === 'course'} onDismiss={() => setSheet(null)} title="By course">
         <Rows>
           {state.courses

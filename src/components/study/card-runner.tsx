@@ -12,7 +12,7 @@ export interface StudyCard {
 export function CardFace({ card, shown, refId }: { card: StudyCard; shown: boolean; refId?: string }) {
   return shown ? (
     <>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         {card.question}
       </Text>
       <Statement>{card.answer}</Statement>
@@ -46,7 +46,7 @@ export function CardRunner({ cards, refId, onLeave, onCard }: { cards: StudyCard
       <Layer tone="forest" focus leave="close" onLeave={onLeave} footer={<Button label="Done" onPress={onLeave} block />}>
         <Mark icon="checkmark" />
         <Statement>{`${knew} of ${cards.length}`}</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           {knew === cards.length ? 'You knew them all.' : 'The rest will come up again when you practise.'}
         </Text>
       </Layer>

@@ -1,12 +1,10 @@
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
+import { Row, type RowProps } from '@/components/layers';
 import { FEATURES } from '@/constants/features';
 import { MATERIAL_CATEGORIES, type Material } from '@/types/material';
 import type { IoniconName } from '@/types/lecture';
-import { makeStyles, useTheme } from '@/theme';
 
 export function fileIcon(m: Pick<Material, 'name' | 'mimeType'>): IoniconName {
   const n = m.name.toLowerCase();
@@ -29,80 +27,26 @@ export function categoryLabel(key: Material['category']) {
   return MATERIAL_CATEGORIES.find((c) => c.key === key)?.label ?? 'Other';
 }
 
-function StatusLine({ m }: { m: Material }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  if (m.status === 'ready') return null;
-  const map: Record<string, { text: string; color: string; icon: IoniconName }> = {
-    waiting: { text: 'Waiting for internet', color: colors['text-muted'], icon: 'cloud-offline-outline' },
-    uploading: { text: `Uploading ${Math.round(Number(m.progress ?? 0) * 100)}%`, color: colors['accent-text'], icon: 'sync' },
-    processing: { text: 'Reading the document…', color: colors['accent-text'], icon: 'sync' },
-    failed: { text: 'Couldn’t process · tap to retry', color: colors.danger, icon: 'alert-circle' },
-  };
-  const s = map[m.status];
-  return (
-    <View style={styles.status}>
-      <Ionicons name={s.icon} size={12} color={s.color} />
-      <Text style={[styles.statusText, { color: s.color }]}>{s.text}</Text>
-    </View>
-  );
-}
+const STATUS: Partial<Record<Material['status'], { text: string; tone: RowProps['hintTone'] }>> = {
+  waiting: { text: 'Waiting for internet', tone: 'text-muted' },
+  uploading: { text: 'Uploading', tone: 'warning' },
+  processing: { text: 'Reading it now', tone: 'warning' },
+  failed: { text: 'Couldn’t read', tone: 'danger' },
+};
 
+/** One file in a list: its name, and what it is, or what's happening to it. */
 export function MaterialCard({ m, showCourse = true }: { m: Material; showCourse?: boolean }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
+  const status = STATUS[m.status];
+  const title = m.analysis?.title || m.name;
+  const hint = [showCourse && m.courseCode, status?.text ?? categoryLabel(m.category), FEATURES.classmates && m.visibility === 'course' && 'shared'].filter(Boolean).join(' · ');
   return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+    <Row
+      icon={m.pinned ? 'bookmark' : m.status === 'failed' ? 'alert-circle-outline' : fileIcon(m)}
+      title={title}
+      hint={hint}
+      hintTone={status?.tone}
       onPress={() => router.push(`/material/${m.id}` as Href)}
-      accessibilityRole="button"
-      accessibilityLabel={m.analysis?.title ?? m.name}
-    >
-      <View style={styles.icon}>
-        <Ionicons name={fileIcon(m)} size={20} color={colors.text} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.eyebrow}>
-          {showCourse && m.courseCode ? `${m.courseCode} · ` : ''}
-          {categoryLabel(m.category).toUpperCase()}
-        </Text>
-        <Text style={styles.title}>
-          {m.analysis?.title ?? m.name}
-        </Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {[m.analysis?.title ? m.name : '', formatSize(m.sizeBytes)].filter(Boolean).join(' · ')}
-        </Text>
-        <StatusLine m={m} />
-      </View>
-      {m.pinned && <Ionicons name="bookmark" size={16} color={colors['accent-text']} />}
-      {FEATURES.classmates && m.visibility === 'course' && <Ionicons name="people-outline" size={16} color={colors['text-subtle']} />}
-    </Pressable>
+      accessibilityLabel={`${title}, ${hint}${m.pinned ? ', pinned' : ''}`}
+    />
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space[4],
-    minHeight: 60,
-    paddingVertical: t.space[4],
-    borderBottomWidth: 1,
-    borderBottomColor: t.colors.border,
-  },
-  pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
-  icon: {
-    width: 42,
-    height: 48,
-    borderRadius: t.radius.md,
-    backgroundColor: t.colors.tint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  eyebrow: { ...t.type.eyebrow, color: t.colors['accent-text'], marginBottom: 2 },
-  title: { ...t.type.body, color: t.colors.text },
-  meta: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], marginTop: t.space[2] },
-  statusText: { ...t.type.caption, },
-}));

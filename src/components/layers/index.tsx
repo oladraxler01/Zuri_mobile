@@ -333,7 +333,7 @@ const useStyles = makeStyles((t) => ({
   scroll: { flexGrow: 1 },
   scrollFocus: { justifyContent: 'center' },
   body: { gap: t.space[4], paddingTop: t.space[4], paddingBottom: t.space[8] },
-  footer: { gap: t.space[1], paddingTop: t.space[2], paddingBottom: t.space[4] },
+  footer: { gap: t.space[2], paddingTop: t.space[2], paddingBottom: t.space[4] },
   titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: t.size['touch-target'] },
   row: {
     flexDirection: 'row',

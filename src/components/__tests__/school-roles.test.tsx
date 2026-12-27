@@ -87,7 +87,7 @@ describe('the school home', () => {
     await waitFor(() => expect(screen.getByText('1 person wants to teach here')).toBeTruthy());
     expect(screen.getByText('Head of department · Computing')).toBeTruthy();
     expect(screen.getByLabelText('Students: 42')).toBeTruthy();
-    expect(screen.getByText('YOUR DEPARTMENTS')).toBeTruthy();
+    expect(screen.getByText('Your departments')).toBeTruthy();
     expect(screen.queryByText('Roles')).toBeNull(); // not theirs to give
     expect(screen.queryByText('Activity log')).toBeNull();
   });

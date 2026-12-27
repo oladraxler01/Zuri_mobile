@@ -11,7 +11,7 @@ import { useLectures } from '@/context/lectures-context';
 import { usePlanner } from '@/context/planner-context';
 import { BottomSheet, Button, Text, TextField } from '@/theme';
 import { buildStudyPlan, formatDue } from '@/utils/planner';
-import { formatDuration } from '@/utils/time';
+import { formatMinutes } from '@/utils/home-bento';
 
 /** One deadline: when it is, what's left to do, and finishing it. */
 export default function DeadlineScreen() {
@@ -126,7 +126,7 @@ export default function DeadlineScreen() {
       <BottomSheet visible={sheet === 'plan'} onDismiss={close} title="Study plan" primary={{ label: 'OK', onPress: close }}>
         <Rows>
           {plan.map((b) => (
-            <Row key={b.date} title={new Date(`${b.date}T00:00:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })} hint={formatDuration(b.minutes * 60)} />
+            <Row key={b.date} title={new Date(`${b.date}T00:00:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })} hint={formatMinutes(b.minutes)} />
           ))}
         </Rows>
       </BottomSheet>

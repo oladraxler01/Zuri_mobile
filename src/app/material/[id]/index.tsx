@@ -91,7 +91,7 @@ export default function MaterialScreen() {
         >
           <Mark icon="alert" tone="problem" />
           <Statement>Zuri couldn’t read this</Statement>
-          <Text variant="title-2" color="text-muted">
+          <Text color="text-muted">
             {m.error ?? 'Something went wrong.'} The file is still saved.
           </Text>
           <TextLink label="Open the file" onPress={openFile} />
@@ -107,7 +107,7 @@ export default function MaterialScreen() {
       <Layer focus leave="close" onLeave={leave} label={m.courseCode} footer={<Button label="Done" onPress={leave} block />}>
         <Mark icon={waiting ? 'cloud-offline-outline' : 'document-text-outline'} />
         <Statement>{waiting ? 'Saved on your phone' : m.status === 'uploading' ? `Uploading, ${Math.round((m.progress ?? 0) * 100)}%` : 'Reading your file'}</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           {waiting ? 'Zuri reads it when you’re back online.' : 'You can leave. It’ll be in Materials when it’s ready.'}
         </Text>
       </Layer>

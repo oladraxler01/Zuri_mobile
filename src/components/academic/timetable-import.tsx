@@ -550,17 +550,8 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
   // ─── Pick ───
   return (
     <View style={styles.gap4}>
-      <View style={styles.dropZone}>
-        <View style={styles.iconWell}>
-          <Ionicons name="document-text-outline" size={24} color={colors['on-tint']} />
-        </View>
-        <Text variant="headline" style={styles.center}>
-          Upload your timetable
-        </Text>
-        <Text variant="callout" color="text-muted" style={styles.center}>
-          A photo or screenshot, the PDF from your department, or a text file. Zuri reads the table and shows you the
-          classes to check before anything is saved.
-        </Text>
+      <View style={styles.gap4}>
+        <Text color="text-muted">A clear photo, a screenshot or the PDF from your department. You check the classes before anything is saved.</Text>
         <Button label="Choose photo or file" icon="cloud-upload-outline" onPress={pickFile} block />
         <Button
           variant="secondary"
@@ -574,16 +565,7 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
         />
       </View>
 
-      {error ? (
-        <ErrorCallout text={error} />
-      ) : (
-        <View style={styles.callout}>
-          <Ionicons name="information-circle-outline" size={20} color={colors['accent-text']} />
-          <Text variant="footnote" color="text-muted" style={styles.flex}>
-            For photos, crop to just the timetable and keep it straight and in focus. Files can be up to 10 MB.
-          </Text>
-        </View>
-      )}
+      {error ? <ErrorCallout text={error} /> : null}
     </View>
   );
 }
@@ -776,24 +758,6 @@ const useStyles = makeStyles((t) => ({
   twoCol: { flexDirection: 'row', gap: t.space[3] },
   pressed: { opacity: 0.7 },
 
-  dropZone: {
-    alignItems: 'center',
-    gap: t.space[3],
-    padding: t.space[5],
-    borderRadius: t.radius.lg,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: t.colors['border-strong'],
-    backgroundColor: t.colors['surface-raised'],
-  },
-  iconWell: {
-    width: 56,
-    height: 56,
-    borderRadius: t.radius.full,
-    backgroundColor: t.colors.tint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   busyBox: {
     alignItems: 'center',
     gap: t.space[3],

@@ -51,7 +51,7 @@ export default function NotificationPermissionScreen() {
     >
       <Mark icon="notifications-outline" />
       <Statement>{denied ? 'Reminders are off' : 'Get a nudge before class?'}</Statement>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         {denied
           ? 'Notifications are turned off for Zuri. Turn them on in your settings to get class reminders.'
           : `${state.preferences.reminderLeadMinutes} minutes before, and the day before a deadline. You can change this in Settings.`}

@@ -37,7 +37,7 @@ export default function PractiseScreen() {
       >
         <Mark icon="flash-outline" />
         <Statement>Nothing to practise yet</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           Zuri makes practice from your own lectures and notes.
         </Text>
       </Layer>
@@ -66,7 +66,7 @@ export default function PractiseScreen() {
       >
         <Mark icon="flash-outline" />
         <Statement>Ready for 10 minutes?</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           {weakest ? `It starts with what you know least, like ${weakest.concept}.` : 'Questions and cards from your own classes.'}
         </Text>
       </Layer>

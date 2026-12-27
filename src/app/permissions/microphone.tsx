@@ -45,7 +45,7 @@ export default function MicrophonePermissionScreen() {
       >
         <Mark icon="mic-outline" />
         <Statement>Let Zuri hear your lectures</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           {denied ? 'The microphone is off for Zuri. Turn it on in your phone’s settings when you want to record.' : 'It only listens after you tap Record.'}
         </Text>
         <TextLink label="What happens to my recordings?" onPress={() => setLearn(true)} />

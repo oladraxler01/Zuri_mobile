@@ -4,6 +4,7 @@ import { withCourse } from '@/components/course/with-course';
 import { Layer, Row, Rows } from '@/components/layers';
 import { useAcademic, type TimetableSlot } from '@/context/academic-context';
 import { Button, Text } from '@/theme';
+import { shortTime } from '@/utils/time';
 
 const DAYS: Record<TimetableSlot['day'], string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
 const ORDER = Object.keys(DAYS);
@@ -31,7 +32,7 @@ export default withCourse(function ClassTimesScreen({ course }) {
                 key={s.id}
                 icon={s.meetingUrl ? 'videocam-outline' : 'calendar-outline'}
                 title={DAYS[s.day]}
-                hint={[`${s.startTime} to ${s.endTime}`, s.venue || (s.meetingUrl && 'Online')].filter(Boolean).join(' · ')}
+                hint={[`${shortTime(s.startTime)} to ${shortTime(s.endTime)}`, s.venue || (s.meetingUrl && 'Online')].filter(Boolean).join(' · ')}
                 onPress={() => setEditing(s)}
               />
             ))}

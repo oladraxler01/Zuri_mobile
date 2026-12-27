@@ -17,7 +17,7 @@ export default function SplashScreen() {
       }
     >
       <Statement>Zuri</Statement>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         Every lecture. Every class. In focus.
       </Text>
     </Layer>

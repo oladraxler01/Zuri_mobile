@@ -51,7 +51,7 @@ export function IdeaRunner({ ideas, onLeave, onAsk, finish, surface, refId, star
       >
         <Statement>{idea.title}</Statement>
         {!!idea.summary && (
-          <Text variant="title-2" color="text-muted">
+          <Text color="text-muted">
             {idea.summary}
           </Text>
         )}

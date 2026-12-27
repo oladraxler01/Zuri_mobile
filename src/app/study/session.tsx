@@ -62,7 +62,7 @@ export default function StudySessionScreen() {
       >
         <Mark icon="flash-outline" />
         <Statement>Nothing to practise yet</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           Zuri makes practice from your own lectures and notes. Record a class or upload notes first.
         </Text>
       </Layer>
@@ -260,7 +260,7 @@ function Finished({ answers, before, onLeave }: { answers: Answer[]; before: Map
       >
         <Mark icon="checkmark" />
         <Statement>{`${right} of ${answers.length}`}</Statement>
-        <Text variant="title-2" color="text-muted">
+        <Text color="text-muted">
           {missed ? `${missed} needs one more go.` : 'You got them all.'}
         </Text>
         {topics.length > 0 && <TextLink label="What changed?" onPress={() => setOpen(true)} />}

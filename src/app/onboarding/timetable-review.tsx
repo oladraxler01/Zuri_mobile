@@ -5,7 +5,7 @@ import { Layer, leaveLayer, Mark, Row, Rows, Statement, TextLink } from '@/compo
 import { useAcademic, type TimetableSlot } from '@/context/academic-context';
 import { Button, Text } from '@/theme';
 import { SETUP_STEPS, useFinishSetup } from '@/hooks/use-finish-setup';
-import { parseTimeOfDay } from '@/utils/time';
+import { parseTimeOfDay, shortTime } from '@/utils/time';
 import { findClashes } from '@/utils/timetable-import';
 
 const DAYS: Record<TimetableSlot['day'], string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
@@ -47,7 +47,7 @@ export default function TimetableReviewScreen() {
                 key={s.id}
                 icon={clashing.has(s.id) ? 'alert-circle-outline' : 'calendar-outline'}
                 title={state.courses.find((c) => c.id === s.courseId)?.title || s.courseCode}
-                hint={[`${s.startTime} to ${s.endTime}`, s.venue, clashing.has(s.id) && 'clashes with another class'].filter(Boolean).join(' · ')}
+                hint={[`${shortTime(s.startTime)} to ${shortTime(s.endTime)}`, s.venue, clashing.has(s.id) && 'clashes with another class'].filter(Boolean).join(' · ')}
                 hintTone={clashing.has(s.id) ? 'danger' : 'text-muted'}
                 onPress={() => setEditing(s)}
               />
@@ -78,7 +78,7 @@ export default function TimetableReviewScreen() {
         >
           <Mark icon="calendar-outline" />
           <Statement>No classes yet</Statement>
-          <Text variant="title-2" color="text-muted">
+          <Text color="text-muted">
             Add when each one holds and Zuri will show what’s next.
           </Text>
         </Layer>

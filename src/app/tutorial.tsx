@@ -48,7 +48,7 @@ export default function TutorialScreen() {
     >
       <Mark icon={page.icon} />
       <Statement>{listening ? 'Listening to a sample class…' : page.title}</Statement>
-      <Text variant="title-2" color="text-muted">
+      <Text color="text-muted">
         {listening ? SAMPLE.heard : page.body}
       </Text>
       {at === 1 && <Sample label="Key idea 1" text={SAMPLE.idea} />}
