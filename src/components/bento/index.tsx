@@ -49,6 +49,7 @@ export function BentoScreen({
   const label = eyebrow && eyebrow.toLowerCase() !== title.toLowerCase() ? quiet(eyebrow) : undefined;
   return (
     <Layer leave={back ? 'back' : undefined} leaveTo={backTo} label={back ? label : undefined} title={title} right={right} onRefresh={onRefresh} bottomEdge={edges.includes('bottom')}>
+      {!back && !!label && <Text color="text-muted">{label}</Text>}
       {!!subtitle && <Text color="text-muted">{subtitle}</Text>}
       {children}
     </Layer>

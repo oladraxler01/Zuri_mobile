@@ -77,7 +77,13 @@ export default function MonthScreen() {
             Something is due
           </Text>
         </View>
-        {plan.calendar.length > 0 && <TextLink label="University dates" onPress={() => setDates(true)} />}
+        {plan.calendar.length > 0 ? (
+          <TextLink label="University dates" onPress={() => setDates(true)} />
+        ) : (
+          <Text variant="footnote" color="text-muted">
+            No university dates yet. The deadlines you add show here.
+          </Text>
+        )}
       </Layer>
 
       <BottomSheet visible={!!picked} onDismiss={() => setOpen(null)} title={picked ? dayTitle(picked.date, today) : ''}>

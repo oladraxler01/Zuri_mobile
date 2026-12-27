@@ -23,7 +23,7 @@ export default function OnboardingLayout() {
       <Stack.Screen name="student-courses" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="student-timetable" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="timetable-review" options={{ animation: 'slide_from_right' }} />
-      <Stack.Screen name="student-preferences" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="department" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="complete" options={{ animation: 'fade' }} />
     </Stack>
   );

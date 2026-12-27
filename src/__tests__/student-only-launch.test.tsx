@@ -12,7 +12,6 @@ import InstitutionSelectScreen from '@/app/onboarding/institution';
 import LecturerSetupScreen from '@/app/onboarding/lecturer-setup';
 import RoleSelectScreen from '@/app/onboarding/role-select';
 import ParentLayout from '@/app/parent/_layout';
-import MyParentsScreen from '@/app/profile/parents';
 import TeachLayout from '@/app/teach/_layout';
 import { ReminderSync } from '@/components/reminder-sync';
 import { StudentOnlyScreen, useStudentOnlyCheck } from '@/components/student-only';
@@ -56,7 +55,7 @@ jest.mock('@/services/feature-flags', () => ({ useFlag: () => false }));
 jest.mock('expo-notifications', () => ({ addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })) }));
 jest.mock('@/components/preview-banner', () => ({ PreviewBanner: () => null }));
 jest.mock('@/components/zuri-bottom-tab-bar', () => ({ ZuriBottomTabBar: () => null }));
-jest.mock('@/components/tutorial/tutorial', () => ({ Tutorial: () => null }));
+jest.mock('@/components/tutorial/tutorial', () => ({ Tutorial: () => null, TutorialWhenDue: () => null }));
 jest.mock('@/components/bento', () => ({}));
 jest.mock('@/components/guardian-code', () => ({}));
 jest.mock('@/hooks/use-zuri-fonts', () => ({ useZuriFonts: () => [true] }));
@@ -123,7 +122,6 @@ describe('routes', () => {
   it.each([
     ['lecturer set-up', LecturerSetupScreen],
     ['switch account', AccountsScreen],
-    ['parents and guardians', MyParentsScreen],
   ])('%s goes home', async (_n, Screen) => {
     mockSession.role = 'student';
     await render(<Screen />);
@@ -145,7 +143,7 @@ describe('routes', () => {
 describe('onboarding', () => {
   it('goes from the university to the student profile, as a student', async () => {
     await render(<InstitutionSelectScreen />);
-    await fireEvent.press(screen.getByLabelText('Continue'));
+    await fireEvent.press(screen.getByLabelText(/^Veritas University/));
     expect(mockAcademic.setAcademicInfo).toHaveBeenCalledWith({ university: 'Veritas University' });
     expect(mockSession.setRole).toHaveBeenCalledWith('student');
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/onboarding/profile-setup', params: { university: 'Veritas University' } });
@@ -154,7 +152,7 @@ describe('onboarding', () => {
   it('asks for the role again with the switch off', async () => {
     FEATURES.studentOnlyLaunch = false;
     await render(<InstitutionSelectScreen />);
-    await fireEvent.press(screen.getByLabelText('Continue'));
+    await fireEvent.press(screen.getByLabelText(/^Veritas University/));
     expect(mockSession.setRole).not.toHaveBeenCalled();
     expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/onboarding/role-select' }));
   });

@@ -1,19 +1,16 @@
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
-import type { Href } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Linking } from 'react-native';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
-import { PermissionState } from '@/components/states/state-view';
-import { LoadingState } from '@/components/states/loading';
-import { makeStyles } from '@/theme';
+import { Layer, Mark, Statement, TextLink } from '@/components/layers';
+import { BottomSheet, Button, Text } from '@/theme';
+import { SETUP_STEPS } from '@/hooks/use-finish-setup';
 
-/** Microphone permission step at the end of student onboarding (?next= overrides where it goes). */
+/** The microphone, asked for at the end of set-up (?next= says where to go after). */
 export default function MicrophonePermissionScreen() {
-  const styles = useStyles();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const [state, setState] = useState<'checking' | 'ask' | 'denied'>('checking');
-
+  const [learn, setLearn] = useState(false);
   const finish = () => router.replace((next || '/onboarding/complete') as Href);
 
   useEffect(() => {
@@ -32,34 +29,31 @@ export default function MicrophonePermissionScreen() {
     }
   };
 
+  if (state === 'checking') return <Layer />;
+  const denied = state === 'denied';
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.center}>
-        {state === 'checking' ? (
-          <LoadingState />
-        ) : (
-          <PermissionState
-            icon="mic-outline"
-            title="Record your lectures"
-            message="Allow the microphone so you can record a lecture with one tap and get its transcript, notes and questions afterwards."
-            deniedMessage="The microphone is turned off for this app. Turn it on in settings when you want to record."
-            denied={state === 'denied'}
-            allowLabel="Allow microphone"
-            onAllow={allow}
-            onSkip={finish}
-            skipLabel={state === 'denied' ? 'Continue' : 'Later, when I record'}
-            points={[
-              { icon: 'radio-button-on-outline', text: 'Only records after you tap record' },
-              { icon: 'cloud-outline', text: 'For live text, your phone’s speech service (Google or Apple) may process the audio online' },
-            ]}
-          />
-        )}
-      </View>
-    </SafeAreaView>
+    <>
+      <Layer
+        focus
+        step={{ at: 5, of: SETUP_STEPS }}
+        footer={
+          <>
+            <Button label={denied ? 'Open phone settings' : 'Allow microphone'} onPress={denied ? () => Linking.openSettings() : allow} block />
+            <TextLink center label={denied ? 'Continue' : 'Not now'} onPress={finish} />
+          </>
+        }
+      >
+        <Mark icon="mic-outline" />
+        <Statement>Let Zuri hear your lectures</Statement>
+        <Text variant="title-2" color="text-muted">
+          {denied ? 'The microphone is off for Zuri. Turn it on in your phone’s settings when you want to record.' : 'It only listens after you tap Record.'}
+        </Text>
+        <TextLink label="What happens to my recordings?" onPress={() => setLearn(true)} />
+      </Layer>
+      <BottomSheet visible={learn} onDismiss={() => setLearn(false)} title="Your recordings" primary={{ label: 'OK', onPress: () => setLearn(false) }}>
+        <Text>They’re saved on your phone first. Zuri keeps a copy for 10 days on the free plan, longer on a paid plan. You can delete any recording at any time.</Text>
+        <Text>For live text, your phone’s own speech service (Google or Apple) may process the audio online.</Text>
+      </BottomSheet>
+    </>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.surface },
-  center: { flex: 1, justifyContent: 'center' },
-}));

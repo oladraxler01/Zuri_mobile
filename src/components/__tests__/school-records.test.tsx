@@ -162,7 +162,7 @@ it('a university parent sees neither, and nothing is asked for', async () => {
   answers['GET /academic/guardians/children/g1'] = { ...CHILD, institution_kind: 'university', school_records: false };
   mockParams = { id: 'g1' };
   await render(<ChildScreen />);
-  expect(await screen.findByText('COMING UP')).toBeTruthy();
+  expect(await screen.findByText('Coming up')).toBeTruthy();
   expect(screen.queryByText('School fees')).toBeNull();
   expect(api.mock.calls.some(([p]) => /results|fees/.test(p))).toBe(false);
 });

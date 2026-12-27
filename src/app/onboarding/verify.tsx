@@ -1,141 +1,58 @@
-import { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, Pressable, Platform,Alert, ActivityIndicator, type TextInputInstance } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import type { Href } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useZuriFonts } from '@/hooks/use-zuri-fonts';
-import { verifyEmail, resendVerification, login, getPendingSignIn, setPendingSignIn } from '@/services/auth-api';
+import React, { useEffect, useState } from 'react';
+import { Alert } from 'react-native';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { Layer, leaveLayer, TextLink } from '@/components/layers';
 import { useAfterSignIn } from '@/hooks/use-after-sign-in';
-import { makeStyles, useTheme } from '@/theme';
+import { getPendingSignIn, login, resendVerification, setPendingSignIn, verifyEmail } from '@/services/auth-api';
+import { Button, Text, TextField } from '@/theme';
 
+const WAIT_SECONDS = 45;
+
+/** The code from the email, in one box, so it can be pasted or filled in by the phone. */
 export default function VerifyEmailScreen() {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const router = useRouter();
   const params = useLocalSearchParams<{ email?: string; userId?: string }>();
-  const [fontsLoaded] = useZuriFonts();
   const afterSignIn = useAfterSignIn();
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useState(WAIT_SECONDS);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
 
-  const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
-  const [focusedIndex, setFocusedIndex] = useState<number>(0);
-  const [resendTimer, setResendTimer] = useState<number>(45);
-  const [canResend, setCanResend] = useState<boolean>(false);
-
-  const inputsRef = useRef<(TextInputInstance | null)[]>([]);
-
-  // Mask email for display
-  const displayEmail = params.email
-    ? maskEmail(params.email)
-    : 'j***@university.edu';
-
-  function maskEmail(email: string) {
-    const parts = email.split('@');
-    if (parts.length < 2) return email;
-    const name = parts[0];
-    const domain = parts[1];
-    const maskedName = name.length > 2 ? `${name[0]}***${name[name.length - 1]}` : `${name[0]}***`;
-    return `${maskedName}@${domain}`;
-  }
-
-  // Resend Countdown
+  const waiting = wait > 0;
   useEffect(() => {
-    if (resendTimer <= 0) {
-      setCanResend(true);
-      return;
-    }
-    const timer = setInterval(() => {
-      setResendTimer((prev) => {
-        if (prev <= 1) {
-          setCanResend(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (!waiting) return;
+    const t = setInterval(() => setWait((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(t);
+  }, [waiting]);
 
-    return () => clearInterval(timer);
-  }, [resendTimer]);
-
-  const handleOtpChange = (value: string, index: number) => {
-    // If user pastes full 6 digit string
-    if (value.length > 1) {
-      const cleaned = value.replace(/[^0-9]/g, '').slice(0, 6);
-      const newOtp = [...otp];
-      for (let i = 0; i < 6; i++) {
-        newOtp[i] = cleaned[i] || '';
-      }
-      setOtp(newOtp);
-      const nextIndex = Math.min(cleaned.length, 5);
-      inputsRef.current[nextIndex]?.focus();
-      return;
-    }
-
-    const cleaned = value.replace(/[^0-9]/g, '');
-    const newOtp = [...otp];
-    newOtp[index] = cleaned;
-    setOtp(newOtp);
-
-    // Auto advance if digit entered
-    if (cleaned && index < 5) {
-      inputsRef.current[index + 1]?.focus();
+  const resend = async () => {
+    setWait(WAIT_SECONDS);
+    setCode('');
+    setError('');
+    if (!params.email) return;
+    try {
+      await resendVerification(params.email);
+      setSent(true);
+    } catch (e) {
+      setWait(0);
+      setError(e instanceof Error ? e.message : 'We couldn’t send a new code. Please try again.');
     }
   };
 
-  const handleKeyPress = (e: any, index: number) => {
-    if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
-      inputsRef.current[index - 1]?.focus();
-    }
-  };
-
-  const handleResend = async () => {
-    if (!canResend) return;
-    setResendTimer(45);
-    setCanResend(false);
-    if (params.email) {
-      try {
-        await resendVerification(params.email);
-      } catch (e) {
-        setCanResend(true);
-        setResendTimer(0);
-        Alert.alert('Couldn’t send a new code', e instanceof Error ? e.message : 'Please try again.');
-        return;
-      }
-    }
-    setOtp(['', '', '', '', '', '']);
-    setCodeError('');
-    Alert.alert('Code Resent', `A fresh 6-digit code was sent to ${displayEmail}`);
-  };
-
-  const codeComplete = otp.every((d) => /^\d$/.test(d));
-  const [codeError, setCodeError] = useState('');
-
-  const handleVerify = async () => {
+  const verify = async () => {
     if (busy) return;
-    if (!codeComplete) {
-      setCodeError('Enter all 6 digits from the email we sent you.');
-      return;
-    }
-    setCodeError('');
-
+    if (code.length !== 6) return setError('Enter all 6 digits from the email we sent you.');
     const pending = getPendingSignIn();
     const userId = params.userId || pending?.userId;
-    if (!userId) {
-      setCodeError('Something went wrong. Please sign in again to get a new code.');
-      return;
-    }
-
+    if (!userId) return setError('Something went wrong. Please sign in again to get a new code.');
+    setError('');
     setBusy(true);
     try {
-      await verifyEmail(userId, otp.join(''));
+      await verifyEmail(userId, code);
     } catch (e) {
       setBusy(false);
-      setCodeError(e instanceof Error ? e.message : 'We couldn’t verify that code. Please try again.');
-      return;
+      return setError(e instanceof Error ? e.message : 'We couldn’t verify that code. Please try again.');
     }
-
     // Verified. Sign in with the details from the previous screen (kept in memory only).
     try {
       if (!pending) throw new Error('no-credentials');
@@ -144,244 +61,46 @@ export default function VerifyEmailScreen() {
       setPendingSignIn(null);
       await afterSignIn(result.user, { freshStart: result.freshStart });
     } catch {
-      Alert.alert('Email verified', 'Your email is confirmed. Please sign in to continue.');
+      Alert.alert('Email confirmed', 'Please sign in to continue.');
       router.replace('/onboarding/sign-in' as Href);
     } finally {
       setBusy(false);
     }
   };
 
-  const handleBack = () => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/onboarding/welcome' as Href);
-    }
-  };
-
-  if (!fontsLoaded) {
-    return <View style={styles.container} />;
-  }
-
-  const formatTimer = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
-  };
-
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-
-      {/* Top App Bar */}
-      <View style={styles.header}>
-        <Pressable
-          style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
-          onPress={handleBack}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={12}
-        >
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.headerTitle}>Zuri</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoid}
-        behavior="padding"
-      >
-        <View style={styles.content}>
-          {/* Header Group */}
-          <View style={styles.headerGroup}>
-            <Text style={styles.headline}>Verify your email</Text>
-            <Text style={styles.subtitle}>
-              We've sent a 6-digit code to{' '}
-              <Text style={styles.emailHighlight}>{displayEmail}</Text>
+    <Layer
+      leave="back"
+      onLeave={() => leaveLayer('/onboarding/welcome')}
+      title="Enter the code we sent you"
+      footer={
+        <>
+          <Button label="Verify" onPress={verify} loading={busy} block />
+          {waiting ? (
+            <Text variant="footnote" color="text-muted" style={{ textAlign: 'center', paddingVertical: 14 }}>
+              {`Send it again in ${wait}s`}
             </Text>
-          </View>
-
-          {/* OTP Input Row */}
-          <View style={styles.otpContainer}>
-            {otp.map((digit, index) => {
-              const isFocused = focusedIndex === index;
-              return (
-                <TextInput
-                  key={index}
-                  ref={(ref) => {
-                    inputsRef.current[index] = ref;
-                  }}
-                  style={[
-                    styles.otpBox,
-                    isFocused && styles.otpBoxFocused,
-                    digit ? styles.otpBoxFilled : null,
-                  ]}
-                  value={digit}
-                  onChangeText={(val) => handleOtpChange(val, index)}
-                  onKeyPress={(e) => handleKeyPress(e, index)}
-                  onFocus={() => setFocusedIndex(index)}
-                  keyboardType="number-pad"
-                  maxLength={index === 0 ? 6 : 1}
-                  selectTextOnFocus
-                  textAlign="center"
-                  accessibilityLabel={`Digit ${index + 1}`}
-                />
-              );
-            })}
-          </View>
-
-          {/* Bottom Actions */}
-          <View style={styles.bottomActions}>
-            {/* Verify Button */}
-            <Pressable
-              style={({ pressed }) => [
-                styles.verifyButton,
-                pressed && styles.verifyButtonPressed,
-              ]}
-              onPress={handleVerify}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel="Verify"
-              accessibilityState={{ busy, disabled: busy }}
-            >
-              {busy ? (
-                <ActivityIndicator color={colors['on-primary']} />
-              ) : (
-                <Text style={styles.verifyButtonText}>Verify</Text>
-              )}
-            </Pressable>
-            {!!codeError && <Text style={{ color: colors.danger, fontSize: 13, textAlign: 'center', marginTop: 10 }}>{codeError}</Text>}
-
-            {/* Resend Code Section */}
-            <View style={styles.resendContainer}>
-              <Text style={styles.resendQuestion}>Didn't receive a code?</Text>
-              {canResend ? (
-                <Pressable onPress={handleResend} hitSlop={8}>
-                  <Text style={styles.resendActive}>Resend Code</Text>
-                </Pressable>
-              ) : (
-                <Text style={styles.resendDisabled}>
-                  Resend in {formatTimer(resendTimer)}
-                </Text>
-              )}
-            </View>
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          ) : (
+            <TextLink center label="Send it again" onPress={resend} />
+          )}
+        </>
+      }
+    >
+      {!!params.email && <Text color="text-muted">{`${sent ? 'A new code went' : 'It went'} to ${params.email}. Check your spam folder too.`}</Text>}
+      <TextField
+        label="6-digit code"
+        value={code}
+        onChangeText={(t) => {
+          setCode(t.replace(/\D/g, '').slice(0, 6));
+          setError('');
+        }}
+        keyboardType="number-pad"
+        autoComplete="one-time-code"
+        textContentType="oneTimeCode"
+        autoFocus
+        error={error || undefined}
+        onSubmitEditing={verify}
+      />
+    </Layer>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  container: {
-    flex: 1,
-    backgroundColor: t.colors.surface,
-  },
-  header: {
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: t.space[5],
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(228, 226, 225, 0.4)',
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: t.radius.full,
-    marginLeft: -8,
-  },
-  backButtonPressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.95 }],
-  },
-  headerTitle: { ...t.type['title-2'], color: t.colors.text,
-    },
-  headerSpacer: {
-    width: 40,
-  },
-  keyboardAvoid: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: t.space[5],
-    paddingTop: 32,
-    paddingBottom: 32,
-    justifyContent: 'space-between',
-    maxWidth: 420,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  headerGroup: {
-    gap: 8,
-    marginBottom: 32,
-  },
-  headline: { ...t.type['title-1'], color: t.colors.text,
-  },
-  subtitle: { ...t.type.body, color: t.colors['text-muted'],
-  },
-  emailHighlight: {
-    color: t.colors.text,
-    fontFamily: t.type.subhead.fontFamily,
-  },
-  otpContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-    width: '100%',
-    marginBottom: 'auto',
-    paddingTop: 8,
-  },
-  otpBox: { ...t.type['title-2'], flex: 1,
-    maxWidth: 52,
-    height: 56,
-    borderRadius: t.radius.md,
-    backgroundColor: t.colors['surface-sunken'],
-    borderWidth: 1.5,
-    borderColor: t.colors.border,
-    color: t.colors.text,
-    },
-  otpBoxFocused: {
-    borderColor: t.colors.primary,
-    backgroundColor: t.colors['surface-raised'], boxShadow: t.shadows.card,},
-  otpBoxFilled: {
-    borderColor: t.colors.primary,
-  },
-  bottomActions: {
-    gap: 20,
-    width: '100%',
-    paddingBottom: 8,
-  },
-  verifyButton: {
-    width: '100%',
-    height: 56,
-    backgroundColor: t.colors.primary,
-    borderRadius: t.radius.full,
-    alignItems: 'center',
-    justifyContent: 'center', boxShadow: t.shadows.card,},
-  verifyButtonPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.985 }],
-  },
-  verifyButtonText: { ...t.type.subhead, color: t.colors['on-primary'],
-    letterSpacing: 0.5,
-  },
-  resendContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  resendQuestion: { ...t.type.callout, color: t.colors['text-muted'],
-  },
-  resendDisabled: { ...t.type.subhead, color: t.colors['text-muted'],
-    opacity: 0.6,
-  },
-  resendActive: { ...t.type.subhead, color: t.colors.text,
-    textDecorationLine: 'underline',
-  },
-}));

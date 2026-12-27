@@ -6,6 +6,7 @@ import ForgotPasswordScreen from '@/app/onboarding/forgot-password';
 import { ApiError, apiRequest } from '@/services/api-client';
 
 jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false }),
   useLocalSearchParams: () => ({}),
 }));
@@ -30,16 +31,15 @@ beforeEach(async () => {
 async function resetWith(code: string) {
   await render(<ForgotPasswordScreen />);
   await fireEvent.changeText(screen.getByPlaceholderText('name@example.com'), ' Agada@X.com ');
-  await fireEvent.press(screen.getByText('Send reset code'));
-  await fireEvent.changeText(await screen.findByPlaceholderText('6-digit code'), code);
+  await fireEvent.press(screen.getByText('Send code'));
+  await fireEvent.changeText(await screen.findByLabelText('Code from the email'), code);
   await fireEvent.changeText(screen.getByPlaceholderText(/At least/), 'a-new-password');
-  await fireEvent.changeText(screen.getByPlaceholderText('Type it again'), 'a-new-password');
-  await fireEvent.press(screen.getByText('Change password'));
+  await fireEvent.press(screen.getByText('Save password'));
 }
 
 it('changes the password with the emailed code', async () => {
   await resetWith('123 456');
-  expect(await screen.findByText('Password changed.')).toBeTruthy();
+  expect(await screen.findByText('Password changed')).toBeTruthy();
   expect(request).toHaveBeenLastCalledWith(
     '/auth/reset-password',
     expect.objectContaining({ body: { email: 'agada@x.com', code: '123456', new_password: 'a-new-password' } }),
