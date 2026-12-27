@@ -1,16 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  Alert,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, useRouter, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { askFirst } from '@/services/ask-first';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { FEATURES } from '@/constants/features';
 import { useSession, ROLE_HOME } from '@/context/session-context';
@@ -144,12 +138,12 @@ function RoleSelectForm() {
         router.replace(ROLE_HOME.institution);
         return;
       }
-      Alert.alert(
+      askFirst(
         'Your school hasn’t added you yet',
         `Ask your school’s administrator to add ${user?.email || 'your email'} in Zuri under Roles, then choose this again. If your school isn’t on Zuri, write to support@zurilearn.com.`
       );
     } catch {
-      Alert.alert('Couldn’t check your role', 'Check your connection and try again.');
+      askFirst('Couldn’t check your role', 'Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -170,13 +164,13 @@ function RoleSelectForm() {
       const membership = await requestLecturerRole(institutionId);
       if (isLecturerRole(membership.role)) return openLecturerPreview();
       // One membership per school: this account is already on the list as something else.
-      Alert.alert(
+      askFirst(
         `Your school has you as a ${membership.role.replace(/_/g, ' ')}`,
         `Ask ${params.universityName} to change you to a ${words.teacher}. Until then the ${words.teacher} app is a preview.`,
         [{ text: 'Continue to preview', onPress: openLecturerPreview }]
       );
     } catch (e) {
-      Alert.alert(
+      askFirst(
         'Couldn’t send your request',
         `${e instanceof Error ? reword(e.message, words) : 'Please try again.'} Your school can only confirm you once the request is sent.`,
         [

@@ -30,6 +30,7 @@ jest.mock('@/context/research-context', () => ({ useResearch: () => ({ projects:
 it('links to the app privacy policy and the terms', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await render(<SettingsScreen />);
+  await fireEvent.press(screen.getByText('Policy and terms'));
   await fireEvent.press(screen.getByText('Privacy policy'));
   await fireEvent.press(screen.getByText('Terms'));
   expect(open.mock.calls.map((c) => c[0])).toEqual(['https://zurilearn.com/app-privacy', 'https://zurilearn.com/terms']);

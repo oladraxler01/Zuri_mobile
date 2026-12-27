@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
+import { askFirst } from '@/services/ask-first';
 import { BottomSheet, Button, Text, TextField, makeStyles } from '@/theme';
 import { contactAction, personLabel, removeContact, reportPerson, type PersonCard } from '@/services/people-api';
 import { useSchoolWords } from '@/context/school-words-context';
@@ -66,7 +67,7 @@ export function PersonSheet({
 
   const block = () => run('block', () => contactAction(person.user_id, 'block'), onChanged);
   const confirmBlock = () =>
-    Alert.alert(
+    askFirst(
       `Block ${name}?`,
       lecturer
         ? `They can’t add you or send you things. You’ll still see what they post to the class as its ${words.teacher}.`
@@ -89,7 +90,7 @@ export function PersonSheet({
           disabled: !reason.trim(),
           onPress: () =>
             run('report', () => reportPerson(person.user_id, reason.trim()), () =>
-              Alert.alert('Report sent', `Thanks. Zuri will review it. ${name} isn’t told who reported them.`),
+              askFirst('Report sent', `Thanks. Zuri will review it. ${name} isn’t told who reported them.`),
             ),
         }}
         secondary={{ label: 'Cancel', onPress: close }}

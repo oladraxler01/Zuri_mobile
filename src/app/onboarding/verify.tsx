@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
+
 import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { askFirst } from '@/services/ask-first';
 import { Layer, leaveLayer, TextLink } from '@/components/layers';
 import { useAfterSignIn } from '@/hooks/use-after-sign-in';
 import { getPendingSignIn, login, resendVerification, setPendingSignIn, verifyEmail } from '@/services/auth-api';
@@ -61,7 +62,7 @@ export default function VerifyEmailScreen() {
       setPendingSignIn(null);
       await afterSignIn(result.user, { freshStart: result.freshStart });
     } catch {
-      Alert.alert('Email confirmed', 'Please sign in to continue.');
+      askFirst('Email confirmed', 'Please sign in to continue.');
       router.replace('/onboarding/sign-in' as Href);
     } finally {
       setBusy(false);

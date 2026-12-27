@@ -1,111 +1,66 @@
-import React, { useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
-import { router } from 'expo-router';
-import type { Href } from 'expo-router';
+import React from 'react';
+import { router, type Href } from 'expo-router';
+import { Layer, Row, Rows, TextLink } from '@/components/layers';
+import { useSheet } from '@/components/layers/use-sheet';
+import { useConversations } from '@/context/conversations-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { useProgress } from '@/context/progress-context';
-import { useConversations } from '@/context/conversations-context';
-import { useResearch } from '@/context/research-context';
-import { useAcademic } from '@/context/academic-context';
-import { ScreenShell, Panel, ListRow, Divider } from '@/components/dashboard';
-import { ConfirmSheet } from '@/components/ui/confirm-sheet';
-import { courseMastery } from '@/utils/mastery';
+import { BottomSheet, Text } from '@/theme';
 import { removeKey } from '@/utils/storage';
-import { formatDuration } from '@/utils/time';
-import { makeStyles } from '@/theme';
 
-/** Knowledge & memory: everything Zuri keeps about your learning, with per-type clearing. */
-export default function KnowledgeScreen() {
-  const styles = useStyles();
-  const { state } = useAcademic();
+type Memory = 'answers' | 'chats' | 'searches';
+const CLEAR: Record<Memory, { title: string; body: string }> = {
+  answers: { title: 'Clear my answers?', body: 'What you know, your history and your streak start again. Lectures and files stay.' },
+  chats: { title: 'Delete all past questions?', body: 'Saved ones go too. Lectures and files stay.' },
+  searches: { title: 'Clear recent searches?', body: 'They stop showing when you open search.' },
+};
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What Zuri remembers, and one way to clear each part. */
+export default function RemembersScreen() {
   const { lectures } = useLectures();
   const { materials } = useMaterials();
   const progress = useProgress();
-  const convs = useConversations();
-  const research = useResearch();
-  const [confirm, setConfirm] = useState<null | 'progress' | 'conversations' | 'searches'>(null);
-
-  const transcribed = lectures.reduce((n, l) => n + (l.analysis ? l.durationSeconds : 0), 0);
-  const concepts = state.courses.reduce((n, c) => n + courseMastery(c.id, lectures, materials, progress.events).length, 0);
+  const chats = useConversations();
+  const [sheet, setSheet] = useSheet<'clear' | Memory>();
   const answers = progress.events.filter((e) => e.type === 'quiz-answer' || e.type === 'flashcard').length;
+  const memory = sheet && sheet !== 'clear' ? sheet : null;
 
   const clear = () => {
-    if (confirm === 'progress') progress.clear();
-    if (confirm === 'conversations') convs.conversations.forEach((c) => convs.remove(c.id));
-    if (confirm === 'searches') removeKey('lexi.recent-searches.v1');
-    setConfirm(null);
+    if (memory === 'answers') progress.clear();
+    if (memory === 'chats') chats.conversations.forEach((c) => chats.remove(c.id));
+    if (memory === 'searches') removeKey('lexi.recent-searches.v1');
+    setSheet(null);
   };
 
   return (
-    <ScreenShell back eyebrow="PROFILE" title="Knowledge & memory" edges={['top', 'bottom']}>
-      <Text style={styles.lead}>
-        Everything below is stored on this phone and used only to personalise your study. Nothing is shared until your account is connected
-        to your university.
-      </Text>
-
-      <Panel title="What Zuri knows from your courses">
-        <ListRow icon="mic-outline" title={`${lectures.length} lectures`} subtitle={`${formatDuration(transcribed)} transcribed`} onPress={() => router.push('/lectures' as Href)} />
-        <Divider />
-        <ListRow icon="document-text-outline" title={`${materials.length} materials`} subtitle="Summaries, concepts and passages" onPress={() => router.push('/materials' as Href)} />
-        <Divider />
-        <ListRow icon="git-network-outline" title={`${concepts} concepts tracked`} subtitle="Across all your courses" onPress={() => router.push('/study/mastery' as Href)} />
-        <Divider />
-        <ListRow icon="library-outline" title={`${research.projects.length} research projects`} subtitle={`${Object.keys(research.papers).length} papers saved or used`} onPress={() => router.push('/scholar/library' as Href)} />
-      </Panel>
-
-      <Panel title="What Zuri remembers about you">
-        <MemoryRow title="Learning history" detail={`${answers} answers, ${progress.events.filter((e) => e.type === 'study-session').length} study sessions`} onClear={() => setConfirm('progress')} />
-        <Divider />
-        <MemoryRow title="Conversations" detail={`${convs.conversations.length} chats with Ask Zuri`} onClear={() => setConfirm('conversations')} />
-        <Divider />
-        <MemoryRow title="Recent searches" detail="Shown when you open search" onClear={() => setConfirm('searches')} />
-      </Panel>
-
-      <Pressable onPress={() => router.push('/settings/privacy' as Href)}>
-        <Text style={styles.link}>Export or delete all your data →</Text>
-      </Pressable>
-
-      <ConfirmSheet
-        visible={!!confirm}
-        title={confirm === 'progress' ? 'Clear learning history?' : confirm === 'conversations' ? 'Delete all conversations?' : 'Clear recent searches?'}
-        message={
-          confirm === 'progress'
-            ? 'Mastery levels, study history and streaks reset. Lectures and materials are kept.'
-            : confirm === 'conversations'
-              ? 'Saved and unsaved chats are removed. Your sources are kept.'
-              : 'Your search suggestions are removed.'
-        }
-        confirmLabel="Clear"
-        destructive
-        onCancel={() => setConfirm(null)}
-        onConfirm={clear}
-      />
-    </ScreenShell>
+    <>
+      <Layer leave="back" leaveTo="/settings/privacy" title="What Zuri remembers">
+        <Rows>
+          <Row icon="mic-outline" title={count(lectures.length, 'lecture')} onPress={() => router.push('/lectures' as Href)} />
+          <Row icon="document-text-outline" title={count(materials.length, 'file')} onPress={() => router.push('/materials' as Href)} />
+          <Row icon="flash-outline" title={count(answers, 'answer')} onPress={() => router.push('/study/mastery' as Href)} />
+          <Row icon="chatbubble-outline" title={count(chats.conversations.length, 'past question')} onPress={() => router.push('/ask-history' as Href)} />
+        </Rows>
+        <TextLink label="Clear something" onPress={() => setSheet('clear')} />
+      </Layer>
+      <BottomSheet visible={sheet === 'clear'} onDismiss={() => setSheet(null)} title="Clear what?">
+        <Rows>
+          <Row icon="flash-outline" title="My answers and streak" onPress={() => setSheet('answers')} />
+          <Row icon="chatbubble-outline" title="Past questions" onPress={() => setSheet('chats')} />
+          <Row icon="search-outline" title="Recent searches" onPress={() => setSheet('searches')} />
+        </Rows>
+      </BottomSheet>
+      <BottomSheet
+        visible={!!memory}
+        onDismiss={() => setSheet(null)}
+        title={memory ? CLEAR[memory].title : ''}
+        primary={{ label: 'Clear', variant: 'danger', onPress: clear }}
+        secondary={{ label: 'Keep', onPress: () => setSheet(null) }}
+      >
+        <Text>{memory ? CLEAR[memory].body : ''}</Text>
+      </BottomSheet>
+    </>
   );
 }
-
-function MemoryRow({ title, detail, onClear }: { title: string; detail: string; onClear: () => void }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.memRow}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.memTitle}>{title}</Text>
-        <Text style={styles.memDetail}>{detail}</Text>
-      </View>
-      <Pressable onPress={onClear} style={styles.clearBtn}>
-        <Text style={styles.clearText}>Clear</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-const useStyles = makeStyles((t) => ({
-  lead: { ...t.type.footnote, color: t.colors['text-muted'] },
-  memRow: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] },
-  memTitle: { ...t.type.subhead, color: t.colors.text },
-  memDetail: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
-  clearBtn: { borderWidth: 1, borderColor: t.colors.border, borderRadius: t.radius.md, paddingHorizontal: t.space[3], paddingVertical: t.space[2] },
-  clearText: { ...t.type.caption, color: t.colors.danger },
-  link: { ...t.type.subhead, color: t.colors['accent-text'], textAlign: 'center' },
-}));

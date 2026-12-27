@@ -8,14 +8,18 @@ import { space } from '@/theme';
  *   small phone  < 360   4 columns, 16 margin
  *   phone        < 640   4 columns, 20 margin
  *   tablet       < 900   8 columns, content up to 680 wide
- *   wide (web)   ≥ 900  12 columns, side navigation, content up to 1000 wide
+ *   wide (web)   ≥ 900  12 columns, side navigation; tabs use up to 1000, a layer stays 680
  */
+
+/** A single layer never gets wider than this, so lines stay readable and buttons stay buttons. */
+export const LAYER_WIDTH = 680;
+
 export interface Grid {
   size: 'small' | 'phone' | 'tablet' | 'wide';
   columns: 4 | 8 | 12;
   margin: number;
   gutter: number;
-  /** Lists and reading text never get wider than this. */
+  /** The widest the tabs' content gets. */
   content: number;
   wide: boolean;
 }

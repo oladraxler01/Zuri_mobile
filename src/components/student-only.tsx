@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { StateView } from '@/components/states/state-view';
+import { Layer, Statement } from '@/components/layers';
 import { useNetwork } from '@/context/network-context';
 import { useSession } from '@/context/session-context';
 import { isLockedRole, lookUpStudentFirstRole } from '@/services/account-role';
-import { makeStyles, useTheme } from '@/theme';
+import { Button, Text } from '@/theme';
 
 /** How long to wait for the server before showing the page. A later answer still counts. */
 const CHECK_MS = 4000;
@@ -51,36 +49,24 @@ export function useStudentOnlyCheck(): 'open' | 'checking' | 'locked' {
 
 /** Shown in place of every screen for an account that isn't a student's. */
 export function StudentOnlyScreen({ checking }: { checking?: boolean }) {
-  const styles = useStyles();
-  const { colors } = useTheme();
   const { signOut } = useSession();
-
+  const leave = () => {
+    signOut();
+    router.replace('/onboarding/welcome' as Href);
+  };
+  if (checking) {
+    return (
+      <Layer focus>
+        <Text color="text-muted" accessibilityLabel="Opening Zuri">
+          Opening Zuri…
+        </Text>
+      </Layer>
+    );
+  }
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.center}>
-        {checking ? (
-          <ActivityIndicator color={colors.text} accessibilityLabel="Opening Zuri" />
-        ) : (
-          <StateView
-            icon="school-outline"
-            title="Zuri is for students right now"
-            message="Your account and everything in it are safe. You’ll be able to use Zuri here when your profile opens."
-            primary={{
-              label: 'Sign out',
-              icon: 'log-out-outline',
-              onPress: () => {
-                signOut();
-                router.replace('/onboarding/welcome' as Href);
-              },
-            }}
-          />
-        )}
-      </View>
-    </SafeAreaView>
+    <Layer focus footer={<Button label="Sign out" onPress={leave} block />}>
+      <Statement>Zuri is for students right now</Statement>
+      <Text color="text-muted">Your account and everything in it are safe. You’ll be able to use Zuri here when your profile opens.</Text>
+    </Layer>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.surface },
-  center: { flex: 1, justifyContent: 'center' },
-}));

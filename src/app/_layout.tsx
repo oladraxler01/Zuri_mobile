@@ -28,6 +28,7 @@ import { OnlineClassSync } from '@/components/online-class-sync';
 import { OnboardingStatusSync } from '@/components/onboarding-status-sync';
 import { SyncBanner } from '@/components/states/sync-banner';
 import { UpdateBanner } from '@/components/update-banner';
+import { AskFirstHost } from '@/components/ask-first-host';
 import { StateView } from '@/components/states/state-view';
 import { ThemeProvider, useTheme } from '@/theme';
 import { initMonitoring, reportError, withMonitoring } from '@/services/monitoring';
@@ -141,7 +142,7 @@ function AppShell() {
         <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="people/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="groups/index" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="groups/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="groups/[id]/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="library" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="shared/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="i/[code]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
@@ -157,6 +158,7 @@ function AppShell() {
         <Stack.Screen name="parent" />
         <Stack.Screen name="accounts" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="billing/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="billing/plus" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="billing/done" options={{ animation: 'none' }} />
         <Stack.Screen name="sso-callback" options={{ animation: 'none' }} />
         <Stack.Screen name="status/[kind]" options={{ animation: 'fade', gestureEnabled: false }} />
@@ -169,6 +171,7 @@ function AppShell() {
       <OnboardingStatusSync />
       <UpdateBanner />
       <AIPermission />
+      <AskFirstHost />
     </View>
   );
 }
@@ -186,9 +189,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
     <View style={[styles.root, styles.center, { backgroundColor: colors.surface }]}>
       <StateView
         tone="error"
-        icon="bug-outline"
+        icon="alert-outline"
         title="Something went wrong"
-        message="This screen hit an unexpected problem. Your recordings and notes are safe on your phone."
+        message="Your work is safe."
         primary={{ label: 'Try again', onPress: () => retry(), icon: 'refresh' }}
       />
     </View>

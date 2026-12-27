@@ -1,143 +1,126 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Layer, Rows, TextLink } from '@/components/layers';
+import { PaperRow } from '@/components/research/parts';
+import { Choices } from '@/components/ui/choices';
+import { SwitchRow } from '@/components/ui/switch-row';
 import { useResearch } from '@/context/research-context';
-import { EdPage, Rule, PaperRow, useEdStyles } from '@/components/research/editorial';
-import { ErrorState } from '@/components/states/state-view';
 import { searchPapers, type PaperSort } from '@/services/scholar-api';
-import { ApiError } from '@/services/lecture-api';
+import { BottomSheet, Button, Text, TextField } from '@/theme';
 import type { Paper } from '@/types/research';
-import { makeStyles, useTheme } from '@/theme';
 
+interface Filter {
+  sort: PaperSort;
+  since: number | null;
+  freeOnly: boolean;
+}
+const SORTS: { key: PaperSort; label: string }[] = [
+  { key: 'relevance', label: 'Most relevant' },
+  { key: 'cited', label: 'Most cited' },
+  { key: 'newest', label: 'Newest' },
+];
 const SINCE = [
-  { label: 'Any time', year: undefined },
-  { label: 'Since 2020', year: 2020 },
-  { label: 'Since 2015', year: 2015 },
+  { key: null, label: 'Any time' },
+  { key: 2015, label: '2015' },
+  { key: 2020, label: '2020' },
 ];
 
-/** Search scholarly papers (OpenAlex). ?projectId= adds results straight to a project. */
-export default function ScholarSearchScreen() {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const edStyles = useEdStyles();
+/** Search papers (OpenAlex). ?projectId= puts results straight into a project. */
+export default function SearchPapersScreen() {
   const params = useLocalSearchParams<{ q?: string; projectId?: string }>();
   const research = useResearch();
   const project = research.projects.find((p) => p.id === params.projectId);
   const [query, setQuery] = useState(params.q ?? '');
-  const [sort, setSort] = useState<PaperSort>('relevance');
-  const [since, setSince] = useState<number | undefined>();
-  const [oaOnly, setOaOnly] = useState(false);
-  const [results, setResults] = useState<Paper[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
+  const [filter, setFilter] = useState<Filter>({ sort: 'relevance', since: null, freeOnly: false });
+  const [draft, setDraft] = useState<Filter | null>(null);
+  const [found, setFound] = useState<{ papers: Paper[]; total: number; page: number } | null>(null);
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>(params.q ? 'loading' : 'idle');
 
-  const run = async (p = 1) => {
-    if (!query.trim()) return;
-    setLoading(true);
-    setError(null);
+  const run = async (page = 1, f = filter) => {
+    const q = query.trim();
+    if (!q) return;
+    setState('loading');
     try {
-      const r = await searchPapers(query.trim(), { sort, fromYear: since, openAccessOnly: oaOnly, page: p });
-      setResults((prev) => (p === 1 ? r.papers : [...prev, ...r.papers]));
-      setTotal(r.total);
-      setPage(p);
-    } catch (e) {
-      setError(e instanceof ApiError ? e : new ApiError('server', 'Search failed.'));
-    } finally {
-      setLoading(false);
+      const r = await searchPapers(q, { sort: f.sort, fromYear: f.since ?? undefined, openAccessOnly: f.freeOnly, page });
+      setFound((was) => ({ papers: page === 1 ? r.papers : [...(was?.papers ?? []), ...r.papers], total: r.total, page }));
+      setState('idle');
+    } catch {
+      setState('failed');
     }
   };
-
   useEffect(() => {
-    run(1);
-  }, [sort, since, oaOnly]);
+    // Results are only set after the answer arrives.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (params.q) run();
+    // Only for the words this screen was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
+  const papers = found?.papers ?? [];
   return (
-    <EdPage>
-      {project && <Text style={styles.adding}>Adding sources to “{project.title}”</Text>}
-      <View style={styles.searchRow}>
-        <TextInput
-          style={[edStyles.input, { flex: 1 }]}
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={() => run(1)}
-          placeholder="Search papers, authors, topics"
-          placeholderTextColor={colors['text-subtle']}
-          returnKeyType="search"
-          autoFocus={!params.q}
-        />
-        <Pressable onPress={() => run(1)} style={styles.go} accessibilityLabel="Search">
-          <Ionicons name="search" size={18} color={colors.surface} />
-        </Pressable>
-      </View>
-
-      <View style={styles.filters}>
-        {(['relevance', 'cited', 'newest'] as PaperSort[]).map((s) => (
-          <Pressable key={s} style={[edStyles.tag, sort === s && edStyles.tagOn]} onPress={() => setSort(s)}>
-            <Text style={[edStyles.tagText, sort === s && { color: colors.surface }]}>{s === 'relevance' ? 'Most relevant' : s === 'cited' ? 'Most cited' : 'Newest'}</Text>
-          </Pressable>
-        ))}
-        {SINCE.map((y) => (
-          <Pressable key={y.label} style={[edStyles.tag, since === y.year && edStyles.tagOn]} onPress={() => setSince(y.year)}>
-            <Text style={[edStyles.tagText, since === y.year && { color: colors.surface }]}>{y.label}</Text>
-          </Pressable>
-        ))}
-        <Pressable style={[edStyles.tag, oaOnly && edStyles.tagOn]} onPress={() => setOaOnly(!oaOnly)}>
-          <Text style={[edStyles.tagText, oaOnly && { color: colors.surface }]}>Open access</Text>
-        </Pressable>
-      </View>
-      <Rule heavy />
-
-      {error ? (
-        <ErrorState kind={error.kind === 'network' ? 'network' : 'server'} message={error.message} onRetry={() => run(1)} compact />
-      ) : (
-        <>
-          {!!total && <Text style={edStyles.muted}>{total.toLocaleString()} results</Text>}
-          {results.map((p) => {
-            const inProject = project?.sourceIds.includes(p.id);
-            const saved = research.isSaved(p.id);
-            return (
-              <PaperRow
-                key={p.id}
-                paper={p}
-                showAbstract
-                onPress={undefined}
-                right={
-                  project ? (
-                    <Pressable
-                      onPress={() => (inProject ? research.removeSource(project.id, p.id) : research.addSource(project.id, p))}
-                      hitSlop={10}
-                      accessibilityLabel={inProject ? 'Remove from project' : 'Add to project'}
-                    >
-                      <Ionicons name={inProject ? 'checkmark-circle' : 'add-circle-outline'} size={24} color={inProject ? colors['accent-text'] : colors.text} />
-                    </Pressable>
-                  ) : (
-                    <Pressable onPress={() => research.toggleSaved(p)} hitSlop={10} accessibilityLabel={saved ? 'Unsave paper' : 'Save paper'}>
-                      <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? colors['accent-text'] : colors.text} />
-                    </Pressable>
-                  )
-                }
-              />
-            );
-          })}
-          {loading && <ActivityIndicator color={colors['accent-text']} style={{ marginVertical: 20 }} />}
-          {!loading && results.length > 0 && results.length < total && (
-            <Pressable style={edStyles.btnGhost} onPress={() => run(page + 1)}>
-              <Text style={edStyles.btnGhostText}>Load more</Text>
-            </Pressable>
-          )}
-          {!loading && !results.length && !!query.trim() && <Text style={edStyles.muted}>No papers found. Try broader words.</Text>}
-        </>
-      )}
-    </EdPage>
+    <>
+      <Layer
+        leave="back"
+        leaveTo="/research"
+        label={project ? `For “${project.title}”` : undefined}
+        headerActions={found ? [{ icon: 'options-outline', label: 'Filter', onPress: () => setDraft(filter), dot: filter.sort !== 'relevance' || filter.since !== null || filter.freeOnly }] : undefined}
+        footer={state === 'failed' ? <Button label="Try again" onPress={() => run()} block /> : undefined}
+      >
+        <TextField label="Search papers" value={query} onChangeText={setQuery} onSubmitEditing={() => run()} returnKeyType="search" autoFocus={!params.q} placeholder="A topic, a title or an author" />
+        {state === 'failed' && <Text>Search didn’t work. Check your connection.</Text>}
+        {state !== 'failed' && (
+          <Rows>
+            {papers.map((p) => {
+              const inside = !!project?.sourceIds.includes(p.id);
+              return (
+                <PaperRow
+                  key={p.id}
+                  paper={p}
+                  projectId={project?.id}
+                  trailing={
+                    project && (
+                      <Button
+                        size="sm"
+                        variant={inside ? 'text' : 'tonal'}
+                        label={inside ? 'Added' : 'Add'}
+                        accessibilityLabel={`${inside ? 'Remove' : 'Add'} ${p.title}`}
+                        onPress={() => (inside ? research.removeSource(project.id, p.id) : research.addSource(project.id, p))}
+                      />
+                    )
+                  }
+                />
+              );
+            })}
+          </Rows>
+        )}
+        {state === 'loading' && <Text color="text-muted">Searching…</Text>}
+        {state === 'idle' && found && !papers.length && <Text color="text-muted">No papers found. Try fewer or broader words.</Text>}
+        {state === 'idle' && found && papers.length > 0 && papers.length < found.total && <TextLink label="Show more" onPress={() => run(found.page + 1)} />}
+        <Text variant="caption" color="text-muted">
+          Papers come from OpenAlex, an open catalogue. Only your search words are sent.
+        </Text>
+      </Layer>
+      <BottomSheet
+        visible={!!draft}
+        onDismiss={() => setDraft(null)}
+        title="Filter papers"
+        primary={{
+          label: 'Show papers',
+          onPress: () => {
+            setFilter(draft!);
+            run(1, draft!);
+            setDraft(null);
+          },
+        }}
+      >
+        {draft && (
+          <>
+            <Choices label="Show" options={SORTS} value={draft.sort} onChange={(sort) => setDraft({ ...draft, sort })} />
+            <Choices label="Since" options={SINCE.map((s) => ({ key: s.key === null ? null : String(s.key), label: s.label }))} value={draft.since === null ? null : String(draft.since)} onChange={(y) => setDraft({ ...draft, since: y === null ? null : Number(y) })} />
+            <SwitchRow title="Free to read only" value={draft.freeOnly} onChange={(freeOnly) => setDraft({ ...draft, freeOnly })} />
+          </>
+        )}
+      </BottomSheet>
+    </>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  adding: { fontFamily: 'SourceSerif4_400Regular', fontSize: 15, fontStyle: 'italic', color: t.colors['accent-text'] },
-  searchRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  go: { width: 46, height: 46, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-}));

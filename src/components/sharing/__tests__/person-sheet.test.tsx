@@ -7,13 +7,10 @@ import { PersonSheet } from '@/components/sharing/person-sheet';
 import { apiRequest } from '@/services/api-client';
 
 const mockBack = jest.fn();
-jest.mock('expo-router', () => ({ router: { back: () => mockBack(), push: jest.fn() }, useLocalSearchParams: () => ({ id: 'sh_1' }) }));
+jest.mock('expo-router', () => ({ router: { back: () => mockBack(), canGoBack: () => true, push: jest.fn() }, useLocalSearchParams: () => ({ id: 'sh_1' }) }));
 jest.mock('expo-audio', () => ({ useAudioPlayer: jest.fn(), useAudioPlayerStatus: jest.fn() }));
 jest.mock('react-native-keyboard-controller', () => jest.requireActual('react-native-keyboard-controller/jest'));
 jest.mock('@/context/network-context', () => ({ useNetwork: () => ({ isOnline: true }) }));
-jest.mock('@/components/dashboard', () => ({
-  ScreenShell: ({ children }: { children: React.ReactNode }) => jest.requireActual('react').createElement(jest.requireActual('react-native').View, null, children),
-}));
 jest.mock('@/services/api-client', () => ({ ...jest.requireActual('@/services/api-client'), apiRequest: jest.fn() }));
 
 const api = apiRequest as jest.Mock;
@@ -75,9 +72,10 @@ it('keeps the sheet open and says why when a report fails', async () => {
 it('something sent directly can be reported, and its sender blocked', async () => {
   api.mockResolvedValue(item({}));
   await render(<SharedItemScreen />);
-  expect(await screen.findByText('Report this post')).toBeTruthy();
+  await fireEvent.press(await screen.findByText('More'));
+  expect(screen.getByText('Report this post')).toBeTruthy();
   await fireEvent.press(screen.getByText('Report or block Ada Obi'));
-  await fireEvent.press(screen.getByRole('button', { name: 'Block' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Block' }));
   await answer('Block');
   expect(api).toHaveBeenCalledWith('/academic/contacts/u_ada/block', { method: 'POST' });
   expect(mockBack).toHaveBeenCalled();
@@ -86,6 +84,7 @@ it('something sent directly can be reported, and its sender blocked', async () =
 it('your own post has nothing to report', async () => {
   api.mockResolvedValue(item({ mine: true, can_remove: true }));
   await render(<SharedItemScreen />);
-  expect(await screen.findByText('Remove')).toBeTruthy();
+  await fireEvent.press(await screen.findByText('More'));
+  expect(screen.getByText('Remove for everyone')).toBeTruthy();
   expect(screen.queryByText(/Report/)).toBeNull();
 });

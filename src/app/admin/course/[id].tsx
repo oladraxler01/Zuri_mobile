@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, Alert } from 'react-native';
+import { View, Text } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { askFirst } from '@/services/ask-first';
 import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, ListRow, Divider, StatusBadge } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
@@ -30,7 +31,7 @@ export default function AdminCourseScreen() {
       await reassign(c.id, userId);
       setPicking(false);
     } catch (e: any) {
-      Alert.alert('Could not reassign', reword(e?.message || 'Please try again.', words));
+      askFirst('Could not reassign', reword(e?.message || 'Please try again.', words));
     } finally {
       setBusy(false);
     }
@@ -44,7 +45,7 @@ export default function AdminCourseScreen() {
       await setCourseDepartment(c.id, departmentId);
       await reload();
     } catch (e: any) {
-      Alert.alert('Couldn’t move the course', e?.message || 'Please try again.');
+      askFirst('Couldn’t move the course', e?.message || 'Please try again.');
     } finally {
       setBusy(false);
     }

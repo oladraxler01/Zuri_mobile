@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Alert, ActivityIndicator, Pressable } from 'react-native';
+import { View, ActivityIndicator, Pressable } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { askFirst } from '@/services/ask-first';
 import { Button, Card, StateView, Text, TextField, makeStyles, useTheme } from '@/theme';
 import { ScreenShell } from '@/components/dashboard';
 import { useLectures } from '@/context/lectures-context';
@@ -103,7 +104,7 @@ function MyRequest({ req, onChange }: { req: ClassmateRequest; onChange: () => v
     setBusy(true);
     closeRequest(req.id, fulfilled)
       .then(onChange)
-      .catch((e) => Alert.alert('Couldn’t update the request', e instanceof Error ? e.message : 'Please try again.'))
+      .catch((e) => askFirst('Couldn’t update the request', e instanceof Error ? e.message : 'Please try again.'))
       .finally(() => setBusy(false));
   };
 
@@ -138,7 +139,7 @@ function ShareCard({ share, onChange }: { share: ClassmateShare; onChange: () =>
   };
 
   const report = () =>
-    Alert.alert('Report this share?', 'Zuri hides it and your university’s team reviews it.', [
+    askFirst('Report this share?', 'Zuri hides it and your university’s team reviews it.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Off-topic or wrong',

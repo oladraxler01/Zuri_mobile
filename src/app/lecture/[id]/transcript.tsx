@@ -6,14 +6,14 @@ import { AudioPlayerBar } from '@/components/lecture/audio-player-bar';
 import { TranscriptTab } from '@/components/lecture/transcript-tab';
 import { withLecture } from '@/components/lecture/use-lecture';
 import { LayerHeader, TitleRow } from '@/components/layers';
-import { useGrid } from '@/components/layers/use-grid';
+import { LAYER_WIDTH, useGrid } from '@/components/layers/use-grid';
 import { useLectureAudio } from '@/hooks/use-lecture-audio';
 import { makeStyles } from '@/theme';
 
 /** What was said, following the recording as it plays. */
 export default withLecture(function TranscriptScreen({ lecture }) {
   const styles = useStyles();
-  const { margin, content } = useGrid();
+  const { margin } = useGrid();
   const { t } = useLocalSearchParams<{ t?: string }>();
   const audio = useLectureAudio(lecture);
 
@@ -28,7 +28,7 @@ export default withLecture(function TranscriptScreen({ lecture }) {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <LayerHeader leave="back" leaveTo={`/lecture/${lecture.id}`} label={lecture.courseCode} />
-      <View style={[styles.title, { paddingHorizontal: margin, maxWidth: content + margin * 2 }]}>
+      <View style={[styles.title, { paddingHorizontal: margin, maxWidth: LAYER_WIDTH + margin * 2 }]}>
         <TitleRow title="Transcript" />
       </View>
       <TranscriptTab

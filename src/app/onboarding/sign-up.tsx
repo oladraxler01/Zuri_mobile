@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Alert } from 'react-native';
+
 import { router, type Href } from 'expo-router';
+import { askFirst } from '@/services/ask-first';
 import { AgeAndTermsNote } from '@/components/age-and-terms-note';
 import { PasswordField } from '@/components/auth/password-field';
 import { SocialButtons } from '@/components/auth/social-buttons';
@@ -51,7 +52,7 @@ export default function SignUpScreen() {
         // Sign in handles an account that was never verified (it resends the code).
         setError(EXISTING_ACCOUNT_MESSAGE);
         setStep('email');
-        Alert.alert('You already have an account', EXISTING_ACCOUNT_MESSAGE, [
+        askFirst('You already have an account', EXISTING_ACCOUNT_MESSAGE, [
           { text: 'Not now', style: 'cancel' },
           { text: 'Sign in', onPress: () => signIn(address) },
         ]);

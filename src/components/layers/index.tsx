@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import { ForestLayer, haptics, makeStyles, Text, useTheme } from '@/theme';
-import { useGrid } from './use-grid';
+import { LAYER_WIDTH, useGrid } from './use-grid';
 
 /**
  * Zuri's screens are layers: each one shows a single thing, and the detail behind it
@@ -91,12 +91,16 @@ function LayerBody({
   const { colors } = useTheme();
   const grid = useGrid();
   const [refreshing, setRefreshing] = useState(false);
-  const column: ViewStyle = { width: '100%', maxWidth: grid.content + grid.margin * 2, alignSelf: 'center', paddingHorizontal: grid.margin };
+  const column: ViewStyle = { width: '100%', maxWidth: (bottomEdge ? LAYER_WIDTH : grid.content) + grid.margin * 2, alignSelf: 'center', paddingHorizontal: grid.margin };
 
   return (
     <SafeAreaView edges={bottomEdge ? ['top', 'bottom'] : ['top']} style={styles.screen}>
       {(leave || headerActions?.length) && <LayerHeader leave={leave} onLeave={onLeave} leaveTo={leaveTo} label={label} headerActions={headerActions} />}
-      {step && <StepBar {...step} />}
+      {step && (
+        <View style={column}>
+          <StepBar {...step} />
+        </View>
+      )}
       <KeyboardAwareScrollView
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"
@@ -327,7 +331,7 @@ const useStyles = makeStyles((t) => ({
   grow: { flex: 1, minWidth: 0 },
   iconBtn: { width: t.size['touch-target'], height: t.size['touch-target'], alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 11, right: 12, width: 9, height: 9, borderRadius: t.radius.full, backgroundColor: t.colors.accent, borderWidth: 1.5, borderColor: t.colors.surface },
-  steps: { flexDirection: 'row', gap: t.space[2], paddingHorizontal: t.space[5], paddingTop: t.space[1], paddingBottom: t.space[2] },
+  steps: { flexDirection: 'row', gap: t.space[2], paddingTop: t.space[1], paddingBottom: t.space[2] },
   step: { flex: 1, height: 4, borderRadius: t.radius.full, backgroundColor: t.colors.border },
   stepOn: { backgroundColor: t.colors['accent-text'] },
   scroll: { flexGrow: 1 },
