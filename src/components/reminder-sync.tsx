@@ -17,6 +17,9 @@ import { classesPaused, planCompanion } from '@/utils/companion';
 import { buildStudyPlan, localDateKey } from '@/utils/planner';
 import { openMeeting } from '@/utils/meeting-link';
 
+/** Notifications about the school and parent apps. */
+const LOCKED_NOTES = new Set(['school_review', 'school_role', 'guardian_linked', 'results_published', 'fee_payment']);
+
 /**
  * Keeps lecture reminders in step with the timetable and preferences,
  * and opens the class when a reminder is tapped. Renders nothing.
@@ -102,6 +105,9 @@ export function ReminderSync() {
     if (!notificationsSupported) return;
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data ?? {};
+      const toStudentResults = roleNow.current === 'student' && data.type === 'results_published';
+      // Students only: these open the school, parent or Switch account screens. The app just opens.
+      if (FEATURES.studentOnlyLaunch && LOCKED_NOTES.has(String(data.type)) && !toStudentResults) return;
       if (typeof data.href === 'string' && data.href.startsWith('/companion')) {
         router.push(data.href as Href);
       } else if (data.type === 'class_word' && typeof data.slot_id === 'string') {
@@ -128,7 +134,7 @@ export function ReminderSync() {
         router.push('/profile/parents' as Href);
       } else if (data.type === 'results_published' || data.type === 'fee_payment') {
         // A parent reads their child's; a student their own.
-        router.push((roleNow.current === 'student' && data.type === 'results_published' ? '/profile/results' : '/parent') as Href);
+        router.push((toStudentResults ? '/profile/results' : '/parent') as Href);
       } else if (data.action_type === 'open_plan') {
         // Server push: the free trial is about to end.
         router.push('/billing' as Href);

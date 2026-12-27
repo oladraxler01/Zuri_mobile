@@ -16,6 +16,7 @@ import {
   type SchoolLecturerDTO,
   type SchoolOverviewDTO,
 } from '@/services/school-api';
+import { isLockedRole } from '@/services/account-role';
 import { permissionsAt, schoolAccounts, type AccessAccount, type SchoolPermission } from '@/services/access-api';
 import { loadJSON, removeKey, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
@@ -62,7 +63,9 @@ interface InstitutionContextType {
 const InstitutionContext = createContext<InstitutionContextType | undefined>(undefined);
 
 export function InstitutionProvider({ children }: { children: React.ReactNode }) {
-  const { user, role } = useSession();
+  const { user, role: signedInAs } = useSession();
+  // Nothing is loaded for a school while its app is closed.
+  const role = isLockedRole(signedInAs) ? null : signedInAs;
   const [status, setStatus] = useState<InstitutionStatus>('loading');
   const [error, setError] = useState('');
   const [institutionId, setInstitutionId] = useState<string | null>(null);

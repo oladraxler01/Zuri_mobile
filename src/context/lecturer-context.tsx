@@ -19,6 +19,7 @@ import {
   deleteItem,
   type ItemKind,
 } from '@/services/lecturer-api';
+import { isLockedRole } from '@/services/account-role';
 import { ITEM_KINDS, STATE_KEY, itemBody, itemFromDTO } from '@/services/lecturer-items';
 
 export interface LecturerProfile {
@@ -280,8 +281,9 @@ export function LecturerProvider({ children }: { children: React.ReactNode }) {
     });
   }
 
+  // Not while the lecturer app is closed: unsaved work stays on the phone.
   // Sync when signed in as a lecturer, and shortly after each change.
-  const online = hydrated && !!user && role === 'lecturer';
+  const online = hydrated && !!user && role === 'lecturer' && !isLockedRole(role);
   useEffect(() => {
     if (!online) return;
     const t = setTimeout(sync, dirty ? 800 : 0);

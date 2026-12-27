@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
+import { FEATURES } from '@/constants/features';
 import { useAcademic } from '@/context/academic-context';
 import { makeStyles, useTheme, type as typeStyles } from '@/theme';
 import { coursesStepBlocker } from '@/utils/onboarding-requirements';
@@ -57,7 +58,7 @@ export default function StudentCoursesScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/onboarding/role-select' as Href);
+      router.replace((FEATURES.studentOnlyLaunch ? '/onboarding/profile-setup' : '/onboarding/role-select') as Href);
     }
   };
 

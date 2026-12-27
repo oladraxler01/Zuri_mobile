@@ -13,6 +13,12 @@ import LinkChildScreen from '@/app/parent/link';
 import MyParentsScreen from '@/app/profile/parents';
 import { InstitutionProvider } from '@/context/institution-context';
 import { ApiError, apiRequest } from '@/services/api-client';
+import { FEATURES } from '@/constants/features';
+
+// Every app open, as before the student-only launch. The lock has its own tests (student-only-launch.test.tsx).
+beforeEach(() => {
+  FEATURES.studentOnlyLaunch = false;
+});
 
 jest.setTimeout(20_000);
 const mockSession = { user: { id: 'u1', email: 'me@x.edu', role: 'student' }, role: 'institution' as string | null, setRole: jest.fn(), completeOnboarding: jest.fn(), signOut: jest.fn() };

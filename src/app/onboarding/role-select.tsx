@@ -8,10 +8,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Redirect, useRouter, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
+import { FEATURES } from '@/constants/features';
 import { useSession, ROLE_HOME } from '@/context/session-context';
 import { refreshAccess } from '@/services/access-api';
 import { isLecturerRole, isSchoolAdminRole, openableRoles, roleFromServer } from '@/services/account-role';
@@ -63,6 +64,13 @@ async function hasSchoolRole(userRole?: string | null): Promise<boolean> {
 }
 
 export default function RoleSelectScreen() {
+  const { user, role } = useSession();
+  // Students only: there is no role to choose. Someone still setting up goes to the step before.
+  if (FEATURES.studentOnlyLaunch) return <Redirect href={(user && !role ? '/onboarding/institution' : '/') as Href} />;
+  return <RoleSelectForm />;
+}
+
+function RoleSelectForm() {
   const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();

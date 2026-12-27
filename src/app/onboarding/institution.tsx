@@ -14,7 +14,9 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { NIGERIAN_UNIVERSITIES, University } from '@/constants/nigerian-universities';
+import { FEATURES } from '@/constants/features';
 import { useAcademic } from '@/context/academic-context';
+import { useSession } from '@/context/session-context';
 import { makeStyles, useTheme } from '@/theme';
 
 export default function InstitutionSelectScreen() {
@@ -23,6 +25,7 @@ export default function InstitutionSelectScreen() {
   const router = useRouter();
   const [fontsLoaded] = useZuriFonts();
   const { setAcademicInfo } = useAcademic();
+  const { setRole } = useSession();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>('veritas'); // Default to Veritas University as in Stitch mockup
@@ -55,6 +58,12 @@ export default function InstitutionSelectScreen() {
   const handleContinue = () => {
     const selectedUni = NIGERIAN_UNIVERSITIES.find((u) => u.id === selectedId);
     if (selectedUni) setAcademicInfo({ university: selectedUni.name });
+    if (FEATURES.studentOnlyLaunch) {
+      // What choosing "Student" does on the role screen, which is skipped.
+      setRole('student');
+      router.push({ pathname: '/onboarding/profile-setup', params: { university: selectedUni?.name || 'Veritas University' } } as any);
+      return;
+    }
     router.push({
       pathname: '/onboarding/role-select',
       params: {

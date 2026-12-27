@@ -18,6 +18,7 @@ import { ResearchProvider } from '@/context/research-context';
 import { LecturerProvider } from '@/context/lecturer-context';
 import { InstitutionProvider } from '@/context/institution-context';
 import { SchoolWordsProvider } from '@/components/school-words-provider';
+import { StudentOnlyScreen, useStudentOnlyCheck } from '@/components/student-only';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
 import { OfflineBanner } from '@/components/states/offline-banner';
 import { AIPermission } from '@/components/ai-permission';
@@ -81,6 +82,8 @@ function AppShell() {
   const session = useSession();
   const academic = useAcademic();
   const { colors } = useTheme();
+  // Students only: every screen of a lecturer, school or parent account shows one page instead.
+  const studentOnly = useStudentOnlyCheck();
   const ready = (fontsLoaded || !!fontError) && session.hydrated && academic.hydrated;
 
   useEffect(() => {
@@ -98,7 +101,10 @@ function AppShell() {
   return (
     <View style={[styles.root, { backgroundColor: colors.surface }]}>
       <ShareQueueSync />
-      <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.surface } }}>
+      <Stack
+        screenLayout={({ children }) => (studentOnly === 'open' ? <>{children}</> : <StudentOnlyScreen checking={studentOnly === 'checking'} />)}
+        screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.surface } }}
+      >
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="(tabs)" />

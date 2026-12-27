@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView,Platform } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useLecturer, type TaughtCourse } from '@/context/lecturer-context';
 import { requestTutorial } from '@/components/tutorial/tutorial-store';
+import { FEATURES } from '@/constants/features';
 import { useSession } from '@/context/session-context';
 import { Chip } from '@/components/ui/chip';
 import { StateView } from '@/components/states/state-view';
@@ -20,6 +21,11 @@ const DAYS: TimetableSlot['day'][] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 
 
 /** Lecturer onboarding: profile → courses taught → done. */
 export default function LecturerSetupScreen() {
+  if (FEATURES.studentOnlyLaunch) return <Redirect href={'/' as Href} />;
+  return <LecturerSetupForm />;
+}
+
+function LecturerSetupForm() {
   const words = useSchoolWords();
   const styles = useStyles();
   const { colors } = useTheme();

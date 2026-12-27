@@ -14,6 +14,12 @@ import { register, login } from '@/services/auth-api';
 import { listMemberships, requestLecturerRole } from '@/services/membership-api';
 import { rememberRole } from '@/services/account-role';
 import { ApiError } from '@/services/api-client';
+import { FEATURES } from '@/constants/features';
+
+// Every app open, as before the student-only launch. The lock has its own tests (student-only-launch.test.tsx).
+beforeEach(() => {
+  FEATURES.studentOnlyLaunch = false;
+});
 
 // ─── Fakes ────────────────────────────────────────────────────────
 

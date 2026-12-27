@@ -3,6 +3,12 @@ import { ApiError, apiRequest, currentUser, saveSession, type AuthUser } from '.
 import { destinationAfterSignIn, rememberRole, roleForOnboardedUser } from '../account-role';
 import { listMemberships } from '../membership-api';
 import { flushOnboarding, healOnboarding, markOnboarded, onboardingAtStart, pendingKey, serverKnowsOnboarding } from '../onboarding-sync';
+import { FEATURES } from '@/constants/features';
+
+// Every app open, as before the student-only launch. The lock has its own tests (student-only-launch.test.tsx).
+beforeEach(() => {
+  FEATURES.studentOnlyLaunch = false;
+});
 
 jest.mock('expo-file-system', () => ({ Directory: jest.fn(), Paths: {} }));
 jest.mock('expo-secure-store', () => {

@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { Redirect, type Href } from 'expo-router';
 import { BentoScreen, ListTile, TileRow } from '@/components/bento';
 import { GuardianCodeTile } from '@/components/guardian-code';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { Button, Skeleton, StateView, Text } from '@/theme';
+import { FEATURES } from '@/constants/features';
 import { useSchoolWords } from '@/context/school-words-context';
 import { useSession } from '@/context/session-context';
 import { useLoaded } from '@/hooks/use-loaded';
@@ -12,6 +14,12 @@ import { dayLabel } from '@/utils/time';
 
 /** The student's side: who can see their summary, a code for someone new, and ending it. */
 export default function MyParentsScreen() {
+  // Parents can't use Zuri yet, so there is no one to share with.
+  if (FEATURES.studentOnlyLaunch) return <Redirect href={'/' as Href} />;
+  return <MyParents />;
+}
+
+function MyParents() {
   const words = useSchoolWords();
   const { user } = useSession();
   const access = useAccess();
