@@ -35,15 +35,15 @@ import {
 import { makeStyles, useAppearance, useTheme } from '@/theme';
 
 const TITLES: Record<string, string> = {
-  appearance: 'Appearance',
+  appearance: 'Light or dark',
   study: 'Study preferences',
-  notifications: 'Notifications',
+  notifications: 'Reminders',
   recording: 'Recording',
-  ai: 'Zuri assistant',
+  ai: 'How Zuri answers',
   university: 'Connected university',
-  privacy: 'Privacy & data',
+  privacy: 'Privacy',
   account: 'Account',
-  help: 'Help & support',
+  help: 'Help',
 };
 
 /** Student settings: /settings/<study|notifications|recording|ai|university|privacy|account|help> */
@@ -113,12 +113,12 @@ function Study() {
   const p = state.preferences;
   return (
     <Panel>
-      <Options label="WEEKLY STUDY GOAL" options={[6, 10, 14, 20, 28].map((h) => ({ key: h, label: `${h} h` }))} value={p.weeklyStudyHours} onChange={(v) => updatePreferences({ weeklyStudyHours: v })} />
+      <Options label="Weekly study goal" options={[6, 10, 14, 20, 28].map((h) => ({ key: h, label: `${h} h` }))} value={p.weeklyStudyHours} onChange={(v) => updatePreferences({ weeklyStudyHours: v })} />
       <Divider />
-      <Options label="STUDY SESSION LENGTH" options={[{ key: 5, label: 'Short · 5' }, { key: 8, label: 'Standard · 8' }, { key: 12, label: 'Long · 12' }]} value={p.sessionSize} onChange={(v) => updatePreferences({ sessionSize: v })} />
+      <Options label="Study session length" options={[{ key: 5, label: 'Short · 5' }, { key: 8, label: 'Standard · 8' }, { key: 12, label: 'Long · 12' }]} value={p.sessionSize} onChange={(v) => updatePreferences({ sessionSize: v })} />
       <Divider />
       <Options
-        label="PREFERRED STUDY TIME"
+        label="Preferred study time"
         options={[{ key: 'morning', label: 'Morning' }, { key: 'afternoon', label: 'Afternoon' }, { key: 'evening', label: 'Evening' }]}
         value={p.preferredStudyTime}
         onChange={(v) => updatePreferences({ preferredStudyTime: v as 'morning' | 'afternoon' | 'evening' })}
@@ -200,7 +200,7 @@ function Notifications() {
       <Panel>
         <Toggle title="Class reminders" desc="Before each class on your timetable" value={p.lectureReminders} onChange={(v) => updatePreferences({ lectureReminders: v })} />
         {p.lectureReminders && (
-          <Options label="REMIND ME" options={[10, 15, 30, 45].map((m) => ({ key: m, label: `${m} min before` }))} value={p.reminderLeadMinutes} onChange={(v) => updatePreferences({ reminderLeadMinutes: v })} />
+          <Options label="Remind me" options={[10, 15, 30, 45].map((m) => ({ key: m, label: `${m} min before` }))} value={p.reminderLeadMinutes} onChange={(v) => updatePreferences({ reminderLeadMinutes: v })} />
         )}
         <Divider />
         <Toggle title="Assignment & project deadlines" desc="The day before and 3 hours before" value={p.assignmentAlerts} onChange={(v) => updatePreferences({ assignmentAlerts: v })} />
@@ -215,7 +215,7 @@ function Notifications() {
         />
         {p.studyReminders !== false && (
           <Options
-            label="REMIND ME AT"
+            label="Remind me at"
             options={[7, 12, 16, 18, 19, 20, 21].map((h) => ({ key: h, label: h === 12 ? '12 PM' : h < 12 ? `${h} AM` : `${h - 12} PM` }))}
             value={p.studyReminderHour ?? 19}
             onChange={(v) => updatePreferences({ studyReminderHour: v })}
@@ -224,7 +224,7 @@ function Notifications() {
       </Panel>
       <Panel title="Zuri checks in" subtitle="Your day ahead, a question or a fact, your streak, and your week. Never at night.">
         <Options
-          label="HOW OFTEN"
+          label="How often"
           options={[{ key: 'full', label: 'Up to 4 a day' }, { key: 'light', label: 'Up to 2 a day' }, { key: 'off', label: 'Off' }]}
           value={p.companionLevel ?? 'full'}
           onChange={(v) => updatePreferences({ companionLevel: v as 'full' | 'light' | 'off' })}
@@ -358,7 +358,7 @@ function Recording() {
   return (
     <Panel>
       <Options
-        label="AUDIO QUALITY"
+        label="Audio quality"
         options={[{ key: 'standard', label: 'Standard (recommended)' }, { key: 'high', label: 'High' }]}
         value={p.recordingQuality}
         onChange={(v) => updatePreferences({ recordingQuality: v as 'standard' | 'high' })}
@@ -397,7 +397,7 @@ function Assistant() {
     <>
       <Panel>
         <Options
-          label="ANSWER STYLE"
+          label="Answer style"
           options={[{ key: 'concise', label: 'Concise · 2 sources' }, { key: 'detailed', label: 'Detailed · 4 sources' }]}
           value={p.aiAnswerStyle}
           onChange={(v) => updatePreferences({ aiAnswerStyle: v as 'concise' | 'detailed' })}
@@ -583,11 +583,11 @@ function Account() {
 }
 
 const FAQ = [
-  { q: 'How do I record a lecture?', a: 'Tap Start Recording on Home, or Record on a course. Keep your phone face-up near the lecturer. When you stop, tap Save & process.' },
+  { q: 'How do I record a lecture?', a: 'Tap the microphone in the bar at the bottom (Record at the side on a computer). Keep your phone face up, near the lecturer. Tap Finish when class ends.' },
   { q: 'Which files can Zuri read?', a: 'PDFs with selectable text and plain text files. Word, PowerPoint, photos and lecture recordings can’t be read yet; recordings stay saved on your phone until they can.' },
   { q: 'Does Zuri work offline?', a: 'Yes. Recordings, notes, quizzes and saved papers work offline. Uploads wait and resume automatically when you’re back online.' },
   { q: 'How are mastery levels worked out?', a: 'From your recent quiz answers and flashcard ratings on each topic. Newer answers count more. Topics stay “Not tested yet” until you practise them.' },
-  { q: 'Where is my data stored?', a: 'On this phone, and in your Zuri account when you’re signed in: uploads, practice quizzes, study progress, goals and notification settings. You can export or delete what’s on this phone in Privacy & data.' },
+  { q: 'Where is my data stored?', a: 'On this phone, and in your Zuri account when you’re signed in: uploads, practice quizzes, study progress, goals and notification settings. You can export or delete what’s on this phone in Settings, Privacy.' },
   { q: 'Who can see what I share?', a: 'Everyone in the course you share it with, including people who join later, or only the contact you send it to. They see your name and username. To take something back, open it and tap Remove.' },
   { q: 'How do I report or block someone?', a: 'Open what they shared, or tap their name in People or a course’s Members. Zuri reviews every report. Blocking hides what they share and stops them adding you or sending you things.' },
 ];
@@ -595,7 +595,7 @@ const FAQ = [
 function Help() {
   const styles = useStyles();
   const { colors } = useTheme();
-  const [open, setOpen] = useState<number | null>(0);
+  const [open, setOpen] = useState<number | null>(null);
   const [testSent, setTestSent] = useState(false);
   const version = Constants.expoConfig?.version ?? '1.0.0';
   const report = () =>
@@ -604,7 +604,7 @@ function Help() {
     });
   return (
     <>
-      <Panel title="Frequently asked questions">
+      <Panel>
         {FAQ.map((f, i) => (
           <View key={f.q}>
             {i > 0 && <Divider />}
@@ -645,10 +645,10 @@ function Help() {
 }
 
 const useStyles = makeStyles((t) => ({
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] },
-  toggleTitle: { ...t.type.subhead, color: t.colors.text, flexShrink: 1 },
-  toggleDesc: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
-  label: { ...t.type.eyebrow, color: t.colors['text-subtle'] },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: t.space[4], minHeight: 60, paddingVertical: t.space[3], borderBottomWidth: 1, borderBottomColor: t.colors.border },
+  toggleTitle: { ...t.type.body, color: t.colors.text, flexShrink: 1 },
+  toggleDesc: { ...t.type.footnote, color: t.colors['text-muted'], marginTop: 2 },
+  label: { ...t.type.footnote, color: t.colors['text-muted'] },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
   hint: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: t.space[2] },
   body: { ...t.type.footnote, color: t.colors['text-muted'] },

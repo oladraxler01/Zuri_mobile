@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Redirect, type Href } from 'expo-router';
 import { BentoScreen, ListTile, TileRow } from '@/components/bento';
 import { GuardianCodeTile } from '@/components/guardian-code';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
@@ -14,8 +13,6 @@ import { dayLabel } from '@/utils/time';
 
 /** The student's side: who can see their summary, a code for someone new, and ending it. */
 export default function MyParentsScreen() {
-  // Parents can't use Zuri yet, so there is no one to share with.
-  if (FEATURES.studentOnlyLaunch) return <Redirect href={'/' as Href} />;
   return <MyParents />;
 }
 
@@ -69,7 +66,7 @@ function MyParents() {
           )}
         </ListTile>
       )}
-      {user && !schoolDecides && <GuardianCodeTile index={2} make={() => makeGuardianCode()} who="someone you trust" />}
+      {user && !schoolDecides && !FEATURES.studentOnlyLaunch && <GuardianCodeTile index={2} make={() => makeGuardianCode()} who="someone you trust" />}
       <ListTile index={3} title="What they see">
         <Text variant="callout" color="text-muted">
           Your {words.courses} and {words.teachers}, work your {words.teachers} set, how many days you studied this week, and school notices to parents.

@@ -8,7 +8,7 @@ import type { ColorName } from '../tokens';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
-export type ButtonVariant = 'primary' | 'secondary' | 'tonal' | 'text' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'tonal' | 'text' | 'danger' | 'gold';
 
 export interface ButtonProps {
   /** A verb in sentence case: "Start class", "Upload notes". */
@@ -34,6 +34,8 @@ const FILL: Record<ButtonVariant, { bg?: ColorName; pressed?: ColorName; fg: Col
   tonal: { bg: 'tint', fg: 'on-tint' },
   text: { fg: 'accent-text' },
   danger: { bg: 'danger-container', fg: 'danger' },
+  /** Only on a dark block, for the one thing to do there. */
+  gold: { bg: 'accent', fg: 'on-accent' },
 };
 
 /** Pressed overlay for variants with no dedicated pressed colour: 8% of the text colour. */
@@ -105,7 +107,7 @@ export function Button({
           ) : icon ? (
             <Ionicons name={icon} size={sizes['icon-md']} color={fg} style={{ marginRight: space[2] }} />
           ) : null}
-          <Text variant={small ? 'subhead' : 'headline'} color={fill.fg} numberOfLines={1}>
+          <Text variant={small ? 'subhead' : 'headline'} color={fill.fg} style={styles.label}>
             {label}
           </Text>
         </>
@@ -124,5 +126,10 @@ const styles = StyleSheet.create({
   },
   block: {
     alignSelf: 'stretch',
+  },
+  // Long labels wrap inside the button instead of being cut.
+  label: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
 });

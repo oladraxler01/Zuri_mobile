@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { Appearance, StatusBar, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  brand,
   darkColors,
   darkShadows,
   lightColors,
@@ -51,6 +52,25 @@ export function buildTheme(scheme: ColorScheme): Theme {
 
 const LIGHT = buildTheme('light');
 const DARK = buildTheme('dark');
+
+/** The dark full-screen layer: Forest ground, gold main button. The same in light and dark mode. */
+const FOREST: Theme = {
+  ...DARK,
+  colors: {
+    ...darkColors,
+    surface: brand.forest,
+    'surface-raised': brand.pine,
+    'surface-sunken': brand.pine,
+    text: brand.paper,
+    'text-muted': darkColors['text-muted'],
+    border: '#3d4a41',
+    primary: brand.gold,
+    'on-primary': brand.forest,
+    'primary-pressed': brand['gold-deep'],
+    tint: brand.pine,
+    'on-tint': brand.paper,
+  },
+};
 
 function resolveScheme(preference: AppearancePreference, system: string | null | undefined): ColorScheme {
   if (!DARK_MODE_ENABLED) return 'light';
@@ -106,6 +126,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
     <ThemeContext.Provider value={value}>
       <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+      {children}
+    </ThemeContext.Provider>
+  );
+}
+
+/** Everything inside takes the Forest theme (components/layers uses it for one-idea screens). */
+export function ForestLayer({ children }: { children: React.ReactNode }) {
+  const outer = useContext(ThemeContext);
+  const value = useMemo(
+    () => ({ theme: FOREST, preference: outer?.preference ?? ('system' as const), setPreference: outer?.setPreference ?? (() => {}) }),
+    [outer?.preference, outer?.setPreference],
+  );
+  const under = outer?.theme.scheme === 'dark';
+  return (
+    <ThemeContext.Provider value={value}>
+      {!under && <StatusBar barStyle="light-content" />}
       {children}
     </ThemeContext.Provider>
   );

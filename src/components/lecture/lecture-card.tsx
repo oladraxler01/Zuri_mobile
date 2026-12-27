@@ -93,7 +93,7 @@ export function LectureCard({ lecture, showCourse = true }: { lecture: Lecture; 
       </View>
       <View style={styles.body}>
         {showCourse && <Text style={styles.course}>{lecture.courseCode}</Text>}
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={styles.title}>
           {lectureTitle(lecture, words)}
         </Text>
         <Text style={styles.meta}>
@@ -113,10 +113,11 @@ const useStyles = makeStyles((t) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.md,
-    padding: 16, boxShadow: t.shadows.card
+    gap: t.space[4],
+    minHeight: 60,
+    paddingVertical: t.space[4],
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.border,
   },
   pressed: {
     opacity: 0.9,
@@ -138,7 +139,7 @@ const useStyles = makeStyles((t) => ({
   course: { ...t.type.eyebrow, color: t.colors['accent-text'],
     marginBottom: 2,
   },
-  title: { ...t.type.subhead, color: t.colors.text,
+  title: { ...t.type.body, color: t.colors.text,
   },
   meta: { ...t.type.footnote, color: t.colors['text-subtle'],
     marginTop: 2,

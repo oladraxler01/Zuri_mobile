@@ -66,7 +66,7 @@ export function MaterialCard({ m, showCourse = true }: { m: Material; showCourse
           {showCourse && m.courseCode ? `${m.courseCode} · ` : ''}
           {categoryLabel(m.category).toUpperCase()}
         </Text>
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={styles.title}>
           {m.analysis?.title ?? m.name}
         </Text>
         <Text style={styles.meta} numberOfLines={1}>
@@ -85,10 +85,11 @@ const useStyles = makeStyles((t) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space[4],
-    backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.lg,
-    padding: t.space[4],
-   boxShadow: t.shadows.card },
+    minHeight: 60,
+    paddingVertical: t.space[4],
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.border,
+  },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   icon: {
     width: 42,
@@ -100,7 +101,7 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'flex-start',
   },
   eyebrow: { ...t.type.eyebrow, color: t.colors['accent-text'], marginBottom: 2 },
-  title: { ...t.type.subhead, color: t.colors.text },
+  title: { ...t.type.body, color: t.colors.text },
   meta: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
   status: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], marginTop: t.space[2] },
   statusText: { ...t.type.caption, },

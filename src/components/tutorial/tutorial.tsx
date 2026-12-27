@@ -7,11 +7,27 @@ import { useSession } from '@/context/session-context';
 import { TUTORIAL_STEPS } from './steps';
 import { closeTutorial, openIfDue, useTutorialOpen } from './tutorial-store';
 
+/** The student tutorial is its own screen (app/tutorial): this opens it once, for a new account. */
+export function TutorialWhenDue() {
+  const { user } = useSession();
+  const userId = user?.id;
+  const open = useTutorialOpen();
+  useEffect(() => {
+    if (userId) openIfDue(userId);
+  }, [userId]);
+  useEffect(() => {
+    if (!open) return;
+    closeTutorial();
+    router.push('/tutorial' as Href);
+  }, [open]);
+  return null;
+}
+
 /**
- * The tutorial: a few short steps, each with a button to the real screen. Opens by
+ * The lecturer tutorial: a few short steps, each with a button to the real screen. Opens by
  * itself the first time a new account reaches the app, and any time from Help.
  */
-export function Tutorial({ role }: { role: 'student' | 'lecturer' }) {
+export function Tutorial({ role }: { role: 'lecturer' }) {
   const { user } = useSession();
   const userId = user?.id;
   const open = useTutorialOpen();
@@ -23,7 +39,7 @@ export function Tutorial({ role }: { role: 'student' | 'lecturer' }) {
   return open ? <TutorialSheet role={role} /> : null;
 }
 
-function TutorialSheet({ role }: { role: 'student' | 'lecturer' }) {
+function TutorialSheet({ role }: { role: 'lecturer' }) {
   const styles = useStyles();
   const { colors, size } = useTheme();
   const [at, setAt] = useState(0);

@@ -45,7 +45,7 @@ export function AssessmentCard({ item, showCourse = true }: { item: Assessment; 
           {meta.label.toUpperCase()}
           {item.weight ? ` · ${item.weight}%` : ''}
         </Text>
-        <Text style={[styles.title, item.status === 'done' && styles.titleDone]} numberOfLines={2}>
+        <Text style={[styles.title, item.status === 'done' && styles.titleDone]}>
           {item.title}
         </Text>
         <Text style={[styles.due, { color }]}>{item.status === 'done' ? 'Completed' : describeDue(item)}</Text>
@@ -69,10 +69,11 @@ const useStyles = makeStyles((t) => ({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.md,
-    padding: 16, boxShadow: t.shadows.card
+    gap: t.space[4],
+    minHeight: 60,
+    paddingVertical: t.space[4],
+    borderBottomWidth: 1,
+    borderBottomColor: t.colors.border,
   },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   icon: {
@@ -85,7 +86,7 @@ const useStyles = makeStyles((t) => ({
     alignSelf: 'flex-start',
   },
   eyebrow: { ...t.type.caption, letterSpacing: 0.8, color: t.colors['accent-text'], marginBottom: 2 },
-  title: { ...t.type.subhead, color: t.colors.text },
+  title: { ...t.type.body, color: t.colors.text },
   titleDone: { color: t.colors['text-subtle'], textDecorationLine: 'line-through' },
   due: { ...t.type.subhead, marginTop: 3 },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },

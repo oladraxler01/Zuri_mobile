@@ -3,10 +3,13 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  KeyboardAvoidingView,
   Modal,
   PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -53,6 +56,9 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const { colors, radius, space, shadows } = useTheme();
   const insets = useSafeAreaInsets();
+  // On a wide screen a sheet is a dialog in the middle, not a strip along the bottom.
+  const { width, height } = useWindowDimensions();
+  const dialog = width >= 900;
   const [reduceMotion, setReduceMotion] = useState(false);
   // Animated values live in state (created once) rather than refs, so render never reads a ref.
   const [progress] = useState(() => new Animated.Value(visible ? 1 : 0)); // 0 hidden → 1 shown
@@ -136,13 +142,18 @@ export function BottomSheet({
           disabled={!dismissible}
         />
       </Animated.View>
-      <View style={styles.anchor} pointerEvents="box-none">
+      <KeyboardAvoidingView behavior="padding" style={[styles.anchor, dialog && styles.anchorDialog]} pointerEvents="box-none">
         <Animated.View
           accessibilityViewIsModal
           style={{
             backgroundColor: colors['surface-raised'],
             borderTopLeftRadius: radius.xl,
             borderTopRightRadius: radius.xl,
+            borderBottomLeftRadius: dialog ? radius.xl : 0,
+            borderBottomRightRadius: dialog ? radius.xl : 0,
+            width: '100%',
+            maxWidth: dialog ? 480 : undefined,
+            maxHeight: height * 0.88,
             paddingHorizontal: space[5],
             paddingTop: space[3],
             paddingBottom: Math.max(insets.bottom, space[4]),
@@ -160,7 +171,16 @@ export function BottomSheet({
               {title}
             </Text>
           </View>
-          {children}
+          {children ? (
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={{ gap: space[4] }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </ScrollView>
+          ) : null}
           {primary || secondary ? (
             <View style={{ gap: space[2] }}>
               {primary ? <Button block variant={primary.variant ?? 'primary'} {...primary} /> : null}
@@ -168,7 +188,7 @@ export function BottomSheet({
             </View>
           ) : null}
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -178,4 +198,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
+  anchorDialog: { justifyContent: 'center', alignItems: 'center' },
+  // Shrinks before the title and buttons do, so they always stay on screen.
+  scroll: { flexGrow: 0, flexShrink: 1 },
 });

@@ -71,7 +71,7 @@ export default function ProjectSettingsScreen() {
         style={edStyles.btnGhost}
         onPress={() => {
           research.updateProject(project.id, { archived: !project.archived });
-          router.replace('/(tabs)/research' as Href);
+          router.replace('/research' as Href);
         }}
       >
         <Text style={edStyles.btnGhostText}>{project.archived ? 'Restore project' : 'Archive project'}</Text>
@@ -89,7 +89,7 @@ export default function ProjectSettingsScreen() {
         onConfirm={() => {
           setConfirm(false);
           research.deleteProject(project.id);
-          router.replace('/(tabs)/research' as Href);
+          router.replace('/research' as Href);
         }}
       />
     </EdPage>
