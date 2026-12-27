@@ -1,226 +1,111 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
-import type { Href } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { Layer, leaveLayer, Mark, Statement, TextLink } from '@/components/layers';
+import { formatSize } from '@/components/materials/material-card';
+import { Choices } from '@/components/ui/choices';
 import { FEATURES } from '@/constants/features';
 import { useAcademic } from '@/context/academic-context';
 import { useMaterials } from '@/context/materials-context';
-import { Chip } from '@/components/ui/chip';
-import { StateView } from '@/components/states/state-view';
-import { fileIcon, formatSize } from '@/components/materials/material-card';
-import { MATERIAL_CATEGORIES, type MaterialCategory, type MaterialVisibility } from '@/types/material';
-import { isTextFile } from '@/services/material-api';
-import { isBackendConfigured } from '@/services/lecture-api';
 import { useSchoolWords } from '@/context/school-words-context';
-import { makeStyles, useTheme } from '@/theme';
+import { isBackendConfigured } from '@/services/lecture-api';
+import { BottomSheet, Button, Text } from '@/theme';
+import { MATERIAL_CATEGORIES, type MaterialCategory, type MaterialVisibility } from '@/types/material';
+import { chooseFile, type ChosenFile } from '@/utils/pick-material';
 
-/** Upload details: course, type and who can see it. */
-export default function NewMaterialScreen() {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  const p = useLocalSearchParams<{ uri: string; name: string; mimeType?: string; size?: string; courseId?: string }>();
+function guessCategory(name: string): MaterialCategory {
+  const n = name.toLowerCase();
+  if (/past|pq|exam|question/.test(n)) return 'past-questions';
+  if (/slide|ppt|lecture/.test(n)) return 'slides';
+  return 'notes';
+}
+
+/** Upload: choose a file, say which course it's for, done. Type and sharing are behind "More options". */
+export default function UploadScreen() {
+  const words = useSchoolWords();
+  const p = useLocalSearchParams<{ uri?: string; name?: string; mimeType?: string; size?: string; courseId?: string }>();
   const { state } = useAcademic();
   const { addMaterial } = useMaterials();
-  const words = useSchoolWords();
+  const [file, setFile] = useState<ChosenFile | null>(p.uri ? { uri: p.uri, name: p.name || 'Document', mimeType: p.mimeType || undefined, size: Number(p.size) || undefined } : null);
+  const [courseId, setCourseId] = useState(p.courseId || state.courses[0]?.id || '');
+  const [category, setCategory] = useState<MaterialCategory | null>(null);
+  const [visibility, setVisibility] = useState<MaterialVisibility>('private');
+  const [more, setMore] = useState(false);
+  const [problem, setProblem] = useState('');
+  const leave = () => leaveLayer('/materials');
 
-  const guessCategory = (): MaterialCategory => {
-    const n = (p.name ?? '').toLowerCase();
-    if (/past|pq|exam|question/.test(n)) return 'past-questions';
-    if (/slide|ppt|lecture/.test(n) || /\.pptx?$/.test(n)) return 'slides';
-    if (/note/.test(n)) return 'notes';
-    return 'notes';
+  const choose = async () => {
+    setProblem('');
+    try {
+      const chosen = await chooseFile();
+      if (chosen) setFile(chosen);
+    } catch {
+      setProblem('Your files didn’t open. Try again.');
+    }
   };
 
-  const [courseId, setCourseId] = useState(p.courseId || state.courses[0]?.id || '');
-  const [category, setCategory] = useState<MaterialCategory>(guessCategory());
-  const [visibility, setVisibility] = useState<MaterialVisibility>('private');
-
-  if (!p.uri) {
+  if (!file) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center' }]}>
-        <StateView icon="document-outline" title="No file selected" primary={{ label: 'Go back', onPress: () => router.back() }} />
-      </SafeAreaView>
+      <Layer focus leave="close" onLeave={leave} footer={<Button label="Choose a file" onPress={choose} block />}>
+        <Mark icon="cloud-upload-outline" />
+        <Statement>What are you adding?</Statement>
+        <Text variant="title-2" color="text-muted">
+          Notes, slides or past questions, as a PDF or text file.
+        </Text>
+        {!!problem && <Text color="danger">{problem}</Text>}
+      </Layer>
     );
   }
 
   const course = state.courses.find((c) => c.id === courseId);
-  const textFile = isTextFile(p.name ?? '', p.mimeType);
-
+  const type = category ?? guessCategory(file.name);
   const save = () => {
     const id = addMaterial({
-      uri: p.uri,
-      name: p.name ?? 'Document',
-      mimeType: p.mimeType || undefined,
-      sizeBytes: p.size ? Number(p.size) || undefined : undefined,
+      uri: file.uri,
+      name: file.name,
+      mimeType: file.mimeType,
+      sizeBytes: file.size,
       courseId: course?.id,
       courseCode: course?.code,
       courseTitle: course?.title,
-      category,
+      category: type,
       visibility,
     });
     router.replace(`/material/${id}` as Href);
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityLabel="Cancel">
-          <Ionicons name="close" size={24} color={colors.text} />
-        </Pressable>
-        <Text style={styles.topTitle}>Upload material</Text>
-        <View style={{ width: 24 }} />
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.file}>
-          <View style={styles.fileIcon}>
-            <Ionicons name={fileIcon({ name: p.name ?? '', mimeType: p.mimeType })} size={26} color={colors.text} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.fileName} numberOfLines={2}>
-              {p.name}
-            </Text>
-            <Text style={styles.fileMeta}>{formatSize(Number(p.size))}</Text>
-          </View>
-        </View>
-
-        <Text style={styles.label}>{words.course.toUpperCase()}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {state.courses.map((c) => (
-            <Chip key={c.id} label={c.code} on={courseId === c.id} onPress={() => setCourseId(c.id)} />
-          ))}
-        </ScrollView>
-
-        <Text style={styles.label}>TYPE</Text>
-        <View style={styles.wrap}>
-          {MATERIAL_CATEGORIES.map((c) => (
-            <Chip key={c.key} label={c.label} on={category === c.key} onPress={() => setCategory(c.key)} />
-          ))}
-        </View>
-
+    <>
+      <Layer
+        leave="close"
+        onLeave={leave}
+        title={state.courses.length ? `Which ${words.course}?` : 'Ready to upload'}
+        footer={
+          <>
+            <Button label="Upload" onPress={save} block />
+            <TextLink center label="More options" onPress={() => setMore(true)} />
+          </>
+        }
+      >
+        <Text color="text-muted">{[file.name, formatSize(file.size)].filter(Boolean).join(' · ')}</Text>
+        {state.courses.length > 0 && <Choices options={[...state.courses.map((c) => ({ key: c.id, label: c.code })), { key: '', label: 'None' }]} value={courseId} onChange={setCourseId} />}
+        <TextLink label="Choose a different file" onPress={choose} />
+        {!isBackendConfigured && <Text color="text-muted">The server that reads files isn’t connected in this build, so study results will be basic or examples. The file itself is saved.</Text>}
+      </Layer>
+      <BottomSheet visible={more} onDismiss={() => setMore(false)} title="Options" primary={{ label: 'Done', onPress: () => setMore(false) }}>
+        <Choices label="Type" options={MATERIAL_CATEGORIES} value={type} onChange={setCategory} />
         {/* Every material is private until students can share with classmates. */}
         {FEATURES.classmates && (
-          <>
-            <Text style={styles.label}>WHO CAN SEE IT</Text>
-            <View style={{ gap: 10 }}>
-              <VisibilityOption
-                icon="lock-closed-outline"
-                title="Only me"
-                desc="Kept private to your account."
-                on={visibility === 'private'}
-                onPress={() => setVisibility('private')}
-              />
-              <VisibilityOption
-                icon="people-outline"
-                title={`My ${course?.code ?? words.course} classmates`}
-                desc={`Classmates on Zuri in this ${words.course} can view it once sharing is live.`}
-                on={visibility === 'course'}
-                onPress={() => setVisibility('course')}
-              />
-            </View>
-          </>
+          <Choices<MaterialVisibility>
+            label="Who can see it"
+            options={[
+              { key: 'private', label: 'Only me' },
+              { key: 'course', label: 'My classmates' },
+            ]}
+            value={visibility}
+            onChange={setVisibility}
+          />
         )}
-
-        {!isBackendConfigured && (
-          <View style={styles.note}>
-            <Ionicons name="information-circle-outline" size={18} color={colors['accent-text']} />
-            <Text style={styles.noteText}>
-              {textFile
-                ? 'This text file will be read on your phone for a basic summary and key passages.'
-                : 'The document server isn’t connected yet, so this file will get sample study results. The file itself is saved and can be opened anytime.'}
-            </Text>
-          </View>
-        )}
-
-        <Pressable style={({ pressed }) => [styles.primary, pressed && { opacity: 0.88 }]} onPress={save}>
-          <Ionicons name="cloud-upload-outline" size={18} color={colors['on-primary']} />
-          <Text style={styles.primaryText}>Upload & process</Text>
-        </Pressable>
-      </ScrollView>
-    </SafeAreaView>
+      </BottomSheet>
+    </>
   );
 }
-
-function VisibilityOption({
-  icon,
-  title,
-  desc,
-  on,
-  onPress,
-}: {
-  icon: any;
-  title: string;
-  desc: string;
-  on: boolean;
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.option, on && styles.optionOn]}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: on }}
-    >
-      <Ionicons name={icon} size={20} color={colors.text} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.optionTitle}>{title}</Text>
-        <Text style={styles.optionDesc}>{desc}</Text>
-      </View>
-      <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? colors.text : colors['text-subtle']} />
-    </Pressable>
-  );
-}
-
-const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.surface },
-  topBar: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: t.space[5],
-  },
-  topTitle: { ...t.type['title-2'], color: t.colors.text, flex: 1, marginLeft: t.space[3] },
-  scroll: { padding: t.space[5], paddingBottom: t.space[12], maxWidth: 640, width: '100%', alignSelf: 'center' },
-  file: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space[4],
-    backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.lg,
-    padding: t.space[4],
-   boxShadow: t.shadows.card },
-  fileIcon: { width: 52, height: 60, borderRadius: t.radius.md, backgroundColor: t.colors.tint, alignItems: 'center', justifyContent: 'center' },
-  fileName: { ...t.type.subhead, color: t.colors.text },
-  fileMeta: { ...t.type.footnote, color: t.colors['text-subtle'], marginTop: 2 },
-  label: { ...t.type.eyebrow, color: t.colors['text-subtle'], marginTop: t.space[6], marginBottom: t.space[2] },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space[3],
-    backgroundColor: t.colors['surface-raised'],
-    borderRadius: t.radius.lg, borderWidth: 1.5, borderColor: t.colors.border,
-    padding: t.space[4], boxShadow: t.shadows.card
-  },
-  optionOn: { borderColor: t.colors.primary },
-  optionTitle: { ...t.type.subhead, color: t.colors.text },
-  optionDesc: { ...t.type.caption, color: t.colors['text-subtle'], marginTop: 2 },
-  note: { flexDirection: 'row', gap: t.space[3], backgroundColor: t.colors.tint, borderRadius: t.radius.md, padding: t.space[3], marginTop: t.space[5] },
-  noteText: { ...t.type.footnote, flex: 1, color: t.colors['on-tint'] },
-  primary: {
-    height: 54,
-    borderRadius: t.radius.md,
-    backgroundColor: t.colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: t.space[3],
-    marginTop: t.space[6],
-  },
-  primaryText: { ...t.type.subhead, color: t.colors['on-primary'] },
-}));

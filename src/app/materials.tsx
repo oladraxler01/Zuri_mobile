@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Layer, Mark, TextLink, Rows } from '@/components/layers';
 import { MaterialCard } from '@/components/materials/material-card';
+import { Choices } from '@/components/ui/choices';
 import { useAcademic } from '@/context/academic-context';
 import { useMaterials } from '@/context/materials-context';
-import { BottomSheet, Button, Chip, Skeleton, Text } from '@/theme';
+import { BottomSheet, Button, Skeleton, Text } from '@/theme';
 import { MATERIAL_CATEGORIES, type MaterialCategory } from '@/types/material';
 import { pickAndUploadMaterial } from '@/utils/pick-material';
-import { View } from 'react-native';
 
 /** Everything uploaded: pinned first, then newest. Filters are one tap away. */
 export default function MaterialsScreen() {
@@ -83,20 +83,5 @@ export default function MaterialsScreen() {
         <Choices label="Order" options={[{ key: 'new', label: 'Newest first' }, { key: 'name', label: 'A to Z' }]} value={byName ? 'name' : 'new'} onChange={(k) => setByName(k === 'name')} />
       </BottomSheet>
     </>
-  );
-}
-
-function Choices<K extends string | null>({ label, options, value, onChange }: { label: string; options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
-  return (
-    <View style={{ gap: 8 }}>
-      <Text variant="footnote" color="text-muted">
-        {label}
-      </Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {options.map((o) => (
-          <Chip key={String(o.key)} label={o.label} role="radio" selected={o.key === value} onPress={() => onChange(o.key)} />
-        ))}
-      </View>
-    </View>
   );
 }

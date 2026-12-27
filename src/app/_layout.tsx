@@ -131,7 +131,7 @@ function AppShell() {
         <Stack.Screen name="permissions/notifications" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="permissions/microphone" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="materials" options={{ animation: 'slide_from_right' }} />
-        <Stack.Screen name="material/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="material/[id]/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="material/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="assessment/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="assessment/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

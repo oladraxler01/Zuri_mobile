@@ -6,6 +6,7 @@ import { lectureTitle } from '@/components/lecture/lecture-card';
 import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { useSchoolWords } from '@/context/school-words-context';
+import { useFlag } from '@/services/feature-flags';
 import { BottomSheet, Button, Text } from '@/theme';
 import { meetingPlatform, openMeeting } from '@/utils/meeting-link';
 import { describeStart, nextOccurrence, upcomingClasses } from '@/utils/time';
@@ -16,6 +17,7 @@ export default function NextClassScreen() {
   const params = useLocalSearchParams<{ slotId?: string }>();
   const { state } = useAcademic();
   const { lectures } = useLectures();
+  const reminders = useFlag('proactive_worker');
   const [changing, setChanging] = useState(false);
 
   // Every 30 s, so the countdown stays right.
@@ -42,6 +44,8 @@ export default function NextClassScreen() {
   const last = lectures.filter((l) => l.courseId === slot.courseId && l.status === 'ready' && l.analysis).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   const gap = last?.analysis?.knowledgeGap;
   const online = slot.meetingUrl;
+  // Only the server's own reminders can follow a one-off change.
+  const canChange = reminders && !!slot.serverId;
 
   return (
     <>
@@ -70,7 +74,7 @@ export default function NextClassScreen() {
             {!!last.analysis?.questions.length && <Row icon="checkmark-circle-outline" title="Quick quiz" onPress={() => router.push(`/lecture/${last.id}/quiz` as Href)} />}
           </Rows>
         )}
-        <TextLink label="Cancelled or moved?" onPress={() => setChanging(true)} />
+        {canChange && <TextLink label="Cancelled or moved?" onPress={() => setChanging(true)} />}
       </Layer>
       <BottomSheet visible={changing} onDismiss={() => setChanging(false)} title="Cancelled or moved?" primary={{ label: 'Done', onPress: () => setChanging(false) }}>
         <ClassChangeCard slot={slot} course={course} date={occ.start} />
