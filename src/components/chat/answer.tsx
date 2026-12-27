@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
-import { Pressable, Share, View } from 'react-native';
+import React from 'react';
+import { Share, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import { Text, makeStyles, useTheme } from '@/theme';
+import { Row, Rows, TextLink, type IconName } from '@/components/layers';
+import { useSheet } from '@/components/layers/use-sheet';
+import { BottomSheet, Text, makeStyles, useTheme } from '@/theme';
 import { MarkdownText } from '@/components/markdown-text';
 import { PartnerWidget } from '@/components/partner-widget';
 import { ReportAnswer } from '@/components/report-answer';
-import { SourceCard } from '@/components/source-card';
 import type { ChatMessage } from '@/context/conversations-context';
 import type { SourceHit } from '@/utils/source-search';
 
@@ -33,40 +34,38 @@ export function QuestionBubble({ text }: { text: string }) {
   );
 }
 
+export interface FollowUp {
+  label: string;
+  icon: IconName;
+}
+
+/** How much of a passage the sources sheet shows before the tap that opens it. */
+const QUOTE = 160;
+
 /**
- * Zuri's answer (design system AnswerBubble, modern layout): full width, no bubble,
- * so long answers read like a page. Source chips under it open the exact spot;
- * "Show passages" expands the quotes. Actions: share, try again, report.
+ * Zuri's answer: full width, no bubble, so it reads like a page. Where it came from,
+ * and what else to do with it, each open as a sheet.
  */
 export function AnswerBlock({
   msg,
   streaming = false,
   onRetry,
+  followUps,
 }: {
   msg: Pick<ChatMessage, 'text' | 'sources' | 'widget' | 'citations' | 'failed' | 'stopped'>;
   streaming?: boolean;
   onRetry?: () => void;
+  /** Study moves offered under the latest answer. */
+  followUps?: { items: FollowUp[]; onAsk: (text: string) => void };
 }) {
   const styles = useStyles();
   const { colors, size } = useTheme();
-  const [showPassages, setShowPassages] = useState(false);
+  const [sheet, setSheet] = useSheet<'sources' | 'more'>();
+  const close = () => setSheet(null);
   const sources = msg.sources ?? [];
-
-  const share = () => {
-    Share.share({ message: msg.text }).catch(() => {});
-  };
 
   return (
     <View style={styles.answer}>
-      <View style={styles.byline}>
-        <View style={styles.mark}>
-          <Ionicons name="sparkles" size={12} color={colors['on-tint']} />
-        </View>
-        <Text variant="caption" color="text-muted">
-          Zuri
-        </Text>
-      </View>
-
       {msg.failed ? (
         <View style={styles.failed}>
           <Ionicons name="alert-circle-outline" size={size['icon-md']} color={colors.danger} />
@@ -90,83 +89,52 @@ export function AnswerBlock({
         </Text>
       )}
 
-      {sources.length > 0 && !streaming && (
-        <View style={styles.sources}>
-          <View style={styles.chips}>
-            {sources.map((s, i) => (
-              <Pressable
-                key={`${s.id}-${s.location}-${i}`}
-                onPress={() => openSource(s)}
-                style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
-                accessibilityRole="button"
-                accessibilityLabel={`Source ${i + 1}: ${s.title}, ${s.location}`}
-                hitSlop={{ top: 6, bottom: 6 }}
-              >
-                <Text variant="caption" color="on-tint" style={styles.chipNum}>
-                  {i + 1}
-                </Text>
-                <Ionicons
-                  name={s.kind === 'lecture' ? 'mic-outline' : s.kind === 'paper' ? 'library-outline' : 'document-text-outline'}
-                  size={size['icon-sm']}
-                  color={colors['on-tint']}
-                />
-                <Text variant="caption" color="on-tint" numberOfLines={1} style={styles.chipText}>
-                  {s.courseCode ? `${s.courseCode} · ` : ''}
-                  {s.location}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <Pressable
-            onPress={() => setShowPassages((v) => !v)}
-            style={styles.toggle}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: showPassages }}
-          >
-            <Text variant="caption" color="accent-text">
-              {showPassages ? 'Hide passages' : `Show the ${sources.length === 1 ? 'passage' : `${sources.length} passages`} Zuri used`}
-            </Text>
-            <Ionicons name={showPassages ? 'chevron-up' : 'chevron-down'} size={size['icon-sm']} color={colors['accent-text']} />
-          </Pressable>
-          {showPassages && sources.map((s, i) => <SourceCard key={`${s.id}-${s.location}-card-${i}`} hit={s} index={i} />)}
+      {!streaming && (
+        <View style={styles.actions}>
+          {sources.length > 0 && <TextLink label="Where this came from" onPress={() => setSheet('sources')} />}
+          {msg.failed && /sign in/i.test(msg.text) && <TextLink label="Sign in" onPress={() => router.push('/onboarding/sign-in' as Href)} />}
+          {onRetry && <TextLink label="Try again" onPress={onRetry} />}
+          {!msg.failed && <TextLink tone="text-muted" label="More" onPress={() => setSheet('more')} />}
         </View>
       )}
 
-      {!streaming && (
-        <View style={styles.actions}>
-          {msg.failed && /sign in/i.test(msg.text) && (
-            <Pressable
-              onPress={() => router.push('/onboarding/sign-in' as Href)}
-              style={styles.action}
-              accessibilityRole="button"
-              accessibilityLabel="Sign in"
-              hitSlop={8}
-            >
-              <Ionicons name="log-in-outline" size={size['icon-sm']} color={colors['accent-text']} />
-              <Text variant="caption" color="accent-text">
-                Sign in
-              </Text>
-            </Pressable>
-          )}
-          {onRetry && (
-            <Pressable onPress={onRetry} style={styles.action} accessibilityRole="button" accessibilityLabel="Try again" hitSlop={8}>
-              <Ionicons name="refresh" size={size['icon-sm']} color={colors['text-muted']} />
-              <Text variant="caption" color="text-muted">
-                Try again
-              </Text>
-            </Pressable>
-          )}
-          {!msg.failed && (
-            <Pressable onPress={share} style={styles.action} accessibilityRole="button" accessibilityLabel="Share or copy this answer" hitSlop={8}>
-              <Ionicons name="share-outline" size={size['icon-sm']} color={colors['text-muted']} />
-              <Text variant="caption" color="text-muted">
-                Share
-              </Text>
-            </Pressable>
-          )}
-          {!msg.failed && <ReportAnswer text={msg.text} surface="chat" />}
-        </View>
-      )}
+      <BottomSheet visible={sheet === 'sources'} onDismiss={close} title="Where this came from" primary={{ label: 'OK', onPress: close }}>
+        <Rows>
+          {sources.map((s, i) => (
+            <Row
+              key={`${s.id}-${s.location}-${i}`}
+              icon={s.kind === 'lecture' ? 'mic-outline' : s.kind === 'paper' ? 'library-outline' : 'document-text-outline'}
+              title={s.text.length > QUOTE ? `“${s.text.slice(0, QUOTE).trim()}…”` : `“${s.text}”`}
+              hint={[s.courseCode, s.title, s.location].filter(Boolean).join(' · ')}
+              accessibilityLabel={`Source ${i + 1}: ${s.title}, ${s.location}`}
+              onPress={() => {
+                close();
+                openSource(s);
+              }}
+            />
+          ))}
+        </Rows>
+      </BottomSheet>
+      <BottomSheet visible={sheet === 'more'} onDismiss={close} title="Want more?">
+        <Rows>
+          {followUps?.items.map((f) => (
+            <Row
+              key={f.label}
+              icon={f.icon}
+              title={f.label}
+              onPress={() => {
+                close();
+                followUps.onAsk(f.label);
+              }}
+            />
+          ))}
+          <Row icon="share-outline" title="Share" accessibilityLabel="Share or copy this answer" onPress={() => Share.share({ message: msg.text }).catch(() => {})} />
+        </Rows>
+        <ReportAnswer text={msg.text} surface="chat" />
+        <Text variant="footnote" color="text-muted">
+          Zuri can make mistakes. Check important facts.
+        </Text>
+      </BottomSheet>
     </View>
   );
 }
@@ -182,15 +150,6 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: t.space[3],
   },
   answer: { alignSelf: 'stretch', gap: t.space[3] },
-  byline: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
-  mark: {
-    width: 20,
-    height: 20,
-    borderRadius: t.radius.full,
-    backgroundColor: t.colors.tint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   body: { ...t.type.body, color: t.colors.text },
   failed: {
     flexDirection: 'row',
@@ -199,22 +158,5 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.md,
     padding: t.space[3],
   },
-  sources: { gap: t.space[2] },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.space[1],
-    maxWidth: '100%',
-    minHeight: 32,
-    backgroundColor: t.colors.tint,
-    borderRadius: t.radius.sm,
-    paddingHorizontal: t.space[2],
-  },
-  chipNum: { fontFamily: t.type.headline.fontFamily },
-  chipText: { flexShrink: 1 },
-  pressed: { opacity: 0.8 },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], alignSelf: 'flex-start', minHeight: 32 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: t.space[4], flexWrap: 'wrap' },
-  action: { flexDirection: 'row', alignItems: 'center', gap: t.space[1], minHeight: 32 },
+  actions: { flexDirection: 'row', alignItems: 'center', columnGap: t.space[5], flexWrap: 'wrap' },
 }));

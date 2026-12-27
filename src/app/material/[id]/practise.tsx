@@ -34,12 +34,16 @@ export default withMaterial(function MaterialPractiseScreen({ material: m }) {
   const [busy, setBusy] = useState<Mode | null>(null);
   const [failed, setFailed] = useState<{ mode: Mode; message: string } | null>(null);
   const [note, setNote] = useState('');
+  /** Which one the student is still waiting for: closing the wait means don't open it. */
+  const waiting = useRef<Mode | null>(null);
   const chosen = useRef(new Map<string, number>()); // question id → chosen option index
   const a = m.analysis;
   const title = a.title || 'Practice';
-  // What's on the phone now, not when this screen last drew: saving finishes later.
+  // Saving to the account finishes later: read the file as it is then, not as it was.
+  const latest = useRef(getMaterial);
+  latest.current = getMaterial;
   const save = (patch: Partial<MaterialAnalysis>) => {
-    const now = getMaterial(m.id)?.analysis ?? a;
+    const now = latest.current(m.id)?.analysis ?? a;
     updateMaterial(m.id, { analysis: { ...now, ...patch } });
   };
   const canMake = !!m.serverId && a.source === 'server';
@@ -48,6 +52,7 @@ export default withMaterial(function MaterialPractiseScreen({ material: m }) {
   const make = async (which: Mode) => {
     setFailed(null);
     setBusy(which);
+    waiting.current = which;
     try {
       if (which === 'quiz') {
         const questions = await generateMaterialQuiz(m.serverId!);
@@ -65,7 +70,7 @@ export default withMaterial(function MaterialPractiseScreen({ material: m }) {
       } else {
         save({ examQuestions: await generateMaterialExamQuestions(m.serverId!) });
       }
-      setMode(which);
+      if (waiting.current === which) setMode(which);
     } catch (e) {
       setFailed({ mode: which, message: e instanceof Error ? reword(e.message, words) : 'Something went wrong. Please try again.' });
     } finally {
@@ -109,7 +114,10 @@ export default withMaterial(function MaterialPractiseScreen({ material: m }) {
 
   if (busy) {
     return (
-      <Layer focus leave="close" onLeave={() => setBusy(null)}>
+      <Layer focus leave="close" onLeave={() => {
+          waiting.current = null;
+          setBusy(null);
+        }}>
         <Mark icon="time-outline" />
         <Statement>{WRITING[busy]}</Statement>
         <Text variant="title-2" color="text-muted">

@@ -63,7 +63,7 @@ const FOREST: Theme = {
     'surface-sunken': brand.pine,
     text: brand.paper,
     'text-muted': darkColors['text-muted'],
-    border: '#3d4a41',
+    border: darkColors['border-strong'],
     primary: brand.gold,
     'on-primary': brand.forest,
     'primary-pressed': brand['gold-deep'],
