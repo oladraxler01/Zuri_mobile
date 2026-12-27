@@ -3,6 +3,7 @@ import { Layer, Row, Rows } from '@/components/layers';
 import { useSheet } from '@/components/layers/use-sheet';
 import { PickSheet } from '@/components/ui/pick-sheet';
 import { useAcademic } from '@/context/academic-context';
+import { formatMinutes } from '@/utils/home-bento';
 import { useSession } from '@/context/session-context';
 import { completeGoal, createGoal, deleteGoal, listGoals } from '@/services/progress-api';
 import { BottomSheet, Button, Text, TextField } from '@/theme';
@@ -112,7 +113,7 @@ export default function GoalsScreen() {
         visible={sheet === 'hours'}
         title="Hours a week"
         note="Your plan spreads study time across the week."
-        options={hourOptions(p.weeklyStudyHours).map((h) => ({ key: h, label: `${h} hours, about ${Math.round((h * 60) / 7)} minutes a day` }))}
+        options={hourOptions(p.weeklyStudyHours).map((h) => ({ key: h, label: `${h} hours, about ${formatMinutes(Math.round((h * 60) / 7 / 5) * 5)} a day` }))}
         value={p.weeklyStudyHours}
         onPick={(weeklyStudyHours) => updatePreferences({ weeklyStudyHours })}
         onDismiss={close}

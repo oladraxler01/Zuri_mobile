@@ -114,7 +114,7 @@ export default function MonthScreen() {
 }
 
 const useStyles = makeStyles((t) => ({
-  month: { gap: t.space[2], maxWidth: 560 },
+  month: { gap: t.space[2] },
   week: { flexDirection: 'row' },
   name: { flex: 1, textAlign: 'center' },
   cell: { flex: 1, minHeight: 52, alignItems: 'center', gap: t.space[1] },

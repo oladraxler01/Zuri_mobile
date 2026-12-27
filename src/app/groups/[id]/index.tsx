@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
-import { Layer, TextLink } from '@/components/layers';
+import { Layer } from '@/components/layers';
 import { GroupFeed } from '@/components/sharing/group-feed';
 import { ShareSheet } from '@/components/sharing/share-sheet';
 import { useNetwork } from '@/context/network-context';
@@ -36,10 +36,9 @@ export default function GroupScreen() {
 
   return (
     <>
-      <Layer leave="back" leaveTo="/groups" label={group?.code} title="Posts" footer={<Button label="Share something" onPress={() => setSharing(true)} block />}>
+      <Layer leave="back" leaveTo="/groups" label={group?.code} title="Posts" actions={[{ icon: 'people-outline', label: 'Members', onPress: () => router.push(`/groups/${id}/members` as Href) }]} footer={<Button label="Share something" onPress={() => setSharing(true)} block />}>
         {!isOnline && <Text color="text-muted">You’re offline. These are the last saved posts.</Text>}
         <GroupFeed courseId={id} lecturer={group?.my_role === 'lecturer'} />
-        <TextLink label="Members" onPress={() => router.push(`/groups/${id}/members` as Href)} />
       </Layer>
       <ShareSheet
         visible={sharing}

@@ -30,7 +30,10 @@ export default function CompareScreen() {
         return (
           <>
             <Layer leave="back" leaveTo={`/scholar/project/${id}`} title="Compare">
-              <TextTabs options={ids.map((pid, i) => ({ key: String(i) as '0' | '1', label: papers.find((p) => p.id === pid) ? inText(papers.find((p) => p.id === pid)!).replace(/[()]/g, '') : `Paper ${i + 1}` }))} value={side} onChange={setSide} />
+              <TextTabs options={[
+                  { key: '0', label: 'First paper' },
+                  { key: '1', label: 'Second paper' },
+                ]} value={side} onChange={setSide} />
               <Text variant="headline">{paper.title}</Text>
               <Rows>
                 {facts.map((f) => (
