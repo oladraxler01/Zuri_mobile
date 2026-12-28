@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { prepareRecorder, releaseMicrophone } from '@/services/recording/background';
 import { setRecordingBusy } from '@/services/recording/busy';
 import { noteRecordingStarted } from '@/services/companion';
 import { useRouter, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
@@ -8,10 +9,10 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
   RecordingPresets,
-  setAudioModeAsync,
   getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
   type RecordingOptions,
+  type RecordingStatus,
 } from 'expo-audio';
 import { useAcademic, type CourseItem } from '@/context/academic-context';
 import { useSession } from '@/context/session-context';
@@ -70,11 +71,17 @@ export default function LectureRecordingScreen() {
         : LECTURE_RECORDING,
     []
   );
-  const recorder = useAudioRecorder(recordingOptions);
+  // The hook keeps the first listener it is given, so that one looks up the current handler.
+  const onRecorderStatus = useRef<(s: RecordingStatus) => void>(() => {});
+  const recorder = useAudioRecorder(recordingOptions, (s) => onRecorderStatus.current(s));
   const recState = useAudioRecorderState(recorder, 200);
   // Live transcription with the phone's speech recognition when available (the transcript
-  // appears as the lecturer speaks); otherwise the plain audio recorder above.
-  const [live] = useState(() => liveTranscriptionAvailable());
+  // appears as the lecturer speaks); otherwise the plain audio recorder above. Speech recognition
+  // stops when the phone locks, so "Record with the phone locked" (Settings) picks the recorder.
+  const [canGoLive] = useState(() => liveTranscriptionAvailable());
+  const live = canGoLive && !academicState.preferences.recordLocked;
+  /** The recorder is running in a way that survives a locked phone. */
+  const [background, setBackground] = useState(false);
 
   const [phase, setPhase] = useState<Phase>('checking');
   const [errorMsg, setErrorMsg] = useState('');
@@ -122,8 +129,8 @@ export default function LectureRecordingScreen() {
     return () => clearInterval(t);
   }, [live, phase, lt]);
 
-  // Keep the screen on while recording: a locked phone stops the live transcript.
-  const keepAwake = phase === 'recording' || phase === 'paused';
+  // Keep the screen on, unless the recording carries on with the phone locked.
+  const keepAwake = (phase === 'recording' || phase === 'paused') && !background;
   useEffect(() => {
     if (!keepAwake) return;
     activateKeepAwakeAsync('lecture-recording').catch(() => {});
@@ -190,6 +197,39 @@ export default function LectureRecordingScreen() {
     else setPhase(perm.canAskAgain === false ? 'denied' : 'needs-permission');
   };
 
+  /** Time recorded, without pauses. The recorder forgets its own length once something else stops it. */
+  const clock = useRef({ since: 0, before: 0 });
+  const recordedSeconds = () => (clock.current.before + (clock.current.since ? Date.now() - clock.current.since : 0)) / 1000;
+
+  // The recording ended without our Finish button: the notification's Stop, or the phone's audio system.
+  // What was recorded until then is saved, as if the student had finished it.
+  const stopping = useRef(false);
+  useEffect(() => {
+    onRecorderStatus.current = (s) => {
+      if (!s.isFinished || stopping.current || (phase !== 'recording' && phase !== 'paused')) return;
+      setSheet(null);
+      if (s.url) {
+        setFinalSeconds(recordedSeconds());
+        setRecordingUri(s.url);
+        setPhase('completed');
+        releaseMicrophone();
+      } else {
+        stop();
+      }
+    };
+  });
+
+  // iPhone stops the recorder for a phone call or Siri, and doesn't always start it again afterwards.
+  // Say so instead of showing "Recording" over a microphone that is off.
+  const [interrupted, setInterrupted] = useState(false);
+  const silent = !live && phase === 'recording' && !recState.isRecording;
+  useEffect(() => {
+    if (!silent) return setInterrupted(false);
+    // The state on screen is a moment behind the recorder, so give it time before saying anything.
+    const t = setTimeout(() => setInterrupted(!recorder.getStatus().isRecording), 1500);
+    return () => clearTimeout(t);
+  }, [silent, recorder]);
+
   const start = async () => {
     if (live) {
       try {
@@ -208,18 +248,9 @@ export default function LectureRecordingScreen() {
       return;
     }
     try {
-      // Foreground only. Background recording needs enableBackgroundRecording in app.json
-      // (and a Google Play declaration); asked for without it, Android refuses to record.
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      try {
-        await recorder.prepareToRecordAsync();
-      } catch (prepareError) {
-        // Some iPhones refuse the 16 kHz / 64 kbps voice format ("Failed to prepare recorder").
-        // Retry once with Expo's standard high-quality preset, which iOS always accepts.
-        console.warn('[recording] voice format refused, retrying with HIGH_QUALITY', prepareError);
-        await recorder.prepareToRecordAsync(RecordingPresets.HIGH_QUALITY);
-      }
+      setBackground(await prepareRecorder(recorder));
       recorder.record();
+      clock.current = { since: Date.now(), before: 0 };
       setPhase('recording');
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : 'The microphone could not be started.');
@@ -251,11 +282,15 @@ export default function LectureRecordingScreen() {
       }
       return;
     }
-    if (phase === 'recording') {
+    if (interrupted) {
+      recorder.record();
+    } else if (phase === 'recording') {
       recorder.pause();
+      clock.current = { since: 0, before: recordedSeconds() * 1000 };
       setPhase('paused');
     } else if (phase === 'paused') {
       recorder.record();
+      clock.current.since = Date.now();
       setPhase('recording');
     }
   };
@@ -267,16 +302,20 @@ export default function LectureRecordingScreen() {
       setPhase('completed');
       return;
     }
-    const seconds = recState.durationMillis / 1000;
+    // Straight from the recorder: the state on screen can be old just after unlocking the phone.
+    const seconds = recorder.getStatus().durationMillis / 1000 || recordedSeconds();
+    stopping.current = true;
     try {
       await recorder.stop();
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      await releaseMicrophone();
       setFinalSeconds(seconds);
       setRecordingUri(recorder.uri);
       setPhase('completed');
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : 'The recording could not be saved.');
       setPhase('error');
+    } finally {
+      stopping.current = false;
     }
   };
 
@@ -320,7 +359,7 @@ export default function LectureRecordingScreen() {
         files.push(...lt.audioFiles());
       } else {
         if (wasRunning) await recorder.stop().catch(() => {});
-        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+        await releaseMicrophone();
         files.push(recordingUri, recorder.uri);
       }
     } catch (e) {
@@ -401,7 +440,9 @@ export default function LectureRecordingScreen() {
         <RecordingNow
           code={courseName}
           seconds={live ? liveSeconds : recState.durationMillis / 1000}
-          paused={phase === 'paused'}
+          paused={phase === 'paused' || interrupted}
+          interrupted={interrupted}
+          background={background}
           levels={levels}
           live={live ? { text: lt.segments.slice(-40).map((x) => x.text).join(' '), interim: lt.interim, warning: lt.warning, missedSeconds: lt.missedSeconds } : undefined}
           onPause={togglePause}

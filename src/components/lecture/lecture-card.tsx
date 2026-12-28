@@ -21,7 +21,7 @@ export function lectureTitle(lecture: Lecture, words: SchoolWords): string {
 /** Only what the student has to know: nothing at all once the notes are ready and synced. */
 function statusLine(lecture: Lecture, sync: ReturnType<typeof useRecordingSync>): { text: string; tone: RowProps['hintTone'] } | null {
   if (lecture.status === 'failed') return { text: 'Needs attention', tone: 'danger' };
-  if (lecture.status === 'waiting') return { text: 'Waiting for internet', tone: 'text-muted' };
+  if (lecture.status === 'waiting') return { text: 'Waiting to upload', tone: 'text-muted' };
   if (lecture.status === 'uploading') return { text: `Uploading ${Math.round(Number(lecture.progress ?? 0) * 100)}%`, tone: 'warning' };
   if (lecture.status === 'processing') return { text: 'Making notes', tone: 'warning' };
   if (sync.state === 'uploading') return { text: `Syncing ${Math.round(sync.fraction * 100)}%`, tone: 'text-muted' };

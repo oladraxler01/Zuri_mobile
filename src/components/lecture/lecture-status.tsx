@@ -22,7 +22,7 @@ export function WorkingLayer({ lecture }: { lecture: Lecture }) {
   const steps: { icon: 'checkmark-circle-outline' | 'time-outline' | 'ellipse-outline'; title: string; hint?: string }[] = [
     { icon: 'checkmark-circle-outline', title: online ? 'Class ended' : 'Saved on your phone', hint: online ? undefined : formatDuration(lecture.durationSeconds) },
     ...(lecture.liveTranscript
-      ? [{ icon: 'checkmark-circle-outline' as const, title: 'Live text ready', hint: `${(spoken ?? 0).toLocaleString()} words` }]
+      ? [{ icon: 'checkmark-circle-outline' as const, title: lecture.transcribedByZuri ? 'Recording written out' : 'Live text ready', hint: `${(spoken ?? 0).toLocaleString()} words` }]
       : []),
     ...(online
       ? []
@@ -68,7 +68,7 @@ export function WaitingLayer({ lecture }: { lecture: Lecture }) {
       <Mark icon="cloud-offline-outline" />
       <Statement>Saved on your phone</Statement>
       <Text color="text-muted">
-        Your notes start by themselves when you’re back online.
+        Your notes start by themselves once the recording is on Zuri.
       </Text>
     </Layer>
   );

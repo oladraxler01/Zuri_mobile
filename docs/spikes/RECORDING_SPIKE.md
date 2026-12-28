@@ -2,6 +2,8 @@
 
 **Status:** code ready, device results pending · **Screen:** `/dev/spike-recording` (dev and preview builds) · **Code:** `src/services/recording/`
 
+> **Finding, 27 Dec 2026 (from reading the code, not from a phone test):** Approach A can't record with an Android phone locked. React Native stops JS timers when the app leaves the screen, so nothing rotates the recorder. Stopping it also ends the foreground service, and Android 14 and later don't let an app start a new microphone service from the background. Lectures are therefore recorded as **one unbroken file** (`src/services/recording/background.ts`). The price: if the phone kills Zuri mid-lecture, that file is lost. Approach B (a native recorder that switches files without stopping) is what fixes that. The phone test for the shipped recorder is `docs/store/LOCKED_RECORDING_TEST.md`.
+
 ## Why chunks
 
 Phase 4 records 1–3 hour lectures on phones that get locked, lose signal and run low on battery. One long file means a crash, a killed app or a dead battery loses the whole lecture. Instead the lecture is recorded as numbered 30–60 s chunks:

@@ -64,18 +64,19 @@ The app contains one subscription, Zuri Plus. On Android it is sold only through
 ### Account deletion
 In the app: Settings → Account → Delete account. If you pay through Google Play, the screen says to cancel the subscription first. What the person shared is deleted too. The server also deletes the Clerk sign-in record, if `CLERK_SECRET_KEY` is set on production (**UNKNOWN**). Server backups are kept for 7 days by default; the policy says up to 30 (how long any cloud copy is kept is **UNKNOWN**). Report emails already sent to support stay in that inbox until someone deletes them.
 
-### Permissions (builds made after 16 Dec 2026)
+### Permissions (1.4.0 and later)
 | Permission | Why |
 |---|---|
 | `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` | Recording lectures, playing them back |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Recording a lecture with the phone locked. Needs Play's declaration: `PLAY_FOREGROUND_SERVICE.md` |
 | `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED` | Reminders |
 | `com.android.vending.BILLING` | Zuri Plus |
 | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Network |
 | `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` | Android 12L and older only |
 
-`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` and `SYSTEM_ALERT_WINDOW` (draw over other apps) are gone from preview and production builds. Version 1.3.0 build 5 still has them, so **upload a newer build**. Google's own libraries (Firebase and others) can add a few more when the app is built: check the real list in App bundle explorer → Permissions.
+`FOREGROUND_SERVICE_MEDIA_PLAYBACK` and `SYSTEM_ALERT_WINDOW` (draw over other apps) are gone from preview and production builds. Version 1.3.0 build 5 still has them, so **upload a newer build**. Google's own libraries (Firebase and others) can add a few more when the app is built: check the real list in App bundle explorer → Permissions.
 
-Recording is foreground-only: the app keeps the screen on, and live transcription pauses if the student switches apps. Before adding screen-off recording, the server must be able to turn an audio file into notes; then set `enableBackgroundRecording` back on, and complete Play's foreground-service declaration with a video.
+Recording with live text needs Zuri open: the app keeps the screen on, and live text pauses if the student switches apps. Recording with the phone locked is a setting that is off at first (Settings → Recording). It records audio only, and the server makes the transcript afterwards. On Android phones without live text, every recording can carry on with the phone locked. Before 1.4.0 goes out, run `LOCKED_RECORDING_TEST.md` and submit `PLAY_FOREGROUND_SERVICE.md`.
 
 ## Apple: App Store Connect → App Privacy
 

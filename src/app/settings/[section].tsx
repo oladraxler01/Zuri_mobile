@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { UniversityAccountPanel } from '@/components/account/university-panel';
 import { Layer, Row, Rows, TextLink } from '@/components/layers';
@@ -92,6 +93,15 @@ function Recording() {
             value={p.keepAudio}
             onChange={(v) => updatePreferences({ keepAudio: v })}
           />
+          {Platform.OS !== 'web' && (
+            <SwitchRow
+              icon="lock-closed-outline"
+              title="Record with the phone locked"
+              hint="No live text. Zuri writes out the recording once it has uploaded"
+              value={!!p.recordLocked}
+              onChange={(v) => updatePreferences({ recordLocked: v })}
+            />
+          )}
           {backup && (
             <SwitchRow
               icon="wifi-outline"

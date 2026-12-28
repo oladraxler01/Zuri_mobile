@@ -60,7 +60,7 @@ export function ReadyToRecord({ code, title, onStart, onClose, onCourse, live }:
         {onCourse && <TextLink label={`Change ${words.course}`} onPress={onCourse} />}
       </Layer>
       <BottomSheet visible={learn} onDismiss={() => setLearn(false)} title="How recording works" primary={{ label: 'Got it', onPress: () => setLearn(false) }}>
-        <Text>{`Put your phone face up, near the ${words.teacher}, and keep Zuri open. It keeps the screen on while it records.`}</Text>
+        <Text>{`Put your phone face up, near the ${words.teacher}${live ? ', and keep Zuri open. It keeps the screen on while it records' : ''}.`}</Text>
         <Text>{live ? `Zuri writes down what it hears as the ${words.lecture} goes on. When you finish, it makes your notes from that.` : 'When you finish, Zuri writes out the recording and makes your notes.'}</Text>
         <Text>{`Let your ${words.teacher} know you’re recording.`}</Text>
       </BottomSheet>
@@ -110,6 +110,10 @@ interface RecordingNowProps {
   code: string;
   seconds: number;
   paused: boolean;
+  /** A call or another app took the microphone: shown as paused until the student resumes. */
+  interrupted?: boolean;
+  /** Recording carries on with the phone locked. */
+  background?: boolean;
   levels: number[];
   /** Missing when this device can't write live text. */
   live?: LiveText;
@@ -119,16 +123,20 @@ interface RecordingNowProps {
 }
 
 /** Recording: the time, the sound, and two buttons. Live text is one layer down. */
-export function RecordingNow({ code, seconds, paused, levels, live, onPause, onFinish, onCourse }: RecordingNowProps) {
+export function RecordingNow({ code, seconds, paused, interrupted, background, levels, live, onPause, onFinish, onCourse }: RecordingNowProps) {
   const styles = useStyles();
   const words = useSchoolWords();
   const [reading, setReading] = useState(false);
 
-  const status = paused
-    ? 'Nothing is being recorded'
-    : live?.missedSeconds
-      ? `Zuri missed ${formatDuration(live.missedSeconds)} while it was in the background`
-      : 'Keep Zuri open while it records';
+  const status = interrupted
+    ? 'A call or another app stopped the microphone'
+    : paused
+      ? 'Nothing is being recorded'
+      : live?.missedSeconds
+        ? `Zuri missed ${formatDuration(live.missedSeconds)} while it was in the background`
+        : background
+          ? 'You can lock your phone'
+          : 'Keep Zuri open while it records';
 
   if (reading && live) {
     return (
@@ -169,7 +177,7 @@ export function RecordingNow({ code, seconds, paused, levels, live, onPause, onF
       <Status paused={paused} label={`${paused ? 'Paused' : 'Recording'} · ${code}`} />
       <OneNumber value={formatClock(seconds)} label={status} />
       <Wave levels={levels} paused={paused} />
-      {live ? <TextLink label="See live text" onPress={() => setReading(true)} /> : <Text color="text-muted">Live text isn’t available here. Your audio is fine.</Text>}
+      {live ? <TextLink label="See live text" onPress={() => setReading(true)} /> : <Text color="text-muted">{background ? 'Zuri writes out the recording after you finish.' : 'Live text isn’t available here. Your audio is fine.'}</Text>}
       {onCourse && <TextLink tone="text-muted" label={`Change ${words.course}`} onPress={onCourse} />}
     </Layer>
   );

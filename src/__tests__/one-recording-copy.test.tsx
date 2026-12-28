@@ -2,7 +2,8 @@
 import React, { useEffect } from 'react';
 import { act, render } from '@testing-library/react-native';
 import { LecturesProvider, useLectures } from '@/context/lectures-context';
-import { processLecture } from '@/services/lecture-api';
+import { processLecture, processTranscript } from '@/services/lecture-api';
+import { recordingTranscript } from '@/services/recording-transcript';
 import type { Lecture } from '@/types/lecture';
 
 let mockFlag = true;
@@ -16,6 +17,7 @@ jest.mock('expo-file-system', () => ({ File: jest.fn(() => ({ exists: false })),
 jest.mock('@/services/feature-flags', () => ({ isOn: () => mockFlag, loadFlags: async () => ({}) }));
 jest.mock('@/services/recording-backup', () => ({ clearRemovals: jest.fn(), queueRemoval: jest.fn(), currentUri: (u: string) => u }));
 jest.mock('@/services/lecture-api', () => ({ ...jest.requireActual('@/services/api-client'), processLecture: jest.fn(), processTranscript: jest.fn() }));
+jest.mock('@/services/recording-transcript', () => ({ recordingTranscript: jest.fn() }));
 jest.mock('@/services/class-sessions-api', () => ({ deleteClassSession: jest.fn() }));
 jest.mock('@/services/notifications', () => ({ notifyLectureReady: jest.fn() }));
 jest.mock('@/context/network-context', () => ({ useNetwork: () => ({ isOnline: true }) }));
@@ -44,18 +46,68 @@ async function start(saved: Partial<Lecture>[] = []) {
 beforeEach(() => {
   mockFlag = true;
   (processLecture as jest.Mock).mockReset().mockReturnValue(new Promise(() => {}));
+  (processTranscript as jest.Mock).mockReset().mockResolvedValue({ notesPending: false });
+  (recordingTranscript as jest.Mock).mockReset();
 });
 
 const record = () =>
   act(async () => void (await api.saveRecording({ courseCode: 'CSC 301', courseTitle: '', durationSeconds: 60, recordingUri: 'file:///tmp/a.m4a' })));
 
-it('sends no study file, keeps the audio and says why there are no notes', async () => {
+it('sends no study file, keeps the audio and waits until the recording is on Zuri', async () => {
   await start();
   await record();
   await settle();
   expect(processLecture).not.toHaveBeenCalled();
-  expect(api.lectures[0]).toMatchObject({ status: 'failed', audioUri: 'file:///tmp/a.m4a' });
-  expect(api.lectures[0].error).toMatch(/transcribe/);
+  expect(recordingTranscript).not.toHaveBeenCalled();
+  expect(api.lectures[0]).toMatchObject({ status: 'waiting', audioUri: 'file:///tmp/a.m4a' });
+});
+
+describe('once the recording is on Zuri', () => {
+  const segments = [{ start: 1, end: 4, text: 'Merge sort splits the list in two.' }];
+  const synced = async (backup: Lecture['backup'] = { state: 'synced', id: 'pr_1' } as Lecture['backup']) => {
+    await start();
+    await record();
+    await settle();
+    await act(async () => api.updateLecture(api.lectures[0].id, { backup }));
+    await settle();
+  };
+
+  it('asks for the transcript and makes notes from it', async () => {
+    (recordingTranscript as jest.Mock).mockResolvedValue({ status: 'ready', segments });
+    await synced();
+    expect(recordingTranscript).toHaveBeenCalledTimes(1);
+    expect(recordingTranscript).toHaveBeenCalledWith(api.lectures[0].id, true);
+    expect(processTranscript).toHaveBeenCalledTimes(1);
+    expect(processLecture).not.toHaveBeenCalled();
+    expect(api.lectures[0]).toMatchObject({ status: 'ready', liveTranscript: segments, transcribedByZuri: true });
+  });
+
+  it('looks again, without asking again, until the transcript is there', async () => {
+    const timer = jest.spyOn(globalThis, 'setTimeout');
+    (recordingTranscript as jest.Mock).mockResolvedValueOnce({ status: 'processing' }).mockResolvedValue({ status: 'ready', segments });
+    await synced();
+    expect(api.lectures[0].status).toBe('processing');
+    const again = timer.mock.calls.filter((c) => c[1] === 30_000);
+    timer.mockRestore();
+    expect(again).toHaveLength(1);
+    await act(async () => (again[0][0] as () => void)());
+    await settle();
+    expect((recordingTranscript as jest.Mock).mock.calls.map((c) => c[1])).toEqual([true, false]);
+    expect(api.lectures[0].status).toBe('ready');
+  });
+
+  it('says why when there is no transcript, and keeps the audio', async () => {
+    (recordingTranscript as jest.Mock).mockResolvedValue({ status: 'failed', error: 'No speech was heard in this recording.' });
+    await synced();
+    expect(processTranscript).not.toHaveBeenCalled();
+    expect(api.lectures[0]).toMatchObject({ status: 'failed', error: 'No speech was heard in this recording.', audioUri: 'file:///tmp/a.m4a' });
+  });
+
+  it('says why when Zuri refused the recording', async () => {
+    await synced({ state: 'refused', error: 'This recording is too long.' } as Lecture['backup']);
+    expect(recordingTranscript).not.toHaveBeenCalled();
+    expect(api.lectures[0]).toMatchObject({ status: 'failed', error: 'This recording is too long.' });
+  });
 });
 
 it('works as before for accounts whose recordings are not kept on Zuri', async () => {
