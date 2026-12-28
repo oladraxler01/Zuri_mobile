@@ -4,10 +4,10 @@ import { CourseFormSheet } from '@/components/course/course-form-sheet';
 import { withCourse } from '@/components/course/with-course';
 import { Layer, Row, Rows, TextLink } from '@/components/layers';
 import { useSheet } from '@/components/layers/use-sheet';
-import { FEATURES } from '@/constants/features';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { usePlanner } from '@/context/planner-context';
+import { useClassmates } from '@/hooks/use-classmates';
 import { useMastery } from '@/hooks/use-mastery';
 import { BottomSheet, Button } from '@/theme';
 
@@ -23,6 +23,7 @@ export default withCourse(function CourseScreen({ course }) {
   const { materials } = useMaterials();
   const { assessments } = usePlanner();
   const topics = useMastery(course.id);
+  const classmates = useClassmates();
   const [sheet, setSheet] = useSheet<'more' | 'edit'>();
 
   const layer = tab ? TAB_LAYER[tab] : undefined;
@@ -69,7 +70,7 @@ export default withCourse(function CourseScreen({ course }) {
           <Row icon="sparkles-outline" title="Ask about this course" onPress={() => leave({ pathname: '/ask', params: { courseId: course.id } })} />
           <Row icon="calendar-outline" title="Class times" onPress={() => leave(`/course/${course.id}/times`)} />
           <Row icon="time-outline" title="Activity" onPress={() => leave(`/course/${course.id}/activity`)} />
-          {FEATURES.classmates && <Row icon="people-outline" title="Missed a class? Ask classmates" onPress={() => leave({ pathname: '/classmates/new', params: { courseId: course.id } })} />}
+          {classmates && <Row icon="people-outline" title="Missed a class? Ask classmates" onPress={() => leave({ pathname: '/classmates/new', params: { courseId: course.id } })} />}
           <Row icon="create-outline" title="Name and lecturer" hint={course.lecturer} onPress={() => setSheet('edit')} />
         </Rows>
       </BottomSheet>

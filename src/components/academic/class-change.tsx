@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Card, Chip, Text, TextField, makeStyles } from '@/theme';
-import { FEATURES } from '@/constants/features';
+import { useClassmates } from '@/hooks/use-classmates';
 import type { CourseItem, TimetableSlot } from '@/context/academic-context';
 import { useFlag } from '@/services/feature-flags';
 import { createTimetableException, deleteTimetableException } from '@/services/academic-api';
@@ -23,6 +23,7 @@ const plus2 = (t: string) => `${String((parseInt(t, 10) + 2) % 24).padStart(2, '
  */
 export function ClassChangeCard({ slot, course, date }: { slot: TimetableSlot; course?: CourseItem; date: Date }) {
   const styles = useStyles();
+  const classmates = useClassmates();
   const enabled = useFlag('proactive_worker') && !!slot.serverId;
   const [mode, setMode] = useState<'idle' | 'moving'>('idle');
   const [done, setDone] = useState<{ id: string; text: string } | null>(null);
@@ -121,7 +122,7 @@ export function ClassChangeCard({ slot, course, date }: { slot: TimetableSlot; c
             <Button size="sm" variant="secondary" icon="close-circle-outline" label="Cancelled" loading={busy} onPress={() => send('cancelled')} />
             <Button size="sm" variant="secondary" icon="swap-horizontal-outline" label="Moved" onPress={() => setMode('moving')} />
           </View>
-          {FEATURES.classmates && (
+          {classmates && (
             <Button
               size="sm"
               variant="text"

@@ -48,7 +48,7 @@ jest.mock('react-native-reanimated', () => ({
 jest.mock('@/hooks/use-zuri-fonts', () => ({ useZuriFonts: () => [true] }));
 jest.mock('react-native-keyboard-controller', () => jest.requireActual('react-native-keyboard-controller/jest'));
 jest.mock('@/components/ai-quota-note', () => ({ AIQuotaNote: () => null }));
-jest.mock('@/services/feature-flags', () => ({ useFlag: () => true }));
+jest.mock('@/services/feature-flags', () => ({ useFlag: () => true, loadFlags: async () => ({}) }));
 jest.mock('@/services/api-client', () => ({
   ...jest.requireActual('@/services/api-client'),
   apiRequest: jest.fn(() => Promise.resolve({})),

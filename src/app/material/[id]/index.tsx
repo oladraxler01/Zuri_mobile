@@ -251,7 +251,7 @@ function DetailsSheet({ m, onClose }: { m: Material; onClose: () => void }) {
         onChange={(id) => updateMaterial(m.id, { courseId: id, courseCode: state.courses.find((c) => c.id === id)?.code })}
       />
       <Choices label="Type" options={MATERIAL_CATEGORIES} value={m.category} onChange={(category) => updateMaterial(m.id, { category })} />
-      {FEATURES.classmates && (
+      {FEATURES.materialSharing && (
         <Choices
           label="Who can see it"
           options={[
