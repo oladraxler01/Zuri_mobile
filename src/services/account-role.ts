@@ -160,13 +160,22 @@ export function studentFirstRole(
   return open[0] ?? roleFromServer(user.role, memberships) ?? chosen ?? chooseRole(null, remembered);
 }
 
-/** studentFirstRole, asking the server. Never throws. */
-export async function lookUpStudentFirstRole(user: AuthUser, remembered: UserRole | null): Promise<UserRole | null> {
+/** studentFirstRole, asking the server. `sure` is false when the server couldn't be asked. Never throws. */
+async function askStudentFirstRole(user: AuthUser, remembered: UserRole | null): Promise<{ role: UserRole | null; sure: boolean }> {
+  let sure = true;
+  const failed = <T,>(instead: T) => () => {
+    sure = false;
+    return instead;
+  };
   const [memberships, access] = await Promise.all([
-    listMemberships().catch(() => [] as Membership[]),
-    refreshAccess().catch(() => null),
+    listMemberships().catch(failed([] as Membership[])),
+    refreshAccess().catch(failed(null)),
   ]);
-  return studentFirstRole(user, memberships, access, remembered);
+  return { role: studentFirstRole(user, memberships, access, remembered), sure };
+}
+
+export async function lookUpStudentFirstRole(user: AuthUser, remembered: UserRole | null): Promise<UserRole | null> {
+  return (await askStudentFirstRole(user, remembered)).role;
 }
 
 // ─── Remembered role per account (this phone only) ────────────────
@@ -200,6 +209,8 @@ export interface SignInDestination {
   /** Set this as the session role before going; null while onboarding is still needed. */
   role: UserRole | null;
   href: Href;
+  /** A student who has never been in: mark them set up, and show them round. */
+  isNew?: boolean;
 }
 
 /**
@@ -242,12 +253,17 @@ export async function destinationAfterSignIn(
   return { role, href: (role === 'lecturer' ? '/lecturer' : '/(tabs)') as Href };
 }
 
-/** After sign-in while only students can use Zuri: the student app, student set-up, or the locked page. */
+/**
+ * After sign-in while only students can use Zuri: the student app, or the locked page. A new
+ * account goes straight in; nothing about their school is asked until something needs it.
+ */
 async function studentOnlyDestination(user: AuthUser, opts: { freshStart: boolean; currentRole?: UserRole | null }): Promise<SignInDestination> {
   const remembered = opts.freshStart ? null : ((await rememberedRole(user.id).catch(() => null)) ?? opts.currentRole ?? null);
-  const role = await lookUpStudentFirstRole(user, remembered);
+  const { role, sure } = await askStudentFirstRole(user, remembered);
   // The root layout shows the locked page for these, whatever the address.
   if (isLockedRole(role)) return { role, href: '/' as Href };
   if (role && (remembered || user.onboarded_at)) return { role, href: ROLE_PATH.student };
-  return { role: null, href: '/onboarding/institution' as Href };
+  // Nobody is made a student on a guess: they may teach, and that would be saved on their account.
+  if (!role && !sure) return { role: null, href: '/onboarding/opening' as Href };
+  return { role: 'student', href: ROLE_PATH.student, isNew: true };
 }

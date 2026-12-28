@@ -28,6 +28,7 @@ export function StudentHome({
   data,
   greeting,
   unread,
+  firstTime,
   actions: a,
   onRefresh,
   notice,
@@ -35,6 +36,8 @@ export function StudentHome({
   data: BentoHomeData;
   greeting: string;
   unread: number;
+  /** Nothing recorded yet: the first lecture comes before the timetable. */
+  firstTime?: boolean;
   actions: HomeActions;
   onRefresh?: () => Promise<unknown>;
   /** Rare, server-sent: the plan message. */
@@ -66,7 +69,12 @@ export function StudentHome({
 
       <View style={wide ? styles.columns : styles.stack}>
         <View style={wide && styles.column}>
-          {!cls ? (
+          {!cls && firstTime ? (
+            <>
+              <Panel eyebrow="No lectures yet" title="Record your first one" note="Zuri turns it into notes you can study." action="Record a lecture" onPress={a.record} />
+              <Row icon="calendar-outline" title="Add your timetable" hint="See your next class and get reminders" onPress={a.addTimetable} />
+            </>
+          ) : !cls ? (
             <Panel eyebrow="Start here" title="Add your timetable" note="Zuri will show your next class and remind you." action="Add timetable" onPress={a.addTimetable} />
           ) : (
             <Panel

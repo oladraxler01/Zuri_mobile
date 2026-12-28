@@ -13,7 +13,7 @@ const go = (href: string, params?: Record<string, string>) => router.push((param
 export default function HomeScreen() {
   const { state } = useAcademic();
   const { unread } = useFeed();
-  const { data, now, firstName, ready } = useHomeData();
+  const { data, now, firstName, lectureCount, ready } = useHomeData();
   if (!ready) return <StudentHomeSkeleton />;
 
   return (
@@ -21,6 +21,7 @@ export default function HomeScreen() {
       data={data}
       greeting={firstName ? `${greetingFor(now)}, ${firstName}` : greetingFor(now)}
       unread={unread}
+      firstTime={!lectureCount}
       notice={<PlanMessageCard />}
       actions={{
         record: () => go('/lecture-recording', { quick: '1' }),

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { router, type Href } from 'expo-router';
 import { Layer, Row, Rows } from '@/components/layers';
 import { useSheet } from '@/components/layers/use-sheet';
 import { PickSheet } from '@/components/ui/pick-sheet';
@@ -59,6 +60,7 @@ export default function AcademicProfileScreen() {
             hint={!state.matricNumber ? undefined : state.verification === 'verified' ? 'Verified' : 'Not verified yet'}
             onPress={() => (state.matricNumber && state.verification !== 'verified' ? setSheet('verify') : edit('matric'))}
           />
+          <Row icon="location-outline" title={state.university || 'Add your university'} hint="University" onPress={() => router.push('/profile/university' as Href)} />
           <Row icon="school-outline" title={state.department || 'Add your department'} hint="Department" onPress={() => edit('department')} />
           <Row icon="business-outline" title={state.faculty || 'Choose your faculty'} hint="Faculty" onPress={() => setSheet('faculty')} />
           <Row icon="trending-up-outline" title={state.level ? levelLabel(state.level, state.university) : levels ? 'Choose your level' : 'Choose your year'} hint={levels ? 'Level' : 'Year'} onPress={() => setSheet('level')} />

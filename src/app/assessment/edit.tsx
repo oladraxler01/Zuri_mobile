@@ -5,6 +5,7 @@ import { useAcademic } from '@/context/academic-context';
 import { usePlanner, defaultSteps } from '@/context/planner-context';
 import { Choices } from '@/components/ui/choices';
 import { DateTimeField } from '@/components/ui/date-time-field';
+import { useOfferReminders } from '@/hooks/use-offer-reminders';
 import { ASSESSMENT_KINDS, type AssessmentKind } from '@/types/planner';
 import { resolveTypedCourse } from '@/utils/course-match';
 import { BottomSheet, Button, Text, TextField } from '@/theme';
@@ -52,6 +53,7 @@ export default function EditAssessmentScreen() {
     setError('');
   };
 
+  const offerReminders = useOfferReminders();
   const save = () => {
     const typed = courseId === NEW ? resolveTypedCourse(state.courses, newCode) : null;
     if (courseId === NEW ? !typed : !state.courses.some((c) => c.id === courseId)) return setError('Choose a course or type one.');
@@ -86,7 +88,7 @@ export default function EditAssessmentScreen() {
       leaveLayer('/(tabs)/plan');
     } else {
       const id = addAssessment(data);
-      router.replace(`/assessment/${id}` as Href);
+      offerReminders(`/assessment/${id}` as Href);
     }
   };
 

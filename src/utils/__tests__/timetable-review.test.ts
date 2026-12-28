@@ -3,6 +3,7 @@ import {
   dayFromNumber,
   dayToNumber,
   isStudentsRow,
+  levelsIn,
   parseClockTime,
   rowFromServer,
   rowProblem,
@@ -109,6 +110,12 @@ it('picks out the student’s own classes by level or course', () => {
   expect(isStudentsRow({ ...base, code: 'MTH 305', match: null }, '300L')).toBe(true);
   expect(isStudentsRow({ ...base, code: 'MTH 205', match: null }, '300L')).toBe(false);
   expect(isStudentsRow({ ...base, code: 'GST 101', match: { kind: 'enrolled', course_id: 'g', code: 'GST 101' } }, '300L')).toBe(true);
+});
+
+it('hides nothing until the level is known, and says which there are to choose from', () => {
+  const rows = ['MTH 305', 'CSC101', 'GST 112', 'Chapel'].map((code) => ({ ...base, code, match: null }));
+  expect(rows.every((r) => isStudentsRow(r, ''))).toBe(true);
+  expect(levelsIn(rows)).toEqual(['100L', '300L']);
 });
 
 it('knows which files the server reads', () => {

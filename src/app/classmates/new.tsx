@@ -41,7 +41,7 @@ export default function NewClassmateRequestScreen() {
   const [unavailable, setUnavailable] = useState(false);
 
   const course = state.courses.find((c) => c.id === courseId);
-  const profileMissing = !state.department.trim() || !state.level;
+  const profileMissing = !state.studentName.trim() || !state.department.trim() || !state.level;
 
   const send = async () => {
     if (busy) return;
@@ -93,7 +93,7 @@ export default function NewClassmateRequestScreen() {
   return (
     <ScreenShell back eyebrow="CLASSMATES" title="Ask for notes" edges={['top', 'bottom']}>
       {profileMissing && (
-        <Card eyebrow="ONE THING FIRST" body="Add your department and level so Zuri knows who your classmates are.">
+        <Card eyebrow="ONE THING FIRST" body="Add your name, department and level so Zuri knows who your classmates are, and they know who’s asking.">
           <Button size="sm" variant="secondary" label="Complete profile" onPress={() => router.push('/profile/academic' as Href)} />
         </Card>
       )}

@@ -4,7 +4,7 @@ import { ClassEditorSheet } from '@/components/academic/class-editor-sheet';
 import { Layer, leaveLayer, Mark, Row, Rows, Statement, TextLink } from '@/components/layers';
 import { useAcademic, type TimetableSlot } from '@/context/academic-context';
 import { Button, Text } from '@/theme';
-import { SETUP_STEPS, useFinishSetup } from '@/hooks/use-finish-setup';
+import { useOfferReminders } from '@/hooks/use-offer-reminders';
 import { parseTimeOfDay, shortTime } from '@/utils/time';
 import { findClashes } from '@/utils/timetable-import';
 
@@ -12,14 +12,13 @@ const DAYS: Record<TimetableSlot['day'], string> = { Mon: 'Monday', Tue: 'Tuesda
 
 /** Is this right? One line per day; a day opens its classes; a class opens to be fixed. */
 export default function TimetableReviewScreen() {
-  const { setup, message } = useLocalSearchParams<{ setup?: string; message?: string }>();
+  const { message } = useLocalSearchParams<{ message?: string }>();
   const { state } = useAcademic();
-  const finishSetup = useFinishSetup();
+  const offerReminders = useOfferReminders();
   const [day, setDay] = useState<TimetableSlot['day'] | null>(null);
   const [editing, setEditing] = useState<TimetableSlot | 'new' | null>(null);
-  const step = setup ? { at: 4, of: SETUP_STEPS } : undefined;
   const back = () => leaveLayer('/onboarding/student-timetable');
-  const done = () => (setup ? finishSetup() : router.replace('/(tabs)' as Href));
+  const done = () => offerReminders('/(tabs)' as Href);
 
   const clashes = findClashes(state.timetable);
   const clashing = new Set(clashes.flatMap(([a, b]) => [a.id, b.id]));
@@ -67,12 +66,10 @@ export default function TimetableReviewScreen() {
           focus
           leave="back"
           onLeave={back}
-          step={step}
           footer={
             <>
               <Button label="Add a class" onPress={() => setEditing('new')} block />
               <Button variant="secondary" label="Use a photo or PDF" onPress={back} block />
-              {!!setup && <TextLink center label="Do this later" onPress={done} />}
             </>
           }
         >
@@ -92,13 +89,12 @@ export default function TimetableReviewScreen() {
       <Layer
         leave="back"
         onLeave={back}
-        step={step}
         title="Is this right?"
         actions={[{ icon: 'add', label: 'Add a class', onPress: () => setEditing('new') }]}
         footer={
           <>
             <Button label="Looks right" onPress={done} block />
-            <TextLink center label="Use a different timetable" onPress={() => router.replace({ pathname: '/onboarding/student-timetable', params: setup ? { setup } : {} } as unknown as Href)} />
+            <TextLink center label="Use a different timetable" onPress={() => router.replace('/onboarding/student-timetable' as Href)} />
           </>
         }
       >

@@ -10,6 +10,7 @@ import InstitutionLayout from '@/app/institution/_layout';
 import LecturerLayout from '@/app/lecturer/_layout';
 import InstitutionSelectScreen from '@/app/onboarding/institution';
 import LecturerSetupScreen from '@/app/onboarding/lecturer-setup';
+import OpeningScreen from '@/app/onboarding/opening';
 import RoleSelectScreen from '@/app/onboarding/role-select';
 import ParentLayout from '@/app/parent/_layout';
 import TeachLayout from '@/app/teach/_layout';
@@ -55,6 +56,8 @@ jest.mock('@/services/feature-flags', () => ({ useFlag: () => false }));
 jest.mock('expo-notifications', () => ({ addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })) }));
 jest.mock('@/components/preview-banner', () => ({ PreviewBanner: () => null }));
 jest.mock('@/components/zuri-bottom-tab-bar', () => ({ ZuriBottomTabBar: () => null }));
+const mockTutorial = jest.fn();
+jest.mock('@/components/tutorial/tutorial-store', () => ({ requestTutorial: (id: string) => mockTutorial(id) }));
 jest.mock('@/components/tutorial/tutorial', () => ({ Tutorial: () => null, TutorialWhenDue: () => null }));
 jest.mock('@/components/bento', () => ({}));
 jest.mock('@/components/guardian-code', () => ({}));
@@ -141,14 +144,6 @@ describe('routes', () => {
 });
 
 describe('onboarding', () => {
-  it('goes from the university to the student profile, as a student', async () => {
-    await render(<InstitutionSelectScreen />);
-    await fireEvent.press(screen.getByLabelText(/^Veritas University/));
-    expect(mockAcademic.setAcademicInfo).toHaveBeenCalledWith({ university: 'Veritas University' });
-    expect(mockSession.setRole).toHaveBeenCalledWith('student');
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/onboarding/profile-setup', params: { university: 'Veritas University' } });
-  });
-
   it('asks for the role again with the switch off', async () => {
     FEATURES.studentOnlyLaunch = false;
     await render(<InstitutionSelectScreen />);
@@ -163,7 +158,7 @@ describe('onboarding', () => {
     await view.unmount();
     mockSession.user = user();
     await render(<RoleSelectScreen />);
-    expect(screen.getByText('go:/onboarding/institution')).toBeTruthy();
+    expect(screen.getByText('go:/')).toBeTruthy();
     expect(screen.queryByText('How will you use Zuri?')).toBeNull();
   });
 });
@@ -186,8 +181,8 @@ describe('which app an account opens', () => {
   });
 
   const go = (u: AuthUser, freshStart = false) => destinationAfterSignIn(u, { freshStart, lecturerSetUp: false });
-  it('sign-in: new account to student set-up, student to the app, lecturer to the locked page', async () => {
-    expect(await go(user())).toEqual({ role: null, href: '/onboarding/institution' });
+  it('sign-in: a new account and a returning student to the app, a lecturer to the locked page', async () => {
+    expect(await go(user())).toEqual({ role: 'student', href: '/(tabs)', isNew: true });
     expect(await go(user({ onboarded_at: '2026-12-01', onboarding_role: 'student' }), true)).toEqual({ role: 'student', href: '/(tabs)' });
     server([m('lecturer')]);
     expect(await go(user(), true)).toEqual({ role: 'lecturer', href: '/' });
@@ -212,6 +207,53 @@ describe('which app an account opens', () => {
     expect(mockSession.setRole).toHaveBeenCalledWith('institution');
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
     expect(writes()).toEqual([]);
+  });
+});
+
+describe('a new student goes straight in', () => {
+  const after = async (u: AuthUser) => {
+    let hook!: ReturnType<typeof useAfterSignIn>;
+    const Probe = () => {
+      hook = useAfterSignIn();
+      return null;
+    };
+    await render(<Probe />);
+    let opened: boolean | undefined;
+    await act(async () => {
+      opened = await hook(u, { freshStart: true });
+    });
+    return opened;
+  };
+
+  it('to Home, set up on the server, with the tutorial waiting', async () => {
+    expect(await after(user({ onboarded_at: null }))).toBe(true);
+    expect(mockSession.completeOnboarding).toHaveBeenCalledWith('student');
+    expect(mockTutorial).toHaveBeenCalledWith('u1');
+    expect(mockRouter.replace.mock.calls).toEqual([['/(tabs)']]);
+  });
+
+  it('but never on a guess: with no answer from the server nobody is made a student', async () => {
+    api.mockRejectedValue(new ApiError('network', 'Offline'));
+    expect(await after(user({ onboarded_at: null }))).toBe(false);
+    expect(mockSession.completeOnboarding).not.toHaveBeenCalled();
+    expect(mockTutorial).not.toHaveBeenCalled();
+    expect(mockRouter.replace).toHaveBeenCalledWith('/onboarding/opening');
+  });
+
+  it('a returning student doesn’t get the tutorial again', async () => {
+    expect(await after(user({ onboarded_at: '2026-12-01', onboarding_role: 'student' }))).toBe(true);
+    expect(mockTutorial).not.toHaveBeenCalled();
+    expect(mockSession.completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('someone who closed the app part-way is let in, or can try again', async () => {
+    mockSession.user = user({ onboarded_at: null });
+    api.mockRejectedValue(new ApiError('network', 'Offline'));
+    await render(<OpeningScreen />);
+    expect(await screen.findByText('Couldn’t reach Zuri')).toBeTruthy();
+    server([]);
+    await fireEvent.press(screen.getByText('Try again'));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenLastCalledWith('/(tabs)'));
   });
 });
 

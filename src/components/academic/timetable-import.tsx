@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, Platform, Pressable, Switch, TextInput, View 
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
+import { Choices } from '@/components/ui/choices';
 import { KeyboardSheet } from '@/components/ui/keyboard-sheet';
 import { useAcademic, type TimetableSlot } from '@/context/academic-context';
 import { currentUser } from '@/services/api-client';
@@ -23,6 +24,7 @@ import {
   REVIEW_DAYS,
   clock12,
   isStudentsRow,
+  levelsIn,
   matchedCourseId,
   parseClockTime,
   rowFromServer,
@@ -30,6 +32,7 @@ import {
   rowToConfirm,
   type ReviewRow,
 } from '@/utils/timetable-review';
+import { levelLabel, usesLevels } from '@/utils/study-year';
 import { Button, Chip, Text, TextField, makeStyles, useTheme } from '@/theme';
 
 /**
@@ -61,7 +64,7 @@ const nextKey = () => `local_${Date.now().toString(36)}_${localKey++}`;
 export function TimetableImport({ onSaved }: { onSaved: (message: string) => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
-  const { state, addCourse, setTimetableSlots, applyTimetableImport } = useAcademic();
+  const { state, setAcademicInfo, addCourse, setTimetableSlots, applyTimetableImport } = useAcademic();
 
   const [phase, setPhase] = useState<Phase>('pick');
   const [stage, setStage] = useState('');
@@ -80,15 +83,22 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
 
   // A department timetable lists every level: show the student's own classes first (BUG-003).
   const [otherLevels, setOtherLevels] = useState<ReviewRow[]>([]);
-  const showFound = (found: ReviewRow[]) => {
-    const mine = found.filter((r) => isStudentsRow(r, state.level));
+  const showFound = (found: ReviewRow[], level = state.level) => {
+    const mine = found.filter((r) => isStudentsRow(r, level));
     if (mine.length && mine.length < found.length) {
       setRows(mine);
-      setOtherLevels(found.filter((r) => !isStudentsRow(r, state.level)));
+      setOtherLevels(found.filter((r) => !isStudentsRow(r, level)));
     } else {
       setRows(found);
       setOtherLevels([]);
     }
+  };
+
+  // Never asked at sign-up: this is the moment it's useful, and only when there's more than one to choose from.
+  const levels = state.level ? [] : levelsIn(rows);
+  const chooseLevel = (level: string) => {
+    setAcademicInfo({ level });
+    showFound(rows, level);
   };
 
   const sorted = useMemo(() => sortRows(rows), [rows]);
@@ -325,6 +335,15 @@ export function TimetableImport({ onSaved }: { onSaved: (message: string) => voi
             aren’t yours.
           </Text>
         </View>
+
+        {levels.length > 1 && (
+          <Choices
+            label={`This timetable covers more than one ${usesLevels(state.university) ? 'level' : 'year'}. Which is yours?`}
+            options={levels.map((l) => ({ key: l, label: levelLabel(l, state.university) }))}
+            value={state.level}
+            onChange={chooseLevel}
+          />
+        )}
 
         {otherLevels.length > 0 ? (
           <View style={[styles.callout, styles.calloutInfo]}>

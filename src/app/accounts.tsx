@@ -100,7 +100,7 @@ function Accounts() {
       <ListTile index={2} title="Add another">
         <TileRow icon="people-outline" title="I’m a parent or guardian" meta="Link to a student with their code" onPress={() => router.push('/parent/link' as Href)} />
         {role !== 'student' && !rows.some((r) => r.role === 'student') && (
-          <TileRow icon="school-outline" title="I’m a student" meta={`Set up your ${words.courses} and timetable`} onPress={() => router.push('/onboarding/institution' as Href)} />
+          <TileRow icon="school-outline" title="I’m a student" meta="Your own notes, practice and reminders" onPress={() => open('student')} />
         )}
         <TileRow icon="business-outline" title="I help run a school" meta={`Your school’s administrator adds you by email${user?.email ? `: ${user.email}` : ''}`} />
       </ListTile>

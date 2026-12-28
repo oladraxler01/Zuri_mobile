@@ -37,5 +37,5 @@ export function useHomeData() {
       }),
     [state.courses, state.timetable, state.preferences?.weeklyStudyHours, lectures, materials, assessments, events, weakTopics, studyStats, now],
   );
-  return { data, now, firstName: state.studentName.trim().split(/\s+/)[0] ?? '', ready: hydrated && lecturesLoaded && plannerHydrated && progressLoaded };
+  return { data, now, lectureCount: lectures.length, firstName: state.studentName.trim().split(/\s+/)[0] ?? '', ready: hydrated && lecturesLoaded && plannerHydrated && progressLoaded };
 }
