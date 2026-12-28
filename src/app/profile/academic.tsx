@@ -5,6 +5,7 @@ import { PickSheet } from '@/components/ui/pick-sheet';
 import { FACULTY_OPTIONS } from '@/constants/course-catalogue';
 import { useAcademic } from '@/context/academic-context';
 import { BottomSheet, Text, TextField } from '@/theme';
+import { levelLabel, usesLevels } from '@/utils/study-year';
 import { looksLikeMatric } from '@/utils/validation';
 
 type Typed = 'name' | 'matric' | 'department';
@@ -23,6 +24,7 @@ export default function AcademicProfileScreen() {
   const [sheet, setSheet] = useSheet<Typed | Picked | 'verify'>();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const levels = usesLevels(state.university);
   const typed = sheet === 'name' || sheet === 'matric' || sheet === 'department' ? sheet : null;
   const close = () => setSheet(null);
 
@@ -59,7 +61,7 @@ export default function AcademicProfileScreen() {
           />
           <Row icon="school-outline" title={state.department || 'Add your department'} hint="Department" onPress={() => edit('department')} />
           <Row icon="business-outline" title={state.faculty || 'Choose your faculty'} hint="Faculty" onPress={() => setSheet('faculty')} />
-          <Row icon="trending-up-outline" title={state.level ? `${state.level.replace('L', '')} level` : 'Choose your level'} hint="Level" onPress={() => setSheet('level')} />
+          <Row icon="trending-up-outline" title={state.level ? levelLabel(state.level, state.university) : levels ? 'Choose your level' : 'Choose your year'} hint={levels ? 'Level' : 'Year'} onPress={() => setSheet('level')} />
           <Row icon="calendar-outline" title={state.semester || 'Choose the semester'} hint="Semester" onPress={() => setSheet('semester')} />
         </Rows>
       </Layer>
@@ -87,7 +89,7 @@ export default function AcademicProfileScreen() {
         <Text>Your university confirms this once it connects its records. You can use everything meanwhile.</Text>
       </BottomSheet>
       <PickSheet visible={sheet === 'faculty'} title="Your faculty" options={FACULTY_OPTIONS.map((f) => ({ key: f, label: f.replace('Faculty of ', '') }))} value={state.faculty} onPick={(faculty) => setAcademicInfo({ faculty })} onDismiss={close} />
-      <PickSheet visible={sheet === 'level'} title="Your level" options={LEVELS.map((l) => ({ key: l, label: `${l.replace('L', '')} level` }))} value={state.level} onPick={(level) => setAcademicInfo({ level })} onDismiss={close} />
+      <PickSheet visible={sheet === 'level'} title={levels ? 'Your level' : 'Your year'} options={LEVELS.map((l) => ({ key: l, label: levelLabel(l, state.university) }))} value={state.level} onPick={(level) => setAcademicInfo({ level })} onDismiss={close} />
       <PickSheet visible={sheet === 'semester'} title="Which semester?" options={same(SEMESTERS)} value={state.semester as string} onPick={(s) => setAcademicInfo({ semester: s as (typeof SEMESTERS)[number] })} onDismiss={close} />
     </>
   );

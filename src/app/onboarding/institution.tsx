@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { Linking } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { Layer, leaveLayer, Row, Rows, TextLink } from '@/components/layers';
+import { Layer, leaveLayer, Row, Rows } from '@/components/layers';
 import { FEATURES } from '@/constants/features';
-import { NIGERIAN_UNIVERSITIES, type University } from '@/constants/nigerian-universities';
+import { NIGERIAN_UNIVERSITIES } from '@/constants/nigerian-universities';
 import { useAcademic } from '@/context/academic-context';
 import { useSession } from '@/context/session-context';
 import { Text, TextField } from '@/theme';
@@ -12,9 +11,11 @@ import { SETUP_STEPS } from '@/hooks/use-finish-setup';
 /** Before searching, and at most this many after: a long list is what the box is for. */
 const SHOWN = 6;
 const FOUND = 20;
-const REQUEST = 'mailto:support@zurilearn.com?subject=Please%20add%20my%20university';
+/** The shortest and longest name that can be typed in: "MIT", and what the server keeps. */
+const MIN_NAME = 3;
+const MAX_NAME = 120;
 
-/** Where do you study? One tap chooses it and moves on. */
+/** Where do you study? One tap chooses it and moves on. Any university in the world can be typed in. */
 export default function UniversityScreen() {
   const { setAcademicInfo } = useAcademic();
   const { setRole } = useSession();
@@ -22,7 +23,10 @@ export default function UniversityScreen() {
   const q = query.trim().toLowerCase();
   const list = q ? NIGERIAN_UNIVERSITIES.filter((u) => `${u.name} ${u.location} ${u.state}`.toLowerCase().includes(q)).slice(0, FOUND) : NIGERIAN_UNIVERSITIES.slice(0, SHOWN);
 
-  const choose = (u: University) => {
+  const typed = query.trim().replace(/\s+/g, ' ');
+  const known = list.some((u) => u.name.toLowerCase() === typed.toLowerCase());
+
+  const choose = (u: { id: string; name: string }) => {
     setAcademicInfo({ university: u.name });
     if (FEATURES.studentOnlyLaunch) {
       // What choosing "Student" does on the role screen, which is skipped.
@@ -35,14 +39,14 @@ export default function UniversityScreen() {
 
   return (
     <Layer leave="back" onLeave={() => leaveLayer('/onboarding/welcome')} step={{ at: 1, of: SETUP_STEPS }} title="Where do you study?">
-      <TextField label="Search your university" value={query} onChangeText={setQuery} placeholder="Name, city or state" autoCorrect={false} />
+      <TextField label="Search your university" value={query} onChangeText={setQuery} placeholder="Type its name" autoCorrect={false} autoCapitalize="words" maxLength={MAX_NAME} />
       <Rows>
         {list.map((u) => (
           <Row key={u.id} icon="school-outline" title={u.name} hint={u.location} onPress={() => choose(u)} />
         ))}
+        {typed.length >= MIN_NAME && !known && <Row icon="add" title={`Use “${typed}”`} hint="Not in the list? Type its full name" onPress={() => choose({ id: 'other', name: typed })} />}
       </Rows>
-      {q.length > 0 && !list.length && <Text color="text-muted">{`Nothing matches “${query.trim()}”. Try the city or a shorter name.`}</Text>}
-      <TextLink label="Mine isn’t here" onPress={() => Linking.openURL(REQUEST).catch(() => {})} />
+      {!q && <Text color="text-muted">Zuri works at any university, in any country. If yours isn’t here, type its name.</Text>}
     </Layer>
   );
 }
