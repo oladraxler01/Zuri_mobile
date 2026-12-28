@@ -1,22 +1,36 @@
 import React, { useState } from 'react';
-import { View, Pressable } from 'react-native';
-import { router } from 'expo-router';
+import { Linking, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text, makeStyles, useTheme } from '@/theme';
 import type { ClassmateShare } from '@/services/classmates-api';
+import { sharedFileUrl } from '@/services/sharing-api';
 
 /**
  * What a classmate shared: a lecture summary (summary, key points, notes,
- * flashcards) or a processed material (title + summary, with "Ask Zuri about it").
+ * flashcards) or one of their files, to open.
  */
 export function SharedContent({ share }: { share: ClassmateShare }) {
   const styles = useStyles();
   const { colors, size } = useTheme();
   const [showCards, setShowCards] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState('');
   const c = share.content;
 
   if (share.share_type === 'material' && share.material) {
     const m = share.material;
+    const open = async () => {
+      if (opening) return;
+      setOpening(true);
+      setError('');
+      try {
+        await Linking.openURL(await sharedFileUrl(m.id));
+      } catch {
+        setError('That file didn’t open. Please try again.');
+      } finally {
+        setOpening(false);
+      }
+    };
     return (
       <View style={styles.wrap}>
         <View style={styles.row}>
@@ -31,15 +45,21 @@ export function SharedContent({ share }: { share: ClassmateShare }) {
           </Text>
         )}
         <Pressable
-          onPress={() => router.push({ pathname: '/ask', params: { q: `Explain the main ideas in "${m.title}"` } } as any)}
+          onPress={open}
           style={styles.link}
           accessibilityRole="button"
+          accessibilityState={{ busy: opening }}
         >
-          <Ionicons name="chatbubble-ellipses-outline" size={size['icon-sm']} color={colors['accent-text']} />
+          <Ionicons name="download-outline" size={size['icon-sm']} color={colors['accent-text']} />
           <Text variant="subhead" color="accent-text">
-            Ask Zuri about it
+            {opening ? 'Opening…' : 'Open the file'}
           </Text>
         </Pressable>
+        {!!error && (
+          <Text variant="footnote" color="danger" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        )}
       </View>
     );
   }

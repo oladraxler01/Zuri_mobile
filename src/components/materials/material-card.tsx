@@ -38,7 +38,7 @@ const STATUS: Partial<Record<Material['status'], { text: string; tone: RowProps[
 export function MaterialCard({ m, showCourse = true }: { m: Material; showCourse?: boolean }) {
   const status = STATUS[m.status];
   const title = m.analysis?.title || m.name;
-  const hint = [showCourse && m.courseCode, status?.text ?? categoryLabel(m.category), FEATURES.classmates && m.visibility === 'course' && 'shared'].filter(Boolean).join(' · ');
+  const hint = [showCourse && m.courseCode, status?.text ?? categoryLabel(m.category), FEATURES.materialSharing && m.visibility === 'course' && 'shared'].filter(Boolean).join(' · ');
   return (
     <Row
       icon={m.pinned ? 'bookmark' : m.status === 'failed' ? 'alert-circle-outline' : fileIcon(m)}

@@ -3,7 +3,7 @@ import type { Lecture } from '@/types/lecture';
 
 /**
  * "Ask classmates": request lecture notes or materials from students in the same
- * department and level (or course), and share yours. Spec: BACKEND_REQUESTS #25.
+ * department and level (or course), and share yours (backend migration 078).
  *
  *   POST   /classmates/requests                 create (5 a day)
  *   GET    /classmates/requests?scope=cohort|mine&status=open
@@ -14,8 +14,8 @@ import type { Lecture } from '@/types/lecture';
  *   GET    /classmates/shared                   shared with me
  *   GET/PUT /classmates/settings                { classmates_visible, notify_classmate_requests }
  *
- * Until the server has these routes, `ClassmatesUnavailable` is thrown and the
- * screens say sharing isn't switched on yet. Nothing is faked.
+ * All under /academic. When it's off on the server, `ClassmatesUnavailable` is thrown
+ * and the screens say so. Nothing is faked.
  */
 
 export class ClassmatesUnavailable extends Error {
@@ -33,6 +33,13 @@ export const KIND_LABEL: Record<RequestKind, string> = {
   other: 'Something else',
 };
 
+/** Only a first name: people here may not know each other. */
+export interface ClassmateCard {
+  user_id: string;
+  username: string | null;
+  first_name: string;
+}
+
 export interface ClassmateRequest {
   id: string;
   course_code: string;
@@ -42,7 +49,7 @@ export interface ClassmateRequest {
   topic?: string | null;
   message: string;
   status: 'open' | 'fulfilled' | 'closed';
-  requester: { first_name: string; department?: string; academic_level?: string };
+  requester: ClassmateCard & { department?: string | null; academic_level?: string | null };
   is_mine: boolean;
   share_count: number;
   i_shared: boolean;
@@ -65,7 +72,7 @@ export interface ClassmateShare {
   id: string;
   share_type: 'lecture_summary' | 'material';
   message?: string;
-  sharer: { first_name: string };
+  sharer: ClassmateCard;
   content?: SharedLectureContent | null;
   material?: { id: string; title: string; mime_type?: string; summary?: string } | null;
   thanked: boolean;
@@ -81,19 +88,16 @@ export interface ClassmateSettings {
 /** Calls a classmates route; a missing route (404/405 with no JSON error of ours) means "not built yet". */
 async function call<T>(path: string, opts: Parameters<typeof apiRequest>[1] = {}): Promise<T> {
   try {
-    return await apiRequest<T>(path, opts);
+    return await apiRequest<T>(`/academic${path}`, opts);
   } catch (e) {
     if (e instanceof ApiError && (e.status === 405 || (e.status === 404 && !/request|share|not found in/i.test(e.message)))) {
       throw new ClassmatesUnavailable();
     }
-    if (e instanceof ApiError && e.code === 'NO_COHORT') {
-      throw new ApiError('server', 'Add your department and level in your profile first, so Zuri knows who your classmates are.', {
+    if (e instanceof ApiError && e.body?.detail?.code === 'NO_COHORT') {
+      throw new ApiError('server', 'Add your school, department and level in your profile first, so Zuri knows who your classmates are.', {
         status: e.status,
-        code: e.code,
+        code: 'NO_COHORT',
       });
-    }
-    if (e instanceof ApiError && e.status === 429) {
-      throw new ApiError('server', 'You’ve asked 5 times today. You can ask again tomorrow.', { status: 429 });
     }
     throw e;
   }

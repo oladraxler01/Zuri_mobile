@@ -6,7 +6,7 @@ import { File, Paths } from 'expo-file-system';
 import { Layer, leaveLayer, Mark, Row, Rows, Statement, TextLink } from '@/components/layers';
 import { useSheet } from '@/components/layers/use-sheet';
 import { SwitchRow } from '@/components/ui/switch-row';
-import { FEATURES } from '@/constants/features';
+import { useClassmates } from '@/hooks/use-classmates';
 import { PRIVACY_URL, TERMS_URL } from '@/constants/legal';
 import { useAcademic } from '@/context/academic-context';
 import { useConversations } from '@/context/conversations-context';
@@ -26,6 +26,7 @@ export function Privacy() {
   const { state } = useAcademic();
   const { lectures } = useLectures();
   const { materials } = useMaterials();
+  const classmates = useClassmates();
   const { assessments } = usePlanner();
   const { events } = useProgress();
   const { conversations } = useConversations();
@@ -66,7 +67,7 @@ export function Privacy() {
         <Rows>
           <Row icon="document-text-outline" title="What Zuri stores" onPress={() => setSheet('stored')} />
           <Row icon="flash-outline" title="What Zuri remembers" onPress={() => router.push('/profile/knowledge' as Href)} />
-          {FEATURES.classmates && <Row icon="people-outline" title="Classmates" onPress={() => router.push('/settings/classmates' as Href)} />}
+          {classmates && <Row icon="people-outline" title="Classmates" onPress={() => router.push('/settings/classmates' as Href)} />}
           <Row icon="download-outline" title="Download my data" onPress={download} />
           <Row icon="trash-outline" title="Delete all my data" onPress={() => router.push('/settings/delete-data' as Href)} />
         </Rows>
