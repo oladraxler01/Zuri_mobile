@@ -138,6 +138,7 @@ jest.mock('@/services/api-client', () => ({
       return { institution_id: 'ALL', total_requests: 1, total_tokens: 1, total_cost_usd: 1, cache_hits: 0, cache_hit_rate: 0, estimated_avoided_tokens: 0 };
     if (path.startsWith('/academic/companion/school-report'))
       return { from: '2026-12-01', to: '2026-12-08', days: 7, activity: null, classes: [], topics: [], insights: [], note: '' };
+    if (path === '/academic/me/access') return { accounts: [], children: 0 };
     if (path === '/academic/school/people')
       return {
         people: [],
@@ -246,6 +247,7 @@ const SCREENS: Case[] = [
   ['revision', () => require('@/app/teach/revision/[id]').default, { id: 'new' }],
   ['teacher setup', () => require('@/app/onboarding/lecturer-setup').default],
   ['role select', () => require('@/app/onboarding/role-select').default],
+  ['switch account', () => require('@/app/accounts').default],
   ['groups', () => require('@/app/groups/index').default],
   ['one group', () => require('@/app/groups/[id]').default, { id: 'g1' }],
   ['recording', () => require('@/app/lecture-recording').default],
