@@ -1,7 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
-import { Layer, QuickActions, Row, Rows, TextLink } from '@/components/layers';
+import { Layer, QuickActions, Row, Rows } from '@/components/layers';
 import { useGrid } from '@/components/layers/use-grid';
+import { HomeCard, type HomeCardProps } from './home-card';
 import type { BentoHomeData } from '@/utils/home-bento';
 import { Button, makeStyles, Skeleton, Text } from '@/theme';
 
@@ -20,16 +21,18 @@ export interface HomeActions {
   addTimetable: () => void;
   openDue: (id: string) => void;
   openWeek: () => void;
+  openHistory: () => void;
 }
 
 /**
- * Home says three things: what you can do, what's on now, and what's due next.
- * Everything else (study time, streak, recap, weak topics) is one tap down, in "See your week".
+ * Home says what you can do, what's on now and what's due next, then one card with the
+ * student's own shortcuts. Streak, recap and weak topics are one tap down, in "Your week".
  */
 export function StudentHome({
   data,
   greeting,
   unread,
+  card,
   actions: a,
   onRefresh,
   notice,
@@ -37,6 +40,7 @@ export function StudentHome({
   data: BentoHomeData;
   greeting: string;
   unread: number;
+  card: Pick<HomeCardProps, 'shortcuts' | 'picked' | 'onPick' | 'lastOpened'>;
   actions: HomeActions;
   onRefresh?: () => Promise<unknown>;
   /** Rare, server-sent: the plan message. */
@@ -84,13 +88,13 @@ export function StudentHome({
             />
           )}
         </View>
-        <View style={wide && styles.column}>
+        <View style={[styles.stack, wide && styles.column]}>
           {due && (
             <Rows>
               <Row icon={due.icon} title={due.title} hint={due.when} hintTone={due.days < 0 ? 'danger' : 'text-muted'} onPress={() => a.openDue(due.id)} />
             </Rows>
           )}
-          {(cls || due) && <TextLink label="See your week" onPress={a.openWeek} />}
+          <HomeCard {...card} week={data.week} onWeek={a.openWeek} onHistory={a.openHistory} />
         </View>
       </View>
       {notice}

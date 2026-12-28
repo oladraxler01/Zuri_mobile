@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Layer, leaveLayer, Statement } from '@/components/layers';
 import { useLectures } from '@/context/lectures-context';
 import { useSchoolWords } from '@/context/school-words-context';
+import { useOpened } from '@/services/home-memory';
 import { Button } from '@/theme';
 import type { Lecture, LectureAnalysis } from '@/types/lecture';
 
@@ -14,6 +15,7 @@ export function withLecture(Screen: React.ComponentType<{ lecture: Ready }>) {
     const { id } = useLocalSearchParams<{ id: string }>();
     const { getLecture, loaded } = useLectures();
     const lecture = getLecture(id);
+    useOpened('lecture', lecture?.id);
     if (!loaded) return <Layer leave="back" />;
     if (!lecture?.analysis) return <LectureGone />;
     return <Screen lecture={lecture as Ready} />;

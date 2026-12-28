@@ -36,4 +36,6 @@ export const STORAGE_KEYS = {
   aiPermission: 'lexi.aiPermission.v1',
   /** The signed-in account's memberships, to pick its school's words offline. */
   schoolWords: 'lexi.schoolWords.v1',
+  /** What was opened last, and the shortcuts picked for Home. */
+  homeMemory: 'lexi.homeMemory.v1',
 } as const;
