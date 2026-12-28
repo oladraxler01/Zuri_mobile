@@ -50,7 +50,7 @@ export function StudentNav({ state, descriptors, emitter, navigateToTab }: Botto
           style={({ pressed }) => [wide ? styles.railItem : styles.barItem, wide && focused && styles.railOn, pressed && styles.pressed]}
         >
           <Ionicons name={focused ? icon.on : icon.off} size={size['icon-lg']} color={focused ? colors.text : colors['text-subtle']} />
-          <Text variant={wide ? 'headline' : 'caption'} color={focused ? 'text' : 'text-subtle'}>
+          <Text variant={wide ? 'headline' : 'caption'} oneLine={!wide} color={focused ? 'text' : 'text-subtle'}>
             {label}
           </Text>
         </Pressable>
