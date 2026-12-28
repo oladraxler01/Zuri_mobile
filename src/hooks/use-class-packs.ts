@@ -60,5 +60,5 @@ export function useClassPacks() {
   };
 
   const mine = data?.userId === userId ? data : null;
-  return { packs: mine?.packs ?? [], canApprove: !!mine?.canApprove, loading: !mine && !failed && isOnline, failed: failed && !mine, isOnline, busy, load, act };
+  return { packs: mine?.packs ?? [], canApprove: !!mine?.canApprove, loading: !!userId && !mine && !failed && isOnline, failed: failed && !mine, isOnline, busy, load, act };
 }
