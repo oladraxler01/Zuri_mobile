@@ -3,11 +3,13 @@ import { router, type Href } from 'expo-router';
 import { CourseFormSheet } from '@/components/course/course-form-sheet';
 import { Layer, Mark, Row, Rows } from '@/components/layers';
 import { useAcademic } from '@/context/academic-context';
+import { useSendCopy } from '@/hooks/use-send-copy';
 import { Button, Text } from '@/theme';
 
 /** Courses: names only. Everything about a course is inside it. */
 export default function CoursesScreen() {
   const { state } = useAcademic();
+  const sendCopy = useSendCopy();
   const [adding, setAdding] = useState(false);
   const open = (id: string) => router.push(`/course/${id}` as Href);
   const empty = !state.courses.length;
@@ -17,7 +19,14 @@ export default function CoursesScreen() {
       <Layer
         bottomEdge={false}
         title="Courses"
-        actions={empty ? undefined : [{ icon: 'add', label: 'Add a course', onPress: () => setAdding(true) }]}
+        actions={
+          empty
+            ? undefined
+            : [
+                ...(sendCopy ? [{ icon: 'share-outline' as const, label: 'Send my courses and times to classmates', onPress: sendCopy.everything }] : []),
+                { icon: 'add', label: 'Add a course', onPress: () => setAdding(true) },
+              ]
+        }
         footer={empty ? <Button label="Add a course" onPress={() => setAdding(true)} block /> : null}
       >
         {empty ? (

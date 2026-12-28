@@ -9,6 +9,7 @@ import { useMaterials } from '@/context/materials-context';
 import { usePlanner } from '@/context/planner-context';
 import { useClassmates } from '@/hooks/use-classmates';
 import { useMastery } from '@/hooks/use-mastery';
+import { useSendCopy } from '@/hooks/use-send-copy';
 import { BottomSheet, Button } from '@/theme';
 
 /** Older links name a tab: each one is its own layer now. */
@@ -24,6 +25,7 @@ export default withCourse(function CourseScreen({ course }) {
   const { assessments } = usePlanner();
   const topics = useMastery(course.id);
   const classmates = useClassmates();
+  const sendCopy = useSendCopy();
   const [sheet, setSheet] = useSheet<'more' | 'edit'>();
 
   const layer = tab ? TAB_LAYER[tab] : undefined;
@@ -71,6 +73,17 @@ export default withCourse(function CourseScreen({ course }) {
           <Row icon="calendar-outline" title="Class times" onPress={() => leave(`/course/${course.id}/times`)} />
           <Row icon="time-outline" title="Activity" onPress={() => leave(`/course/${course.id}/activity`)} />
           {classmates && <Row icon="people-outline" title="Missed a class? Ask classmates" onPress={() => leave({ pathname: '/classmates/new', params: { courseId: course.id } })} />}
+          {sendCopy && (
+            <Row
+              icon="share-outline"
+              title="Send it to classmates"
+              hint="Class times and deadlines, no typing"
+              onPress={() => {
+                setSheet(null);
+                sendCopy.course(course.id, course.code);
+              }}
+            />
+          )}
           <Row icon="create-outline" title="Name and lecturer" hint={course.lecturer} onPress={() => setSheet('edit')} />
         </Rows>
       </BottomSheet>
