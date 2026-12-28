@@ -12,6 +12,7 @@ import { useProgress } from '@/context/progress-context';
 import { loadCompanion, markSchoolAsked, useCompanion } from '@/services/companion';
 import { notificationsSupported, syncCompanionNotes, syncLectureReminders } from '@/services/notifications';
 import { useFlag } from '@/services/feature-flags';
+import { usePushReady } from '@/services/notification-api';
 import { saveAcademicProfile } from '@/services/academic-api';
 import { classesPaused, planCompanion } from '@/utils/companion';
 import { buildStudyPlan, localDateKey } from '@/utils/planner';
@@ -36,8 +37,10 @@ export function ReminderSync() {
   const studyHour = state.preferences.studyReminderHour ?? 19;
   const { assessments, hydrated: plannerReady } = usePlanner();
   // Phase 2: Zuri's server sends class reminders (at the profile's lead time, honouring
-  // quiet hours, cancellations and moves). Then the phone mustn't schedule its own too.
+  // quiet hours, cancellations and moves). Then the phone mustn't schedule its own too,
+  // unless the server can't reach it: then its own are the only ones.
   const serverReminders = useFlag('proactive_worker');
+  const pushReady = usePushReady();
   const companion = useCompanion();
   const { lectures, loaded: lecturesReady } = useLectures();
   const { events, loaded: eventsReady } = useProgress();
@@ -76,11 +79,12 @@ export function ReminderSync() {
   // On a break, strike or exams, weekly class reminders stop too.
   const onBreak = !!companion && classesPaused(companion, localDateKey(new Date()));
 
-  // Keep the server's reminder lead time in step with the app setting.
+  // Keep the server's reminder lead time in step with the app setting (0 = no reminders,
+  // also on a break: the server doesn't know about those).
   useEffect(() => {
     if (!serverReminders || !hydrated) return;
-    saveAcademicProfile({ reminder_lead_minutes: lectureReminders ? reminderLeadMinutes : 0 }).catch(() => {});
-  }, [serverReminders, hydrated, lectureReminders, reminderLeadMinutes]);
+    saveAcademicProfile({ reminder_lead_minutes: lectureReminders && !onBreak ? reminderLeadMinutes : 0 }).catch(() => {});
+  }, [serverReminders, hydrated, lectureReminders, reminderLeadMinutes, onBreak]);
 
   useEffect(() => {
     if (!hydrated || !plannerReady || !notificationsSupported) return;
@@ -88,7 +92,7 @@ export function ReminderSync() {
     // Wait for a pause so rapid edits (ticking steps) reschedule once.
     const timer = setTimeout(() => {
     syncLectureReminders({
-      enabled: student && lectureReminders && !serverReminders && !onBreak,
+      enabled: student && lectureReminders && !(serverReminders && pushReady) && !onBreak,
       leadMinutes: reminderLeadMinutes,
       timetable: state.timetable,
       courses: state.courses,
@@ -99,7 +103,7 @@ export function ReminderSync() {
     }).catch((e) => console.warn('Reminder sync failed', e));
     }, 800);
     return () => clearTimeout(timer);
-  }, [hydrated, plannerReady, role, lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, studyReminders, studyHour, weeklyStudyHours, state.timetable, state.courses, assessments, serverReminders, onBreak]);
+  }, [hydrated, plannerReady, role, lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, studyReminders, studyHour, weeklyStudyHours, state.timetable, state.courses, assessments, serverReminders, pushReady, onBreak]);
 
   useEffect(() => {
     if (!notificationsSupported) return;
