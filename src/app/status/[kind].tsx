@@ -1,8 +1,8 @@
 import React from 'react';
-import { Linking, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import Constants from 'expo-constants';
 import { Layer, leaveLayer, Statement, TextLink } from '@/components/layers';
+import { UpdateRequiredScreen } from '@/components/store-update';
 import { logout } from '@/services/auth-api';
 import { Button, Text } from '@/theme';
 
@@ -30,13 +30,9 @@ export default function StatusScreen() {
     );
   }
   if (kind === 'update-required') {
-    const update = () => {
-      if (Platform.OS === 'web') return window.location.reload();
-      const android = Constants.expoConfig?.android?.package ?? 'com.zurilearn.app';
-      Linking.openURL(Platform.OS === 'ios' ? 'itms-apps://apps.apple.com/search?term=Zuri' : `market://details?id=${android}`).catch(() => {});
-    };
+    if (Platform.OS !== 'web') return <UpdateRequiredScreen />;
     return (
-      <Layer focus footer={<Button label={Platform.OS === 'web' ? 'Reload' : 'Update'} onPress={update} block />}>
+      <Layer focus footer={<Button label="Reload" onPress={() => window.location.reload()} block />}>
         <Statement>Time for an update</Statement>
         <Text color="text-muted">It takes a minute. Nothing is lost.</Text>
       </Layer>

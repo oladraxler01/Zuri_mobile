@@ -28,6 +28,8 @@ import { OnlineClassSync } from '@/components/online-class-sync';
 import { OnboardingStatusSync } from '@/components/onboarding-status-sync';
 import { SyncBanner } from '@/components/states/sync-banner';
 import { UpdateBanner } from '@/components/update-banner';
+import { StoreUpdateSheet, UpdateRequiredScreen } from '@/components/store-update';
+import { useStorePrompt } from '@/services/store-update';
 import { AskFirstHost } from '@/components/ask-first-host';
 import { StateView } from '@/components/states/state-view';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -85,6 +87,8 @@ function AppShell() {
   const { colors } = useTheme();
   // Students only: every screen of a lecturer, school or parent account shows one page instead.
   const studentOnly = useStudentOnlyCheck();
+  // A version that's too old shows only the update page, modals included.
+  const mustUpdate = useStorePrompt() === 'required';
   const ready = (fontsLoaded || !!fontError) && session.hydrated && academic.hydrated;
 
   useEffect(() => {
@@ -103,7 +107,7 @@ function AppShell() {
     <View style={[styles.root, { backgroundColor: colors.surface }]}>
       <ShareQueueSync />
       <Stack
-        screenLayout={({ children }) => (studentOnly === 'open' ? <>{children}</> : <StudentOnlyScreen checking={studentOnly === 'checking'} />)}
+        screenLayout={({ children }) => (mustUpdate ? <UpdateRequiredScreen /> : studentOnly === 'open' ? <>{children}</> : <StudentOnlyScreen checking={studentOnly === 'checking'} />)}
         screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.surface } }}
       >
         <Stack.Screen name="index" />
@@ -170,6 +174,7 @@ function AppShell() {
       <RecordingSync />
       <OnboardingStatusSync />
       <UpdateBanner />
+      <StoreUpdateSheet />
       <AIPermission />
       <AskFirstHost />
     </View>
