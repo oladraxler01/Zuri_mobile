@@ -1,5 +1,6 @@
 import React from 'react';
 import { router, type Href } from 'expo-router';
+import { TextLink } from '@/components/layers';
 import { MenuLayer } from '@/components/menu-layer';
 import { useAcademic } from '@/context/academic-context';
 import { Text } from '@/theme';
@@ -22,7 +23,7 @@ export default function YouScreen() {
         { icon: 'diamond-outline', title: 'Your plan', hint: 'Free or Plus, and what you’ve used', href: '/billing' },
       ]}
     >
-      {!state.studentName && <Text color="text-muted">Add your name in Your school, Academic profile.</Text>}
+      {!state.studentName && <TextLink label="Add your name" onPress={() => router.push('/profile/academic' as Href)} />}
     </MenuLayer>
   );
 }

@@ -5,9 +5,8 @@ import { Layer, leaveLayer, Mark, Statement, TextLink } from '@/components/layer
 import { useAcademic } from '@/context/academic-context';
 import { getNotificationPermission, requestNotificationPermission, type NotificationPermission } from '@/services/notifications';
 import { Button, Text } from '@/theme';
-import { SETUP_STEPS } from '@/hooks/use-finish-setup';
 
-/** Reminders: one question, at the end of set-up (?next=) and from Settings when they're off. */
+/** Reminders: one question, after the first class or deadline is added (?next=) and from Settings when they're off. */
 export default function NotificationPermissionScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { state, updatePreferences } = useAcademic();
@@ -40,7 +39,6 @@ export default function NotificationPermissionScreen() {
   return (
     <Layer
       focus
-      step={next ? { at: 5, of: SETUP_STEPS } : undefined}
       footer={
         <>
           {!denied && <Button label="Turn on reminders" onPress={allow} block />}

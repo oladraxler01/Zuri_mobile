@@ -1,75 +1,71 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { Layer, leaveLayer, Mark, Statement, TextLink } from '@/components/layers';
-import { SAMPLE, STUDENT_TUTORIAL } from '@/components/tutorial/sample';
+import { Layer, leaveLayer, Statement, TextLink } from '@/components/layers';
+import { Rise } from '@/components/tutorial/motion';
+import { SCENES, type SceneKey } from '@/components/tutorial/sample';
+import { AskScene, NotesScene, PractiseScene, RecordScene, RemindScene, TurnScene, type SceneProps } from '@/components/tutorial/scenes';
 import { Button, makeStyles, Text } from '@/theme';
 
-const LISTEN_MS = 2500;
+const STAGE: Record<SceneKey, React.ComponentType<SceneProps>> = {
+  record: RecordScene,
+  notes: NotesScene,
+  ask: AskScene,
+  practise: PractiseScene,
+  remind: RemindScene,
+  turn: TurnScene,
+};
 
-/** Learn Zuri by doing it once, on a sample. Opens after set-up, and any time from Settings. */
+/**
+ * Learn Zuri by using it, on a made-up class: record, read the notes, ask, practise, get reminded.
+ * The student does each one; nothing moves on by itself. Opens by itself for a new account, and
+ * from Settings at any time.
+ */
 export default function TutorialScreen() {
+  const styles = useStyles();
   const [at, setAt] = useState(0);
-  const [listening, setListening] = useState(false);
-  const [asked, setAsked] = useState(false);
-  const page = STUDENT_TUTORIAL[at];
-  const last = at === STUDENT_TUTORIAL.length - 1;
+  const [done, setDone] = useState(false);
+  const scene = SCENES[at];
+  const Stage = STAGE[scene.key];
+  const last = at === SCENES.length - 1;
   const leave = () => leaveLayer('/(tabs)');
 
-  useEffect(() => {
-    if (!listening) return;
-    const t = setTimeout(() => {
-      setListening(false);
-      setAt(1);
-    }, LISTEN_MS);
-    return () => clearTimeout(t);
-  }, [listening]);
-
   const next = () => {
-    if (at === 0) return setListening(true);
-    if (at === 2 && !asked) return setAsked(true);
-    if (last) return router.replace('/onboarding/student-timetable' as Href);
+    setDone(false);
     setAt(at + 1);
   };
+  // Stopping the recording is the way on: the notes are what comes out of it.
+  const finish = () => (scene.key === 'record' ? next() : setDone(true));
 
   return (
     <Layer
       tone="forest"
-      focus
       leave="close"
       onLeave={leave}
-      step={{ at: at + 1, of: STUDENT_TUTORIAL.length }}
+      step={{ at: at + 1, of: SCENES.length }}
       footer={
-        <>
-          <Button label={at === 2 && asked ? 'Next' : page.action} loading={listening} onPress={next} block />
-          <TextLink center tone="text-muted" label={last ? 'Go to Home' : 'Skip'} onPress={leave} />
-        </>
+        last ? (
+          <>
+            <Button label="Record a lecture" onPress={() => router.replace({ pathname: '/lecture-recording', params: { quick: '1' } } as unknown as Href)} block />
+            <TextLink center tone="text-muted" label="Go to Home" onPress={leave} />
+          </>
+        ) : (
+          <View style={styles.foot}>{done ? <Button label="Next" onPress={next} block /> : <TextLink center tone="text-muted" label="Skip the tour" onPress={leave} />}</View>
+        )
       }
     >
-      <Mark icon={page.icon} />
-      <Statement>{listening ? 'Listening to a sample class…' : page.title}</Statement>
-      <Text color="text-muted">
-        {listening ? SAMPLE.heard : page.body}
-      </Text>
-      {at === 1 && <Sample label="Key idea 1" text={SAMPLE.idea} />}
-      {at === 2 && asked && <Sample label={SAMPLE.question} text={SAMPLE.answer} source={SAMPLE.source} />}
+      <Rise key={scene.key} style={styles.words}>
+        <Statement>{scene.title}</Statement>
+        <View accessibilityLiveRegion="polite">
+          <Text color="text-muted">{done && scene.after ? scene.after : scene.body}</Text>
+        </View>
+      </Rise>
+      <Stage key={`${scene.key}-stage`} onDone={finish} />
     </Layer>
   );
 }
 
-function Sample({ label, text, source }: { label: string; text: string; source?: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.sample} accessibilityLiveRegion="polite">
-      <Text variant="footnote" color="text-muted">
-        {label}
-      </Text>
-      <Text variant="title-2">{text}</Text>
-      {!!source && <Text variant="footnote" color="text-muted">{source}</Text>}
-    </View>
-  );
-}
-
 const useStyles = makeStyles((t) => ({
-  sample: { borderLeftWidth: 3, borderLeftColor: t.colors['accent-text'], paddingLeft: t.space[4], gap: t.space[1] },
+  words: { gap: t.space[2] },
+  foot: { minHeight: 52, justifyContent: 'center' },
 }));

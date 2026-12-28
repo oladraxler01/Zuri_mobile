@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { router, type Href } from 'expo-router';
 import { Layer, Mark, Statement } from '@/components/layers';
 import { Button, Text } from '@/theme';
 import { useSession } from '@/context/session-context';
@@ -66,7 +67,10 @@ export function UniversityAccountPanel() {
   };
 
   const needsJoin = !!user && memberships !== null && !!institutionId && (!mine || !mine.is_default);
-  const words = !user
+  const chosen = !!state.university.trim();
+  const words = !chosen
+    ? { title: 'Which university?', body: 'Choose yours, then you can connect your account to it.' }
+    : !user
     ? { title: 'Sign in first', body: 'Then you can connect your account to your university.' }
     : memberships === null
       ? { title: 'Checking…', body: '' }
@@ -81,8 +85,8 @@ export function UniversityAccountPanel() {
       focus
       leave="back"
       leaveTo="/you/school"
-      label={state.university}
-      footer={needsJoin ? <Button label={mine ? 'Make this my main university' : 'Connect'} loading={busy} onPress={connect} block /> : undefined}
+      label={state.university || undefined}
+      footer={!chosen ? <Button label="Choose your university" onPress={() => router.push('/profile/university' as Href)} block /> : needsJoin ? <Button label={mine ? 'Make this my main university' : 'Connect'} loading={busy} onPress={connect} block /> : undefined}
     >
       {mine && <Mark icon="checkmark" />}
       <Statement>{words.title}</Statement>

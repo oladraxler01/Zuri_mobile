@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { withoutOldDefaults } from '@/utils/old-defaults';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
 import { isBackendConfigured } from '@/services/api-config';
@@ -246,10 +247,11 @@ const initialState: StudentAcademicState = {
   goals: [],
   matricNumber: '',
   verification: 'unverified',
-  faculty: 'Faculty of Natural & Applied Sciences',
-  university: 'Veritas University',
-  department: 'Computer Science',
-  level: '200L',
+  // Blank until the student says: sign-up doesn't ask.
+  faculty: '',
+  university: '',
+  department: '',
+  level: '',
   semester: 'First Semester',
   courses: [],
   timetable: [],
@@ -350,7 +352,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         // (the built-in demo ones from older versions are dropped).
         setState({
           ...initialState,
-          ...saved,
+          ...withoutOldDefaults(saved),
           courses: (saved.courses ?? initialState.courses)
             .filter((c) => c.serverId || !isDemoCourse(c))
             .map((c) => (c.serverId || c.pendingSync !== undefined ? c : { ...c, pendingSync: true })),

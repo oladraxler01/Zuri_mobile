@@ -191,8 +191,15 @@ describe('profile: push', () => {
     expect(announceChange).not.toHaveBeenCalled();
   });
 
-  it('sends nothing before onboarding has a name', async () => {
-    await createProfileAdapter(memStore(local())).push({ key: PROFILE_KEY });
+  it('sends nothing until the student has said something, then only that', async () => {
+    const blank = { university: '', department: '', level: '' };
+    await createProfileAdapter(memStore(local(blank))).push({ key: PROFILE_KEY });
     expect(api).not.toHaveBeenCalled();
+    // A level chosen while adding a timetable is saved, name or no name.
+    api.mockResolvedValue({ data: serverUser });
+    await createProfileAdapter(memStore(local({ ...blank, level: '300L' }))).push({ key: PROFILE_KEY });
+    const [path, options] = api.mock.calls[0];
+    expect(path).toBe('/users/me');
+    expect(options.body).toEqual({ academic_level: '300L', timezone: expect.any(String) });
   });
 });

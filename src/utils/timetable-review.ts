@@ -106,12 +106,19 @@ export function rowToConfirm(r: ReviewRow): ConfirmClassInput {
   };
 }
 
+/** The levels a timetable covers ("100L", "300L"), from its course codes. */
+export function levelsIn(rows: ReviewRow[]): string[] {
+  const found = rows.map((r) => r.code.match(/([1-9])\d{2}/)?.[1]).filter((d): d is string => !!d);
+  return [...new Set(found)].sort().map((d) => `${d}00L`);
+}
+
 /**
  * A department timetable lists every level. A row is "theirs" when it's a course they
  * already take, or its number starts with their level (300L → CSC 3xx).
  */
 export function isStudentsRow(r: ReviewRow, level: string): boolean {
   if (r.match && (r.match.kind === 'enrolled' || r.match.kind === 'personal') && matchedCourseId(r)) return true;
+  if (!level) return true; // not known yet: hide nothing
   const digit = String(parseInt(level, 10) / 100);
   const num = r.code.match(/(\d{3})/)?.[1];
   return !!num && num.startsWith(digit);

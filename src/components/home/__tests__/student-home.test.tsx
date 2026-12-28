@@ -62,6 +62,16 @@ it('gives a new student one thing to do', async () => {
   expect(screen.queryByText('See your week')).toBeNull();
 });
 
+it('starts someone brand new with a lecture, and the timetable second', async () => {
+  const a = actions();
+  await render(<StudentHome data={{ ...data, nextClass: null, due: [] }} greeting="Morning" unread={0} firstTime actions={a} />);
+  expect(screen.getByText('No lectures yet')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Record a lecture'));
+  expect(a.record).toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('Add your timetable'));
+  expect(a.addTimetable).toHaveBeenCalled();
+});
+
 it('has a loading state', async () => {
   await render(<StudentHomeSkeleton />);
   expect(screen.getByLabelText('Loading your day')).toBeTruthy();

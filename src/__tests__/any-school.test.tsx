@@ -1,18 +1,17 @@
 /** Zuri is for students anywhere: any university can be typed in, and years are named the way it names them. */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import DepartmentScreen from '@/app/onboarding/department';
 import InstitutionSelectScreen from '@/app/onboarding/institution';
+import UniversityScreen from '@/app/profile/university';
 import { levelLabel } from '@/utils/study-year';
 
 const mockSet = jest.fn();
 const mockPush = jest.fn();
-let mockUniversity = 'University of Ghana';
 jest.mock('react-native-keyboard-controller', () => jest.requireActual('react-native-keyboard-controller/jest'));
 jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a), back: jest.fn(), replace: jest.fn(), canGoBack: () => true } }));
 jest.mock('@/context/session-context', () => ({ useSession: () => ({ setRole: jest.fn(), completeOnboarding: jest.fn() }) }));
 jest.mock('@/context/academic-context', () => ({
-  useAcademic: () => ({ state: { university: mockUniversity, department: '', level: '200L' }, setAcademicInfo: mockSet }),
+  useAcademic: () => ({ state: { university: '' }, setAcademicInfo: mockSet }),
 }));
 
 beforeEach(() => jest.clearAllMocks());
@@ -24,7 +23,7 @@ it('goes on with a university that isn’t in the list', async () => {
   await type('  University of   Ghana ');
   await fireEvent.press(screen.getByText('Use “University of Ghana”'));
   expect(mockSet).toHaveBeenCalledWith({ university: 'University of Ghana' });
-  expect(mockPush).toHaveBeenCalledWith({ pathname: '/onboarding/profile-setup', params: { university: 'University of Ghana' } });
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/onboarding/role-select', params: { universityId: 'other', universityName: 'University of Ghana' } });
 });
 
 it('doesn’t offer one that is listed, or a couple of letters', async () => {
@@ -36,16 +35,13 @@ it('doesn’t offer one that is listed, or a couple of letters', async () => {
   expect(screen.queryByText(/^Use “/)).toBeNull();
 });
 
-it('asks for the year outside Nigeria and the level inside it', async () => {
-  const view = await render(<DepartmentScreen />);
-  await fireEvent.press(screen.getByText('Year 3'));
-  await fireEvent.changeText(screen.getByLabelText('Department'), 'Law');
-  await fireEvent.press(screen.getByText('Continue'));
-  expect(mockSet).toHaveBeenCalledWith({ department: 'Law', level: '300L' });
-  await view.unmount();
-  mockUniversity = 'University of Lagos';
-  await render(<DepartmentScreen />);
-  expect(screen.getByText('300')).toBeTruthy();
-  expect(screen.queryByText('Year 3')).toBeNull();
-  expect([levelLabel('300L', 'University of Lagos'), levelLabel('300L', 'MIT')]).toEqual(['300 level', 'Year 3']);
+it('can be changed later from You', async () => {
+  await render(<UniversityScreen />);
+  await type('University of Ghana');
+  await fireEvent.press(screen.getByText('Use “University of Ghana”'));
+  expect(mockSet).toHaveBeenCalledWith({ university: 'University of Ghana' });
+});
+
+it('names the year the way the university does, and as a level until one is chosen', () => {
+  expect(['University of Lagos', 'MIT', ''].map((u) => levelLabel('300L', u))).toEqual(['300 level', 'Year 3', '300 level']);
 });

@@ -119,7 +119,7 @@ export function createProfileAdapter(store: Store<ProfileDetails>): AreaAdapter 
   const send = async () => {
     const p = store.get();
     const body = userBody(p);
-    if (!body.first_name) return; // nothing set up yet (onboarding not finished)
+    if (Object.keys(body).every((k) => k === 'timezone')) return; // nothing about them yet
     const res = await apiRequest<{ data?: AuthUser }>('/users/me', { method: 'PUT', body });
     const me = currentUser();
     if (res?.data && me && res.data.id === me.id) await updateStoredUser({ ...me, ...res.data });

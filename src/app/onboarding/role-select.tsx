@@ -6,6 +6,7 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { askFirst } from '@/services/ask-first';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
+import { requestTutorial } from '@/components/tutorial/tutorial-store';
 import { FEATURES } from '@/constants/features';
 import { useSession, ROLE_HOME } from '@/context/session-context';
 import { refreshAccess } from '@/services/access-api';
@@ -58,9 +59,8 @@ async function hasSchoolRole(userRole?: string | null): Promise<boolean> {
 }
 
 export default function RoleSelectScreen() {
-  const { user, role } = useSession();
-  // Students only: there is no role to choose. Someone still setting up goes to the step before.
-  if (FEATURES.studentOnlyLaunch) return <Redirect href={(user && !role ? '/onboarding/institution' : '/') as Href} />;
+  // Students only: there is no role to choose.
+  if (FEATURES.studentOnlyLaunch) return <Redirect href={'/' as Href} />;
   return <RoleSelectForm />;
 }
 
@@ -108,13 +108,9 @@ function RoleSelectForm() {
   const handleGetStarted = async () => {
     if (busy) return;
     if (selectedRole === 'student') {
-      setRole('student');
-      router.push({
-        pathname: '/onboarding/profile-setup',
-        params: {
-          university: params.universityName || 'Veritas University',
-        },
-      } as any);
+      completeOnboarding('student');
+      requestTutorial(user?.id);
+      router.replace(ROLE_HOME.student);
       return;
     }
 
