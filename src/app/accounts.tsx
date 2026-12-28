@@ -5,7 +5,9 @@ import { Chip, Skeleton, StateView } from '@/theme';
 import { ROLE_HOME, useSession, type UserRole } from '@/context/session-context';
 import { useInstitution } from '@/context/institution-context';
 import { useLecturer } from '@/context/lecturer-context';
+import { useSchoolWords } from '@/context/school-words-context';
 import { refreshAccess, roleLine, useAccess } from '@/services/access-api';
+import { capital } from '@/utils/school-words';
 
 const ICON: Record<UserRole, IconName> = {
   student: 'school-outline',
@@ -22,6 +24,7 @@ export default function AccountsScreen() {
   const { role, setRole, user } = useSession();
   const { institutionId, chooseSchool } = useInstitution();
   const lecturer = useLecturer();
+  const words = useSchoolWords();
   const access = useAccess();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
@@ -63,7 +66,7 @@ export default function AccountsScreen() {
   ];
   // The app that's open now is always listed, also when the server doesn't know it (a student with no school).
   if (role && !rows.some((r) => r.role === role))
-    rows.push({ key: role, role, school: undefined, title: role === 'institution' ? 'School' : role[0].toUpperCase() + role.slice(1), meta: 'On this phone' });
+    rows.push({ key: role, role, school: undefined, title: role === 'institution' ? 'School' : role === 'lecturer' ? capital(words.teacher) : role[0].toUpperCase() + role.slice(1), meta: 'On this phone' });
 
   return (
     <BentoScreen back title="Switch account" subtitle={user?.email} edges={['top', 'bottom']} onRefresh={load}>
@@ -90,7 +93,7 @@ export default function AccountsScreen() {
       <ListTile index={2} title="Add another">
         <TileRow icon="people-outline" title="I’m a parent or guardian" meta="Link to a student with their code" onPress={() => router.push('/parent/link' as Href)} />
         {role !== 'student' && !rows.some((r) => r.role === 'student') && (
-          <TileRow icon="school-outline" title="I’m a student" meta="Set up your courses and timetable" onPress={() => router.push('/onboarding/institution' as Href)} />
+          <TileRow icon="school-outline" title="I’m a student" meta={`Set up your ${words.courses} and timetable`} onPress={() => router.push('/onboarding/institution' as Href)} />
         )}
         <TileRow icon="business-outline" title="I help run a school" meta={`Your school’s administrator adds you by email${user?.email ? `: ${user.email}` : ''}`} />
       </ListTile>
