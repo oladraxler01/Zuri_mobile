@@ -94,6 +94,7 @@ export default function PlanScreen() {
               ))}
             </Rows>
             <MissingInfoPrompts />
+            <TextLink label="Edit timetable" onPress={() => router.push('/timetable' as Href)} />
             <TextLink label="See the month" onPress={() => router.push('/month' as Href)} />
           </>
         )}
