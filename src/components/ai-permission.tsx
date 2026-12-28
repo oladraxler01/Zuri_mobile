@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { PRIVACY_URL } from '@/constants/legal';
+import { isLockedRole } from '@/services/account-role';
 import { useSession } from '@/context/session-context';
 import { Button, Text, makeStyles } from '@/theme';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
@@ -37,8 +38,8 @@ export function AIPermission() {
     };
   }, [hydrated, id]);
 
-  // The parent app sends nothing to AI. Opening another app from it asks then.
-  if (!id || role === 'parent' || checked?.id !== id || checked.allowed) return null;
+  // The parent app sends nothing to AI, nor does the locked page. Opening another app asks then.
+  if (!id || role === 'parent' || isLockedRole(role) || checked?.id !== id || checked.allowed) return null;
 
   const allow = async () => {
     setChecked({ id, allowed: true });

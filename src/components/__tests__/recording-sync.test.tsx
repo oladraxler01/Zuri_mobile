@@ -16,6 +16,7 @@ const mockUpdate = jest.fn((id: string, patch: Partial<Lecture>) => {
 });
 const mockDrop = jest.fn();
 
+jest.mock('react-native-keyboard-controller', () => ({ KeyboardAwareScrollView: 'ScrollView' }));
 jest.mock('@/services/feature-flags', () => ({ useFlag: () => mockFlag }));
 jest.mock('@/context/network-context', () => ({ useNetwork: () => mockNet }));
 jest.mock('@/context/session-context', () => ({ useSession: () => ({ user: { id: 'u1' } }) }));

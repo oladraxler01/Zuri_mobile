@@ -13,6 +13,12 @@ import LinkChildScreen from '@/app/parent/link';
 import MyParentsScreen from '@/app/profile/parents';
 import { InstitutionProvider } from '@/context/institution-context';
 import { ApiError, apiRequest } from '@/services/api-client';
+import { FEATURES } from '@/constants/features';
+
+// Every app open, as before the student-only launch. The lock has its own tests (student-only-launch.test.tsx).
+beforeEach(() => {
+  FEATURES.studentOnlyLaunch = false;
+});
 
 jest.setTimeout(20_000);
 const mockSession = { user: { id: 'u1', email: 'me@x.edu', role: 'student' }, role: 'institution' as string | null, setRole: jest.fn(), completeOnboarding: jest.fn(), signOut: jest.fn() };
@@ -79,9 +85,9 @@ describe('the school home', () => {
   it('shows a head of department their own part and what needs them', async () => {
     await inSchool(<OverviewScreen />);
     await waitFor(() => expect(screen.getByText('1 person wants to teach here')).toBeTruthy());
-    expect(screen.getByText('HEAD OF DEPARTMENT · COMPUTING')).toBeTruthy();
+    expect(screen.getByText('Head of department · Computing')).toBeTruthy();
     expect(screen.getByLabelText('Students: 42')).toBeTruthy();
-    expect(screen.getByText('YOUR DEPARTMENTS')).toBeTruthy();
+    expect(screen.getByText('Your departments')).toBeTruthy();
     expect(screen.queryByText('Roles')).toBeNull(); // not theirs to give
     expect(screen.queryByText('Activity log')).toBeNull();
   });

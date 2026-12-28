@@ -7,6 +7,12 @@ import { act, render, screen } from '@testing-library/react-native';
 import { SchoolWordsContext } from '@/context/school-words-context';
 import { schoolWords, type SchoolKind } from '@/utils/school-words';
 import type { Lecture } from '@/types/lecture';
+import { FEATURES } from '@/constants/features';
+
+// Every app open, as before the student-only launch. The lock has its own tests (student-only-launch.test.tsx).
+beforeEach(() => {
+  FEATURES.studentOnlyLaunch = false;
+});
 
 let mockParams: Record<string, string> = {};
 let mockEmpty = false;

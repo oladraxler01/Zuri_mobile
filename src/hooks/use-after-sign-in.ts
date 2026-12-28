@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import type { AuthUser } from '@/services/api-client';
+import { FEATURES } from '@/constants/features';
 import { destinationAfterSignIn } from '@/services/account-role';
 import { flushOnboarding, healOnboarding } from '@/services/onboarding-sync';
 import { useSession } from '@/context/session-context';
@@ -15,12 +16,13 @@ export function useAfterSignIn() {
   const lecturer = useLecturer();
 
   return async (user: AuthUser, opts: { freshStart: boolean; isNewUser?: boolean }) => {
-    if (opts.isNewUser) {
+    // Students only: a new account can already be on a school's list, so it's looked up like any other.
+    if (opts.isNewUser && !FEATURES.studentOnlyLaunch) {
       router.replace('/onboarding/institution' as Href);
       return;
     }
     const dest = await destinationAfterSignIn(user, {
-      freshStart: opts.freshStart,
+      freshStart: opts.freshStart || !!opts.isNewUser,
       lecturerSetUp: lecturer.profile.onboarded,
       currentRole: role,
     });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, Alert } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
+import { askFirst } from '@/services/ask-first';
 import { useInstitution } from '@/context/institution-context';
 import { ScreenShell, Panel, Grid, StatTile, Divider, StatusBadge } from '@/components/dashboard';
 import { EmptyState } from '@/components/states/state-view';
@@ -29,7 +30,7 @@ export default function LecturerOverviewScreen() {
     try {
       await setVerified(userId, on);
     } catch (e: any) {
-      Alert.alert('Could not update', reword(e?.message || 'Please try again.', words));
+      askFirst('Could not update', reword(e?.message || 'Please try again.', words));
     } finally {
       setBusy(null);
     }
@@ -40,7 +41,7 @@ export default function LecturerOverviewScreen() {
     try {
       await decideRequest(userId, approve);
     } catch (e: any) {
-      Alert.alert('Could not update', reword(e?.message || 'Please try again.', words));
+      askFirst('Could not update', reword(e?.message || 'Please try again.', words));
     } finally {
       setBusy(null);
     }

@@ -36,7 +36,7 @@
 | 4 | Pull down the notifications: "Recording audio" with **Stop** | The user can see it and stop it |
 | 5 | Press the power button. Wait 5 seconds with the phone locked, and keep speaking | Why the permission is needed |
 | 6 | Unlock. The timer has carried on | It recorded while locked |
-| 7 | Tap **Stop**, then **Save & process** | The user ends it |
+| 7 | Tap **Finish**, then **Finish and make notes** | The user ends it |
 | 8 | The notification is gone | Nothing keeps running |
 
 ## Before you submit

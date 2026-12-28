@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiError, apiRequest, currentUser, updateStoredUser, type AuthUser } from '@/services/api-client';
-import { ONBOARDING_ROLES as ROLES, roleForOnboardedUser, roleFromAccess } from '@/services/account-role';
+import { ONBOARDING_ROLES as ROLES, isLockedRole, lookUpStudentFirstRole, rememberedRole, roleForOnboardedUser, roleFromAccess } from '@/services/account-role';
+import { FEATURES } from '@/constants/features';
 import { refreshAccess } from '@/services/access-api';
 import { listMemberships, type Membership } from '@/services/membership-api';
 import type { UserRole } from '@/context/session-context';
@@ -52,7 +53,8 @@ export function flushOnboarding(): Promise<void> {
     const user = currentUser();
     if (!user) return;
     const role = await pendingRole(user.id);
-    if (!role) return;
+    // A locked role is never written to the server; the save waits until its app opens.
+    if (!role || isLockedRole(role)) return;
     try {
       const res = await apiRequest<{ data?: AuthUser }>('/users/me/onboarding', { method: 'PUT', body: { role } });
       // Signed out or switched account meanwhile: the flag stays for that account.
@@ -86,7 +88,7 @@ export async function markOnboarded(userId: string | undefined, role: UserRole):
  * finished (accounts set up before this change). Send the PUT once.
  */
 export async function healOnboarding(user: AuthUser | null, localRole: UserRole | null): Promise<void> {
-  if (!user || !localRole) return;
+  if (!user || !localRole || isLockedRole(localRole)) return;
   if (user.onboarded_at !== null) return; // finished on the server, or an older server (undefined)
   if (await pendingRole(user.id)) return flushOnboarding();
   await markOnboarded(user.id, localRole);
@@ -114,11 +116,17 @@ export async function onboardingAtStart(localRole: UserRole | null): Promise<Use
     // offline: decide from the saved copy
   }
   if (!localRole) {
-    const role = await serverOnboardedRole(user);
+    const role = FEATURES.studentOnlyLaunch ? await studentOnlyAtStart(user) : await serverOnboardedRole(user);
     flushOnboarding();
     return role;
   }
   await healOnboarding(user, localRole);
   await flushOnboarding();
   return null;
+}
+
+/** Students only: a lecturer, school or parent account is locked even before it finished onboarding. */
+async function studentOnlyAtStart(user: AuthUser): Promise<UserRole | null> {
+  const role = await lookUpStudentFirstRole(user, await rememberedRole(user.id).catch(() => null));
+  return role === 'student' && !user.onboarded_at ? null : role;
 }

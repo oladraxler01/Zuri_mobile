@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
-import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, Text, TextField, makeStyles, useTheme } from '@/theme';
-import { ScreenShell } from '@/components/dashboard';
+import { router, type Href } from 'expo-router';
+import { Layer, Mark, Statement, TextLink } from '@/components/layers';
+import { Button, Text, TextField } from '@/theme';
 import { schoolEmailError, sendSchoolEmailCode, verifySchoolEmail } from '@/services/billing-api';
 
 /**
@@ -13,8 +11,6 @@ import { schoolEmailError, sendSchoolEmailCode, verifySchoolEmail } from '@/serv
  * account already used the school email, its notes and recordings move into this one.
  */
 export default function SchoolEmailScreen() {
-  const styles = useStyles();
-  const { colors, size } = useTheme();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -52,78 +48,59 @@ export default function SchoolEmailScreen() {
     }
   };
 
+  if (done) {
+    return (
+      <Layer focus leave="close" leaveTo="/billing" footer={<Button label="Done" onPress={() => router.replace('/billing' as Href)} block />}>
+        <Mark icon="checkmark" />
+        <Statement>Your university’s Zuri Plus is on</Statement>
+        <Text color="text-muted">
+          {done.merged ? 'We also moved the notes, recordings and chats from your school-email account into this one.' : 'It stays on for as long as your university’s plan runs.'}
+        </Text>
+      </Layer>
+    );
+  }
+  if (sentTo) {
+    return (
+      <Layer
+        leave="back"
+        onLeave={() => setSentTo(null)}
+        title="Enter the code"
+        footer={
+          <>
+            <Button label="Confirm" onPress={verify} loading={busy} disabled={code.length < 6} block />
+            <TextLink center label="Send a new code" onPress={send} />
+          </>
+        }
+      >
+        <TextField
+          label="6-digit code"
+          help={`Sent to ${sentTo}. It lasts 15 minutes.`}
+          error={error || undefined}
+          value={code}
+          onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
+          keyboardType="number-pad"
+          textContentType="oneTimeCode"
+          autoComplete="one-time-code"
+          editable={!busy}
+        />
+      </Layer>
+    );
+  }
   return (
-    <ScreenShell back eyebrow="YOUR PLAN" title="School email" edges={['top', 'bottom']}>
-      {done ? (
-        <Card>
-          <View style={styles.row}>
-            <Ionicons name="checkmark-circle" size={size['icon-lg']} color={colors.success} />
-            <Text variant="headline" style={styles.flex}>
-              Your university’s Zuri Plus is on
-            </Text>
-          </View>
-          <Text variant="callout" color="text-muted">
-            {done.merged
-              ? 'We also moved the notes, recordings and chats from your school-email account into this one.'
-              : 'It covers this account for as long as your university’s plan runs.'}
-          </Text>
-          <Button label="Back to your plan" onPress={() => router.back()} block style={styles.top} />
-        </Card>
-      ) : (
-        <View style={styles.stack}>
-          <Text variant="callout" color="text-muted">
-            If your university pays for Zuri, add the school email it gave us. We’ll send a code to check it’s yours.
-          </Text>
-          <TextField
-            label="School email"
-            placeholder="name@university.edu.ng"
-            value={email}
-            onChangeText={(t) => {
-              setEmail(t);
-              if (sentTo) setSentTo(null);
-            }}
-            keyboardType="email-address"
-            textContentType="emailAddress"
-            autoComplete="email"
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!busy}
-          />
-          {sentTo ? (
-            <>
-              <TextField
-                label="Code"
-                help={`We sent a 6-digit code to ${sentTo}. It lasts 15 minutes.`}
-                value={code}
-                onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
-                keyboardType="number-pad"
-                textContentType="oneTimeCode"
-                autoComplete="one-time-code"
-                editable={!busy}
-              />
-              <Button label="Confirm" onPress={verify} loading={busy} disabled={code.length < 6} block />
-              <Button label="Send a new code" variant="text" size="sm" onPress={send} disabled={busy} />
-            </>
-          ) : (
-            <Button label="Send code" onPress={send} loading={busy} disabled={!email.includes('@')} block />
-          )}
-          {error ? (
-            <View style={styles.row} accessibilityLiveRegion="polite">
-              <Ionicons name="close-circle" size={size['icon-sm']} color={colors.danger} />
-              <Text variant="footnote" color="danger" style={styles.flex}>
-                {error}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      )}
-    </ScreenShell>
+    <Layer leave="back" leaveTo="/billing" title="What’s your school email?" footer={<Button label="Send code" onPress={send} loading={busy} disabled={!email.includes('@')} block />}>
+      <TextField
+        label="School email"
+        placeholder="name@university.edu.ng"
+        error={error || undefined}
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        textContentType="emailAddress"
+        autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect={false}
+        editable={!busy}
+      />
+    </Layer>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  stack: { gap: t.space[4] },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space[2] },
-  flex: { flex: 1 },
-  top: { marginTop: t.space[3] },
-}));

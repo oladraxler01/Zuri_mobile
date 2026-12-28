@@ -1,0 +1,68 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StudentHome, StudentHomeSkeleton, type HomeActions } from '@/components/home/student-home';
+import type { BentoHomeData } from '@/utils/home-bento';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('react-native-keyboard-controller', () => jest.requireActual('react-native-keyboard-controller/jest'));
+
+const data: BentoHomeData = {
+  nextClass: { slotId: 's1', courseId: 'c1', courseCode: 'CSC 201', title: 'Data Structures', venue: 'Lab 2', startTime: '10:00 AM', when: 'in 25 min', inProgress: false },
+  readiness: null,
+  week: { minutes: 222, streak: 4, goalMinutes: 300, days: [] },
+  due: [{ id: 'a1', title: 'Problem set 3', courseCode: 'MTH 201', when: 'Due Sun, 11:59 PM', days: 2, icon: 'document-text-outline' }],
+  weakTopic: null,
+  today: null,
+};
+const actions = () =>
+  Object.fromEntries(['record', 'ask', 'upload', 'practise', 'search', 'notifications', 'startClass', 'openClass', 'joinOnline', 'addTimetable', 'openDue', 'openWeek'].map((k) => [k, jest.fn()])) as unknown as jest.Mocked<HomeActions>;
+
+const show = async (over: Partial<BentoHomeData> = {}, unread = 0) => {
+  const a = actions();
+  await render(<StudentHome data={{ ...data, ...over }} greeting="Morning, Ada" unread={unread} actions={a} />);
+  return a;
+};
+
+it('puts the four quick actions first, each doing one thing', async () => {
+  const a = await show();
+  for (const [label, key] of [['Record', 'record'], ['Ask', 'ask'], ['Upload', 'upload'], ['Practise', 'practise']] as const) {
+    await fireEvent.press(screen.getByLabelText(label));
+    expect(a[key]).toHaveBeenCalledTimes(1);
+  }
+});
+
+it('offers to get ready before class, and to start once it is on', async () => {
+  const a = await show();
+  await fireEvent.press(screen.getByText('Get ready'));
+  expect(a.openClass).toHaveBeenCalledWith('s1');
+  const b = await show({ nextClass: { ...data.nextClass!, inProgress: true } });
+  await fireEvent.press(screen.getByText('Start class'));
+  expect(b.startClass).toHaveBeenCalledWith('c1');
+});
+
+it('offers Join when the class on now is online', async () => {
+  const a = await show({ nextClass: { ...data.nextClass!, inProgress: true, meetingUrl: 'https://meet.google.com/abc-defg-hij' } });
+  await fireEvent.press(screen.getByText('Join class'));
+  expect(a.joinOnline).toHaveBeenCalledWith('https://meet.google.com/abc-defg-hij');
+});
+
+it('shows only what is due next, and the rest behind one link', async () => {
+  const a = await show({}, 2);
+  await fireEvent.press(screen.getByLabelText('Problem set 3, Due Sun, 11:59 PM'));
+  expect(a.openDue).toHaveBeenCalledWith('a1');
+  await fireEvent.press(screen.getByText('See your week'));
+  expect(a.openWeek).toHaveBeenCalled();
+  expect(screen.getByLabelText('Notifications, 2 unread')).toBeTruthy();
+});
+
+it('gives a new student one thing to do', async () => {
+  const a = await show({ nextClass: null, due: [] });
+  await fireEvent.press(screen.getByText('Add timetable'));
+  expect(a.addTimetable).toHaveBeenCalled();
+  expect(screen.queryByText('See your week')).toBeNull();
+});
+
+it('has a loading state', async () => {
+  await render(<StudentHomeSkeleton />);
+  expect(screen.getByLabelText('Loading your day')).toBeTruthy();
+});

@@ -24,7 +24,7 @@ Allow about 2.5 hours. Run the phones side by side.
 
 1. Charge to at least 80%, then unplug it. Have 500 MB free.
 2. Keep the phone's battery settings as they came. Students won't change them, so don't either.
-3. In Zuri: **Settings → Recording → Record with the phone locked → on**. Leave "Keep audio after processing" on.
+3. In Zuri: **Settings → Recording → Record with the phone locked → on**. Leave "Keep audio on my phone" on.
 4. Allow the microphone, and notifications if asked.
 5. Write down the phone, its system version, the battery % and the time.
 
@@ -32,7 +32,7 @@ Allow about 2.5 hours. Run the phones side by side.
 
 | Time | Do this | You should see |
 |---|---|---|
-| 0:00 | Open a class, tap **Record**. Say aloud "start, zero minutes" | "You can lock your phone or use another app." Android: a "Recording audio" notification. iPhone: an orange dot |
+| 0:00 | Open a class, tap **Record**. Say aloud "start, zero minutes" | "You can lock your phone" Android: a "Recording audio" notification. iPhone: an orange dot |
 | 0:01 | Lock the phone and put it face-up on the desk | |
 | 0:30 | Say "thirty minutes". Unlock and look at Zuri, then lock again | The timer says about 30:00 and is still running |
 | 0:45 | Use WhatsApp for 5 minutes. Don't record a voice note yet. Lock again | The notification (or orange dot) stays |
@@ -41,7 +41,7 @@ Allow about 2.5 hours. Run the phones side by side.
 | 1:15 | Call again, **answer**, talk for 30 seconds and hang up. Wait 1 minute **without** opening Zuri | |
 | 1:17 | Open Zuri | As above |
 | 1:20 | Say "one hour twenty". Lock the phone and leave it alone | |
-| 2:00 | Say "two hours, stop". Unlock, tap **Stop**, then **Save & process**. Write down the battery % | The length is about 2:00:00 |
+| 2:00 | Say "two hours, stop". Unlock, tap **Finish**, then **Finish and make notes**. Write down the battery % | The length is about 2:00:00 |
 
 Then, on Wi-Fi with Zuri open, wait for the upload and the transcript. The transcript needs the backend change to be live.
 
@@ -51,7 +51,7 @@ Go to 0:30, 1:00, 1:20 and 1:59 in the recording. You should hear yourself say e
 
 ## Three short tests afterwards
 
-1. **Stop from the notification (Android).** Record locked for 3 minutes, then tap Stop in the notification. Open Zuri: it should offer the 3-minute recording to save.
+1. **Stop from the notification (Android).** Record locked for 3 minutes, then tap Stop in the notification. Open Zuri: the 3-minute recording is saved already.
 2. **Another app takes the microphone.** While recording, record a 20-second WhatsApp voice note, then go back to Zuri. Note what the recording has for those 20 seconds.
 3. **Zuri is closed.** Record for 3 minutes, then swipe Zuri away from the recent apps. Open it again and note whether the recording is there. **Expect it to be lost:** a lecture is one file that is only finished on Stop. This tells us how much that matters.
 

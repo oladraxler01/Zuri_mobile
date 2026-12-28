@@ -131,8 +131,8 @@ export function buildFeed(input: FeedInput): FeedItem[] {
       items.push({
         id: `lecture-waiting:${l.id}`,
         kind: 'lecture-waiting',
-        title: l.status === 'failed' ? `${l.courseCode} lecture needs attention` : `${l.courseCode} lecture waiting for internet`,
-        body: l.status === 'failed' ? 'Processing stopped. Tap to try again.' : 'It will upload automatically when you’re back online.',
+        title: l.status === 'failed' ? `${l.courseCode} lecture needs attention` : `${l.courseCode} lecture waiting to upload`,
+        body: l.status === 'failed' ? 'Processing stopped. Tap to try again.' : 'It uploads by itself when it can.',
         icon: l.status === 'failed' ? 'alert-circle-outline' : 'cloud-offline-outline',
         at: l.createdAt,
         priority: l.status === 'failed' ? 75 : 50,

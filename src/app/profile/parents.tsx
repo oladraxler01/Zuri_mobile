@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { BentoScreen, ListTile, TileRow } from '@/components/bento';
+import { Layer, Row, Rows, TextLink } from '@/components/layers';
 import { GuardianCodeTile } from '@/components/guardian-code';
 import { ConfirmSheet } from '@/components/ui/confirm-sheet';
-import { Button, Skeleton, StateView, Text } from '@/theme';
+import { BottomSheet, Text } from '@/theme';
+import { FEATURES } from '@/constants/features';
 import { useSchoolWords } from '@/context/school-words-context';
 import { useSession } from '@/context/session-context';
 import { useLoaded } from '@/hooks/use-loaded';
@@ -12,12 +13,17 @@ import { dayLabel } from '@/utils/time';
 
 /** The student's side: who can see their summary, a code for someone new, and ending it. */
 export default function MyParentsScreen() {
+  return <MyParents />;
+}
+
+function MyParents() {
   const words = useSchoolWords();
   const { user } = useSession();
   const access = useAccess();
   const { data, error, loading, reload, setData } = useLoaded(user?.id ?? null, getMyGuardians);
   const [ending, setEnding] = useState<Guardian | null>(null);
   const [problem, setProblem] = useState('');
+  const [asking, setAsking] = useState(false);
   const schoolDecides = !!access?.accounts.some((a) => a.type === 'student' && a.institution_kind === 'secondary');
 
   const end = async () => {
@@ -33,49 +39,45 @@ export default function MyParentsScreen() {
   };
 
   return (
-    <BentoScreen back title="Parents and guardians" subtitle="Let a parent follow how you’re doing. You choose who, and can stop it at any time." edges={['top', 'bottom']}>
-      {!user && <StateView kind="empty" icon="person-outline" title="Sign in first" body="Parents link to your Zuri account." />}
-      {loading && <Skeleton height={120} rounded="lg" />}
-      {error && <StateView kind="error" body={error} actionLabel="Try again" onAction={reload} />}
-      {data && (
-        <ListTile title="Who can see you">
-          {data.length ? (
-            data.map((g) => (
-              <TileRow
+    <>
+      <Layer leave="back" leaveTo="/settings" title="Who can follow you" onRefresh={user ? reload : undefined}>
+        {!user && <Text color="text-muted">Sign in to see who follows you.</Text>}
+        {loading && <Text color="text-muted">Loading…</Text>}
+        {error && (
+          <>
+            <Text color="danger">{error}</Text>
+            <TextLink label="Try again" onPress={reload} />
+          </>
+        )}
+        {data && !data.length && <Text color="text-muted">No one.</Text>}
+        {!!data?.length && (
+          <Rows>
+            {data.map((g) => (
+              <Row
                 key={g.id}
                 icon="person-outline"
                 title={g.name ?? 'Someone'}
-                meta={[g.relation, g.since ? `since ${dayLabel(g.since)}` : null].filter(Boolean).join(' · ')}
-                trailing={g.can_remove ? <Button size="sm" variant="text" label="Remove" accessibilityLabel={`Remove ${g.name ?? 'this person'}`} onPress={() => setEnding(g)} /> : undefined}
+                hint={[g.relation, g.since ? `since ${dayLabel(g.since)}` : null].filter(Boolean).join(' · ') || undefined}
+                accessibilityLabel={g.can_remove ? `Remove ${g.name ?? 'this person'}` : undefined}
+                onPress={g.can_remove ? () => setEnding(g) : undefined}
               />
-            ))
-          ) : (
-            <Text variant="callout" color="text-muted">
-              No one.
-            </Text>
-          )}
-          {!!problem && (
-            <Text variant="footnote" color="danger">
-              {problem}
-            </Text>
-          )}
-        </ListTile>
-      )}
-      {user && !schoolDecides && <GuardianCodeTile index={2} make={() => makeGuardianCode()} who="someone you trust" />}
-      <ListTile index={3} title="What they see">
-        <Text variant="callout" color="text-muted">
+            ))}
+          </Rows>
+        )}
+        {!!problem && <Text color="danger">{problem}</Text>}
+        {user && !schoolDecides && !FEATURES.studentOnlyLaunch && <GuardianCodeTile index={2} make={() => makeGuardianCode()} who="someone you trust" />}
+        <TextLink label="What do they see?" onPress={() => setAsking(true)} />
+      </Layer>
+      <BottomSheet visible={asking} onDismiss={() => setAsking(false)} title="What they see" primary={{ label: 'OK', onPress: () => setAsking(false) }}>
+        <Text>
           Your {words.courses} and {words.teachers}, work your {words.teachers} set, how many days you studied this week, and school notices to parents.
         </Text>
-        <Text variant="callout" color="text-muted">
+        <Text color="text-muted">
           Never your chats, notes, recordings, scores, private {words.courses} or your own planner.
         </Text>
-        {schoolDecides && (
-          <Text variant="callout" color="text-muted">
-            Your school decides who your parents are on Zuri. Ask the school office to change this.
-          </Text>
-        )}
-      </ListTile>
+        {schoolDecides && <Text color="text-muted">Your school decides who your parents are on Zuri. Ask the school office to change this.</Text>}
+      </BottomSheet>
       <ConfirmSheet visible={!!ending} title={`Remove ${ending?.name ?? 'this person'}?`} message="They’ll stop seeing how you’re doing straight away." confirmLabel="Remove" destructive onConfirm={end} onCancel={() => setEnding(null)} />
-    </BentoScreen>
+    </>
   );
 }

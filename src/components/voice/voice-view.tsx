@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Text, makeStyles, useTheme } from '@/theme';
+import { LayerHeader, TextLink } from '@/components/layers';
+import { Button, ForestLayer, makeStyles, Text, useTheme } from '@/theme';
 import type { VoiceState } from '@/services/voice/conversation';
 
 export interface VoiceViewProps {
@@ -20,50 +21,44 @@ export interface VoiceViewProps {
   onSettings: () => void;
 }
 
-/** What the ring says, and what tapping it does. */
-export function stateWords(
-  state: VoiceState,
-  muted: boolean
-): {
-  title: string;
-  hint: string;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-} {
-  if (state === 'listening' && muted) return { title: 'Muted', hint: 'Unmute to talk', icon: 'mic-off' };
-  switch (state) {
+/** The one thing to press, in each state. */
+function action(p: VoiceViewProps): { label: string; press: () => void; quiet?: boolean } {
+  switch (p.state) {
     case 'listening':
-      return {
-        title: 'Listening…',
-        hint: 'Ask Zuri anything about your classes',
-        icon: 'mic',
-      };
+      return p.muted ? { label: 'Unmute', press: p.onMute } : { label: 'Mute', press: p.onMute, quiet: true };
     case 'thinking':
-      return {
-        title: 'Thinking…',
-        hint: 'Tap to stop',
-        icon: 'ellipsis-horizontal',
-      };
+      return { label: 'Stop', press: p.onTap, quiet: true };
     case 'speaking':
-      return { title: 'Speaking', hint: 'Tap to stop', icon: 'volume-high' };
+      return { label: 'Ask something else', press: p.onTap };
     case 'error':
-      return {
-        title: 'Voice stopped',
-        hint: 'Tap to try again',
-        icon: 'refresh',
-      };
+      return { label: 'Try again', press: p.onTap };
     default:
-      return {
-        title: 'Tap to talk',
-        hint: 'Zuri listens when the circle is gold',
-        icon: 'mic',
-      };
+      return { label: 'Start', press: p.onTap };
   }
 }
 
+/** What fills the screen: the student's words, then Zuri's. */
+function words(p: VoiceViewProps): { from: string; text: string } {
+  if (p.state === 'error') return { from: '', text: p.message ? 'That stopped' : 'I didn’t catch that' };
+  if (p.state === 'listening') return p.muted ? { from: '', text: 'You’re muted' } : { from: 'Listening', text: p.heard || 'Ask me anything about your classes' };
+  if (p.answer) return { from: 'Zuri', text: p.answer };
+  if (p.state === 'thinking') return { from: 'Thinking', text: p.question };
+  return { from: '', text: 'Tap and talk' };
+}
+
 export function VoiceView(p: VoiceViewProps) {
+  return (
+    <ForestLayer>
+      <VoiceBody {...p} />
+    </ForestLayer>
+  );
+}
+
+function VoiceBody(p: VoiceViewProps) {
   const styles = useStyles();
-  const { colors, size } = useTheme();
-  const words = stateWords(p.state, p.muted);
+  const { colors } = useTheme();
+  const say = words(p);
+  const main = action(p);
   const live = (p.state === 'listening' && !p.muted) || p.state === 'speaking';
   const reduceMotion = useReducedMotion();
   const pulse = useSharedValue(0);
@@ -89,145 +84,44 @@ export function VoiceView(p: VoiceViewProps) {
     opacity: 0.35 + pulse.value * 0.4,
   }));
 
-  const you = p.state === 'listening' ? p.heard : p.question;
-
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
-      <View style={styles.topBar}>
-        <Text variant="headline">Talk to Zuri</Text>
-        <Pressable onPress={p.onSettings} hitSlop={8} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Voice settings">
-          <Ionicons name="options-outline" size={size['icon-md']} color={colors.text} />
-        </Pressable>
-      </View>
-
-      <View style={styles.middle}>
-        <Pressable
-          onPress={p.onTap}
-          style={styles.ringWrap}
-          accessibilityRole="button"
-          accessibilityLabel={`${words.title} ${words.hint}`}
-          accessibilityLiveRegion="polite"
-        >
-          <Animated.View style={[styles.halo, live ? styles.haloLive : null, halo]} />
-          <View style={[styles.ring, live ? styles.ringLive : null]}>
-            <Ionicons name={words.icon} size={40} color={live ? colors['accent-text'] : colors.primary} />
-          </View>
-        </Pressable>
-        <Text variant="title-2" style={styles.center} accessibilityRole="header">
-          {words.title}
-        </Text>
-        <Text variant="subhead" color="text-muted" style={styles.center}>
-          {words.hint}
-        </Text>
+      <LayerHeader leave="close" onLeave={p.onEnd} label={say.from} headerActions={[{ icon: 'options-outline', label: 'Voice settings', onPress: p.onSettings }]} />
+      <ScrollView contentContainerStyle={styles.words}>
+        <View accessibilityLiveRegion="polite">
+          <Text variant={say.text.length > LONG ? 'title-2' : 'display'}>{say.text}</Text>
+        </View>
         {!!p.message && (
-          <Text
-            variant="footnote"
-            color={p.state === 'error' ? 'danger' : 'text-muted'}
-            style={[styles.center, styles.message]}
-            accessibilityLiveRegion="assertive"
-          >
+          <Text color="text-muted" accessibilityLiveRegion="assertive">
             {p.message}
           </Text>
         )}
-      </View>
-
-      <ScrollView style={styles.captions} contentContainerStyle={styles.captionsBody} accessibilityLabel="Captions">
-        {!!you && (
-          <View style={styles.bubble}>
-            <Text variant="caption" color="text-subtle">
-              You
-            </Text>
-            <Text variant="body" color="text-muted">
-              {you}
-            </Text>
-          </View>
-        )}
-        {!!p.answer && p.state !== 'listening' && (
-          <View style={styles.bubble}>
-            <Text variant="caption" color="text-subtle">
-              Zuri
-            </Text>
-            <Text variant="body">{p.answer}</Text>
-          </View>
-        )}
       </ScrollView>
-
-      <View style={styles.actions}>
-        <Button label="Type instead" size="sm" variant="text" icon="create-outline" onPress={p.onType} />
-        <Button label={p.muted ? 'Unmute' : 'Mute'} size="sm" variant="secondary" icon={p.muted ? 'mic-outline' : 'mic-off-outline'} onPress={p.onMute} />
-        <Button label="End" size="sm" variant="danger" icon="close" onPress={p.onEnd} />
+      <View style={styles.ringWrap} importantForAccessibility="no-hide-descendants">
+        <Animated.View style={[styles.halo, live && styles.haloLive, halo]} />
+        <View style={[styles.ring, live && styles.ringLive]}>
+          <Ionicons name={p.state === 'listening' && p.muted ? 'mic-off' : p.state === 'speaking' ? 'volume-high' : 'mic'} size={32} color={live ? colors['on-accent'] : colors.text} />
+        </View>
+      </View>
+      <View style={styles.footer}>
+        <Button variant={main.quiet ? 'secondary' : 'primary'} label={main.label} onPress={main.press} block />
+        <TextLink center label="Type instead" onPress={p.onType} />
       </View>
     </SafeAreaView>
   );
 }
 
-const RING = 168;
+const RING = 88;
+/** Longer than this and the words are read as text, not as a headline. */
+const LONG = 120;
 
-const useStyles = makeStyles(({ colors, space, radius, size }) => ({
+const useStyles = makeStyles(({ colors, space, radius }) => ({
   container: { flex: 1, backgroundColor: colors.surface },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space[4],
-    paddingVertical: space[2],
-  },
-  iconBtn: {
-    minWidth: size['touch-target'],
-    minHeight: size['touch-target'],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  middle: {
-    alignItems: 'center',
-    paddingTop: space[6],
-    paddingHorizontal: space[6],
-    gap: space[2],
-  },
-  ringWrap: {
-    width: RING + 48,
-    height: RING + 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space[4],
-  },
-  halo: {
-    position: 'absolute',
-    width: RING + 40,
-    height: RING + 40,
-    borderRadius: radius.full,
-    backgroundColor: colors['surface-sunken'],
-  },
+  words: { flexGrow: 1, justifyContent: 'center', gap: space[3], padding: space[5], width: '100%', maxWidth: 680, alignSelf: 'center' },
+  ringWrap: { height: RING + 48, alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', width: RING + 28, height: RING + 28, borderRadius: radius.full, backgroundColor: colors['surface-sunken'] },
   haloLive: { backgroundColor: colors.tint },
-  ring: {
-    width: RING,
-    height: RING,
-    borderRadius: radius.full,
-    borderWidth: 6,
-    borderColor: colors.border,
-    backgroundColor: colors['surface-raised'],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ringLive: { borderColor: colors.accent },
-  center: { textAlign: 'center' },
-  message: { marginTop: space[2] },
-  captions: { flex: 1, marginTop: space[4] },
-  captionsBody: {
-    paddingHorizontal: space[5],
-    gap: space[3],
-    paddingBottom: space[4],
-  },
-  bubble: { gap: space[1] },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    gap: space[2],
-  },
+  ring: { width: RING, height: RING, borderRadius: radius.full, backgroundColor: colors['surface-raised'], alignItems: 'center', justifyContent: 'center' },
+  ringLive: { backgroundColor: colors.accent },
+  footer: { gap: space[2], paddingHorizontal: space[5], paddingTop: space[2], paddingBottom: space[4], width: '100%', maxWidth: 680, alignSelf: 'center' },
 }));

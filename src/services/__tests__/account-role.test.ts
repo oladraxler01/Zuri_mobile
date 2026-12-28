@@ -14,6 +14,12 @@ import {
 import { isExistingAccountError } from '../auth-api';
 import { ApiError } from '../api-client';
 import { listMemberships } from '../membership-api';
+import { FEATURES } from '@/constants/features';
+
+// Every app open, as before the student-only launch. The lock has its own tests (student-only-launch.test.tsx).
+beforeEach(() => {
+  FEATURES.studentOnlyLaunch = false;
+});
 
 jest.mock('expo-file-system', () => ({ Directory: jest.fn(), Paths: {} }));
 jest.mock('../membership-api', () => ({ listMemberships: jest.fn() }));

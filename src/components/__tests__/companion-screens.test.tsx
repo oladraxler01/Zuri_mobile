@@ -43,8 +43,8 @@ it('one tap tells Zuri, and shows only counts from classmates', async () => {
   mockParams = { serverSlotId: 'srv1', date: '2026-09-07' };
   api.mockResolvedValue({ classmates: { holding: 0, cancelled: 3, moved: 0, venue: null } });
   await render(<CheckInScreen />);
-  await fireEvent.press(screen.getByText('It’s cancelled'));
-  await waitFor(() => expect(screen.getByText('So far, you included: 3 people said it’s cancelled.')).toBeTruthy());
+  await fireEvent.press(screen.getByText('No, it’s cancelled'));
+  await waitFor(() => expect(screen.getByText(/So far, you included: 3 people said it’s cancelled\./)).toBeTruthy());
   expect(api).toHaveBeenCalledWith('/academic/companion/check-in', { method: 'POST', body: { slot_id: 'srv1', date: '2026-09-07', status: 'cancelled' } });
 });
 
@@ -52,30 +52,36 @@ it('a new venue needs a name, and an offline answer is still kept', async () => 
   mockParams = { slotId: 's1', date: '2026-09-14' };
   api.mockRejectedValue(new Error('offline'));
   await render(<CheckInScreen />);
+  await fireEvent.press(screen.getByText('Something else'));
   await fireEvent.press(screen.getByText('The venue changed'));
-  await fireEvent.press(screen.getByText('Save new venue'));
+  await waitFor(() => expect(screen.getByLabelText('New venue')).toBeTruthy());
+  await fireEvent.press(screen.getByText('Save'));
   expect(api).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByLabelText('New venue'), 'Hall B');
-  await fireEvent.press(screen.getByText('Save new venue'));
+  await fireEvent.press(screen.getByText('Save'));
   await waitFor(() => expect(screen.getByText(/Saved on this phone/)).toBeTruthy());
-  expect(screen.getByText('You said the venue changed.')).toBeTruthy();
+  expect(screen.getByText(/You said the venue changed\./)).toBeTruthy();
 });
 
 it('says so when the class is no longer on the timetable', async () => {
   mockParams = { slotId: 'gone' };
   await render(<CheckInScreen />);
-  expect(screen.getByText('Class not found')).toBeTruthy();
+  expect(screen.getByText('This class isn’t on your timetable')).toBeTruthy();
 });
 
 it('answers the question of the day once and counts it', async () => {
   api.mockResolvedValue({ question: { id: 'q', course_id: 'x', course_code: 'CSC 301', topic: 'Heaps', question: 'What is a heap?', options: ['A tree', 'A list'], answer_index: 0, explanation: 'Ordered by level.' } });
   await render(<TodayScreen />);
   await waitFor(() => expect(screen.getByText('What is a heap?')).toBeTruthy());
-  await fireEvent.press(screen.getByLabelText('A list'));
-  await fireEvent.press(screen.getByLabelText('A tree, correct answer'));
+  await fireEvent.press(screen.getByText('Answer it'));
+  await fireEvent.press(screen.getByText('A list'));
   expect(mockLog).toHaveBeenCalledTimes(1);
   expect(mockLog.mock.calls[0][0]).toMatchObject({ type: 'quiz-answer', correct: false, courseId: 'c1', concept: 'Heaps' });
-  expect(screen.getByText(/The answer is “A tree”/)).toBeTruthy();
+  // The choices are gone, so it can't be answered twice; the right answer is shown.
+  expect(screen.queryByText('A list')).toBeNull();
+  expect(screen.getByText(/A tree/)).toBeTruthy();
+  await fireEvent.press(screen.getByText('Next'));
+  expect(screen.getByText(/Today is counted/)).toBeTruthy();
 });
 
 it('falls back to the student’s own notes without the server', async () => {

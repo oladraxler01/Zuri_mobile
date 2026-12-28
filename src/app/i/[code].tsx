@@ -1,34 +1,34 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import type { Href } from 'expo-router';
-import { Button, Card, StateView, Text, makeStyles, useTheme } from '@/theme';
-import { ScreenShell } from '@/components/dashboard';
-import { useSession } from '@/context/session-context';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { Layer, leaveLayer, Mark, Statement, TextLink } from '@/components/layers';
 import { useNetwork } from '@/context/network-context';
-import { acceptInvite, personLabel, previewInvite, type InvitePreviewDTO } from '@/services/people-api';
 import { useSchoolWords } from '@/context/school-words-context';
+import { useSession } from '@/context/session-context';
+import { acceptInvite, personLabel, previewInvite, type InvitePreviewDTO } from '@/services/people-api';
+import { Button, Text } from '@/theme';
 import { reword } from '@/utils/school-words';
 
-/** An invite code or link (leximobile://i/CODE): add a contact or join a course. */
+/** An invite code or link (leximobile://i/CODE): who it's from, and yes or no. */
 export default function InviteScreen() {
   const words = useSchoolWords();
-  const styles = useStyles();
-  const { colors } = useTheme();
   const { code = '' } = useLocalSearchParams<{ code: string }>();
   const { user } = useSession();
   const { isOnline } = useNetwork();
   const [invite, setInvite] = useState<InvitePreviewDTO | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState('');
+  const [done, setDone] = useState<{ words: string; href: string } | null>(null);
+  const leave = () => leaveLayer('/(tabs)');
 
   useEffect(() => {
     if (!user || !isOnline || !code) return;
-    setError('');
+    let live = true;
     previewInvite(String(code))
-      .then(setInvite)
-      .catch((e) => setError(e instanceof Error ? e.message : 'This code doesn’t work.'));
+      .then((i) => live && setInvite(i))
+      .catch((e) => live && setError(e instanceof Error ? e.message : 'This code doesn’t work.'));
+    return () => {
+      live = false;
+    };
   }, [user, isOnline, code]);
 
   const accept = async () => {
@@ -36,7 +36,7 @@ export default function InviteScreen() {
     setError('');
     try {
       const r = await acceptInvite(String(code));
-      setDone(r.kind === 'course' ? `You’ve joined ${r.group.code}.` : `You and ${personLabel(r)} are now contacts.`);
+      setDone(r.kind === 'course' ? { words: `You’ve joined ${r.group.code}`, href: '/groups' } : { words: `You’re connected with ${personLabel(r)}`, href: '/people' });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Couldn’t use this code.');
     } finally {
@@ -44,44 +44,43 @@ export default function InviteScreen() {
     }
   };
 
-  const from = invite?.from ? personLabel(invite.from) : 'Someone';
+  if (done) {
+    return (
+      <Layer focus leave="close" onLeave={leave} footer={<Button label="Continue" onPress={() => router.replace(done.href as Href)} block />}>
+        <Mark icon="checkmark" />
+        <Statement>{done.words}</Statement>
+      </Layer>
+    );
+  }
+  if (!user || !isOnline || error || !invite) {
+    const title = !user ? 'Sign in first' : !isOnline ? 'You’re offline' : error ? 'That code didn’t work' : 'Opening your invite…';
+    const body = !user ? 'Then open the invite again.' : !isOnline ? 'Invites need a connection.' : reword(error, words);
+    return (
+      <Layer focus leave="close" onLeave={leave} footer={error ? <Button label="OK" onPress={leave} block /> : undefined}>
+        <Statement>{title}</Statement>
+        {!!body && <Text color="text-muted">{body}</Text>}
+      </Layer>
+    );
+  }
+  const course = invite.kind === 'course' ? invite.group : null;
   return (
-    <ScreenShell back eyebrow="INVITE" title={`Code ${String(code).toUpperCase()}`} edges={['top', 'bottom']}>
-      {!user ? (
-        <StateView kind="empty" icon="person-outline" title="Sign in first" body="Sign in, then open the invite again." />
-      ) : !isOnline ? (
-        <StateView kind="offline" body="You’re offline. Invites need a connection." />
-      ) : done ? (
-        <StateView kind="empty" icon="checkmark-circle-outline" title="Done" body={done} actionLabel="See people" onAction={() => router.replace('/people' as Href)} />
-      ) : error ? (
-        <StateView kind="error" body={reword(error, words)} actionLabel="Back" onAction={() => router.back()} />
-      ) : !invite ? (
-        <ActivityIndicator color={colors.text} style={styles.loading} />
-      ) : (
-        <Card eyebrow={invite.kind === 'course' ? `JOIN A ${words.course.toUpperCase()}` : 'ADD A CONTACT'}>
-          <View style={styles.stack}>
-            {invite.kind === 'course' && invite.group ? (
-              <>
-                <Text variant="headline">
-                  {invite.group.code} · {invite.group.title}
-                </Text>
-                <Text variant="footnote" color="text-muted">
-                  {invite.group.lecturer_name ? `Taught by ${invite.group.lecturer_name}. ` : ''}
-                  {invite.group.members} {invite.group.members === 1 ? 'member' : 'members'}. Members see what the class shares.
-                </Text>
-              </>
-            ) : (
-              <Text variant="headline">{from} wants to add you</Text>
-            )}
-            <Button label={invite.kind === 'course' ? `Join ${words.course}` : 'Add contact'} onPress={accept} loading={busy} block />
-          </View>
-        </Card>
-      )}
-    </ScreenShell>
+    <Layer
+      focus
+      leave="close"
+      onLeave={leave}
+      footer={
+        <>
+          <Button label={course ? 'Join' : 'Accept'} onPress={accept} loading={busy} block />
+          <TextLink center tone="text-muted" label="No thanks" onPress={leave} />
+        </>
+      }
+    >
+      <Statement>{course ? `Join ${course.code}?` : `${invite.from ? personLabel(invite.from) : 'Someone'} wants to study with you`}</Statement>
+      <Text color="text-muted">
+        {course
+          ? [course.title, course.lecturer_name, `${course.members} ${course.members === 1 ? 'member' : 'members'}`].filter(Boolean).join(' · ')
+          : 'You can send each other notes, quizzes and files.'}
+      </Text>
+    </Layer>
   );
 }
-
-const useStyles = makeStyles(({ space }) => ({
-  stack: { gap: space[3] },
-  loading: { marginVertical: space[6] },
-}));

@@ -30,7 +30,7 @@ export function ScreenShell({
   edges?: ('top' | 'bottom')[];
 }) {
   return (
-    <BentoScreen eyebrow={eyebrow} title={title} right={right} back={back} edges={edges} maxWidth={1120}>
+    <BentoScreen eyebrow={eyebrow} title={title} right={right} back={back} edges={edges}>
       {children}
     </BentoScreen>
   );
@@ -229,7 +229,7 @@ export function HBarList({
         const body = (
           <>
             <View style={styles.hRowTop}>
-              <Text variant="subhead" style={{ flex: 1 }} numberOfLines={1}>
+              <Text variant="subhead" style={{ flex: 1 }} >
                 {r.label}
               </Text>
               {low && <StatusBadge status="warning" label="Low" />}
@@ -276,7 +276,7 @@ export function ListRow({
   return <TileRow icon={icon} title={title} meta={subtitle} trailing={right} onPress={onPress} />;
 }
 
-/** Space between rows. Bento tiles separate rows with air, not lines. */
+/** Between two rows. Rows carry their own hairline, so this is only air. */
 export function Divider() {
   const { space } = useTheme();
   return <View style={{ height: space[1] }} />;

@@ -23,8 +23,9 @@ jest.mock('expo-router', () => {
   const router = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
   const navigation = { dispatch: jest.fn() };
   const params = {};
-  return { useRouter: () => router, useNavigation: () => navigation, usePreventRemove: () => {}, useLocalSearchParams: () => params };
+  return { router, useRouter: () => router, useNavigation: () => navigation, usePreventRemove: () => {}, useLocalSearchParams: () => params };
 });
+jest.mock('react-native-keyboard-controller', () => jest.requireActual('react-native-keyboard-controller/jest'));
 jest.mock('expo-file-system', () => ({ File: jest.fn() }));
 jest.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: () => mockKeepAwake(), deactivateKeepAwake: jest.fn(async () => {}) }));
 jest.mock('expo-audio', () => ({
@@ -80,13 +81,12 @@ const open = async () => {
   await wait();
 };
 
-// Saving waits on a timer, so the clock has to move while the press is under way.
-const save = () =>
-  act(async () => {
-    const pressed = fireEvent.press(screen.getByText('Save & process'));
-    await jest.advanceTimersByTimeAsync(100);
-    await pressed;
-  });
+const finish = async () => {
+  await fireEvent.press(screen.getByLabelText('Finish recording'));
+  await wait(500);
+  await fireEvent.press(screen.getByText('Finish and make notes'));
+  await wait(500);
+};
 
 it('says the phone can be locked, and lets the screen sleep', async () => {
   await open();
@@ -99,7 +99,7 @@ it('keeps the screen on, and says so, when this build cannot record locked', asy
   (prepareRecorder as jest.Mock).mockResolvedValue(false);
   await open();
   expect(screen.queryByText(/You can lock your phone/)).toBeNull();
-  expect(screen.getByText(/Stay on this screen while recording/)).toBeTruthy();
+  expect(screen.getByText(/Keep Zuri open while it records/)).toBeTruthy();
   expect(mockKeepAwake).toHaveBeenCalled();
 });
 
@@ -122,16 +122,16 @@ it('keeps the recording when it is stopped from the notification', async () => {
   await open();
   await wait(60_000);
   await act(async () => mockListener({ isFinished: true, hasError: false, url: 'file:///from-notification.m4a' }));
-  await save();
+  await wait(500);
+  expect(mockSave).toHaveBeenCalledTimes(1);
   expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ recordingUri: 'file:///from-notification.m4a' }));
   expect(Math.round(mockSave.mock.calls[0][0].durationSeconds as number)).toBe(60);
 });
 
 it('saves the whole length after two locked hours', async () => {
   await open();
-  await fireEvent.press(screen.getByLabelText('Stop recording'));
-  await wait();
-  await save();
+  await finish();
+  expect(mockSave).toHaveBeenCalledTimes(1);
   expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ recordingUri: 'file:///rec.m4a', durationSeconds: 7200 }));
 });
 

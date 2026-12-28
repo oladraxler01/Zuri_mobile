@@ -1,33 +1,18 @@
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
-import type { Href } from 'expo-router';
-import { PermissionState } from '@/components/states/state-view';
-import { LoadingState } from '@/components/states/loading';
+import React, { useEffect, useState } from 'react';
+import { Linking, Platform } from 'react-native';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { Layer, leaveLayer, Mark, Statement, TextLink } from '@/components/layers';
 import { useAcademic } from '@/context/academic-context';
-import {
-  getNotificationPermission,
-  requestNotificationPermission,
-  type NotificationPermission,
-} from '@/services/notifications';
-import { makeStyles } from '@/theme';
+import { getNotificationPermission, requestNotificationPermission, type NotificationPermission } from '@/services/notifications';
+import { Button, Text } from '@/theme';
+import { SETUP_STEPS } from '@/hooks/use-finish-setup';
 
-/**
- * Notification permission step. Shown at the end of student onboarding
- * (?next=/(tabs)) and from Preferences when reminders are off.
- */
+/** Reminders: one question, at the end of set-up (?next=) and from Settings when they're off. */
 export default function NotificationPermissionScreen() {
-  const styles = useStyles();
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { state, updatePreferences } = useAcademic();
   const [perm, setPerm] = useState<NotificationPermission | null>(null);
-
-  const finish = () => {
-    if (next) router.replace(next as Href);
-    else if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)' as Href);
-  };
+  const finish = () => (next ? router.replace(next as Href) : leaveLayer('/(tabs)'));
 
   useEffect(() => {
     getNotificationPermission().then((p) => {
@@ -45,56 +30,32 @@ export default function NotificationPermissionScreen() {
       finish();
     }
   };
-
   const skip = () => {
     updatePreferences({ lectureReminders: false });
     finish();
   };
 
-  const lead = state.preferences.reminderLeadMinutes;
-
+  if (perm === null) return <Layer />;
+  const denied = perm === 'denied';
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.center}>
-        {perm === null ? (
-          <LoadingState />
-        ) : perm === 'denied' ? (
-          <PermissionState
-            icon="notifications-off-outline"
-            title="Notifications are off"
-            message=""
-            deniedMessage="Notifications are turned off for this app. Turn them on in your phone’s settings to get class reminders."
-            denied
-            allowLabel=""
-            onAllow={() => {}}
-            onSkip={skip}
-            skipLabel="Continue without reminders"
-          />
-        ) : (
-          <PermissionState
-            icon="notifications-outline"
-            title="Stay on time"
-            message="Allow notifications and Zuri will tell you, with a sound and vibration, what you need to do and when."
-            deniedMessage=""
-            denied={false}
-            allowLabel="Allow notifications"
-            onAllow={allow}
-            onSkip={skip}
-            points={[
-              { icon: 'alarm-outline', text: `Class alerts: ${lead} minutes before each class and when it starts (${state.timetable.length} a week)` },
-              { icon: 'book-outline', text: 'Reading time: what your study plan has for today, at 7 PM' },
-              { icon: 'calendar-outline', text: 'Deadlines, tests and exams: the day before and a few hours before' },
-              { icon: 'document-text-outline', text: 'When your lecture notes are ready' },
-              { icon: 'options-outline', text: 'Change the time or switch any of these off in Preferences' },
-            ]}
-          />
-        )}
-      </View>
-    </SafeAreaView>
+    <Layer
+      focus
+      step={next ? { at: 5, of: SETUP_STEPS } : undefined}
+      footer={
+        <>
+          {!denied && <Button label="Turn on reminders" onPress={allow} block />}
+          {denied && Platform.OS !== 'web' && <Button label="Open phone settings" onPress={() => Linking.openSettings()} block />}
+          <TextLink center label={denied ? 'Continue without reminders' : 'Not now'} onPress={skip} />
+        </>
+      }
+    >
+      <Mark icon="notifications-outline" />
+      <Statement>{denied ? 'Reminders are off' : 'Get a nudge before class?'}</Statement>
+      <Text color="text-muted">
+        {denied
+          ? 'Notifications are turned off for Zuri. Turn them on in your settings to get class reminders.'
+          : `${state.preferences.reminderLeadMinutes} minutes before, and the day before a deadline. You can change this in Settings.`}
+      </Text>
+    </Layer>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.surface },
-  center: { flex: 1, justifyContent: 'center' },
-}));

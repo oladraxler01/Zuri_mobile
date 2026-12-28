@@ -7,11 +7,13 @@ import { Linking } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import WelcomeScreen from '@/app/onboarding/welcome';
 import ClassmatesLayout from '@/app/classmates/_layout';
-import PlanScreen from '@/app/(tabs)/plan';
-import { NotesTab } from '@/components/lecture/notes-tab';
-import { OverviewTab } from '@/components/lecture/overview-tab';
-import { QuizTab } from '@/components/lecture/quiz-tab';
-import { PracticeTab } from '@/components/materials/practice-tab';
+import MonthScreen from '@/app/month';
+import LectureScreen from '@/app/lecture/[id]/index';
+import MaterialPractiseScreen from '@/app/material/[id]/practise';
+import { CardRunner } from '@/components/study/card-runner';
+import { IdeaRunner } from '@/components/study/idea-runner';
+import { NoteLayer } from '@/components/study/note-layer';
+import { QuizRunner } from '@/components/study/quiz-runner';
 import { ClassChangeCard } from '@/components/academic/class-change';
 import { FEATURES } from '@/constants/features';
 import { apiRequest } from '@/services/api-client';
@@ -24,6 +26,7 @@ jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native');
   const { createElement } = jest.requireActual('react');
   return {
+    useLocalSearchParams: () => ({ id: 'local1' }),
     useRouter: () => mockRouter,
     get router() {
       return mockRouter;
@@ -53,6 +56,16 @@ jest.mock('@/services/api-client', () => ({
 jest.mock('@/context/academic-context', () => ({
   useAcademic: () => ({ state: { courses: [], timetable: [], preferences: { weeklyStudyHours: 10 } } }),
 }));
+jest.mock('expo-file-system', () => ({ File: jest.fn(), Directory: jest.fn(), Paths: {} }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: () => Promise.resolve(false) }));
+jest.mock('@/components/recording-sync', () => ({ RecordingSyncRow: () => null }));
+jest.mock('@/context/session-context', () => ({ useSession: () => ({ role: 'student', user: null }), ROLE_HOME: {} }));
+let mockLecture: unknown;
+jest.mock('@/context/lectures-context', () => ({ useLectures: () => ({ loaded: true, lectures: [], getLecture: () => mockLecture }) }));
+let mockMaterial: unknown;
+jest.mock('@/context/materials-context', () => ({ useMaterials: () => ({ loaded: true, materials: [], getMaterial: () => mockMaterial, updateMaterial: jest.fn() }) }));
+jest.mock('@/context/progress-context', () => ({ useProgress: () => ({ events: [], log: jest.fn() }) }));
+jest.mock('@/components/sharing/share-sheet', () => ({ ShareSheet: () => null, shareOptions: () => [] }));
 let mockCalendar: CalendarEvent[] = [];
 jest.mock('@/context/planner-context', () => ({ usePlanner: () => ({ assessments: [], calendar: mockCalendar }) }));
 
@@ -85,6 +98,7 @@ const lecture = {
   createdAt: '2026-12-01T09:00:00Z',
   durationSeconds: 60,
   status: 'ready',
+  seenAt: '2026-12-01T10:00:00Z',
   analysis: {
     source: 'server',
     title: 'Stacks',
@@ -113,71 +127,67 @@ describe('Welcome screen', () => {
 });
 
 describe('Report on AI study material', () => {
+  const nothing = () => {};
+
   it('lecture notes', async () => {
-    await render(<NotesTab notes={[{ heading: 'Stacks', points: ['Last in, first out'] }]} refId="srv1" />);
+    await render(<NoteLayer note={{ heading: 'Stacks', points: ['Last in, first out'] }} refId="srv1" onLeave={nothing} />);
     expect(await sendReport()).toMatchObject({ surface: 'notes', reason: 'harmful', content_ref: 'srv1', content_excerpt: 'Stacks\nLast in, first out' });
   });
 
-  it('lecture summary, key points and flashcards', async () => {
-    const view = <OverviewTab lecture={lecture} canSeek={false} onSeek={jest.fn()} onOpenQuiz={jest.fn()} />;
-    const { unmount } = await render(view);
-    expect(await sendReport(0)).toMatchObject({ surface: 'summary', content_ref: 'srv1', content_excerpt: 'A summary of stacks.' });
-    await unmount();
-    mockApi.mockClear();
-
-    const second = await render(view);
-    expect(await sendReport(1)).toMatchObject({ surface: 'notes', content_excerpt: 'Stack: A LIFO list' });
-    await second.unmount();
-    mockApi.mockClear();
-
-    await render(view);
-    await fireEvent.press(screen.getByText('Flashcards · 1'));
-    expect(await sendReport(2)).toMatchObject({ surface: 'flashcards', content_excerpt: 'Push?\nAdds to the top' });
+  it('lecture summary', async () => {
+    mockLecture = lecture;
+    await render(<LectureScreen />);
+    await fireEvent.press(screen.getByText('What was it about?'));
+    expect(await sendReport()).toMatchObject({ surface: 'summary', content_ref: 'srv1', content_excerpt: 'A summary of stacks.' });
   });
 
-  it('quiz questions, before and after answering', async () => {
-    await render(<QuizTab questions={[question]} refId="srv1" onFinish={jest.fn()} />);
-    await fireEvent.press(screen.getByText('Start quiz'));
+  it('key ideas, under Learn more', async () => {
+    await render(<IdeaRunner ideas={[{ title: 'Stack', summary: 'A LIFO list' }]} surface="notes" refId="srv1" onLeave={nothing} onAsk={nothing} finish={{ label: 'Done', onPress: nothing }} />);
+    await fireEvent.press(screen.getByText('Learn more'));
+    expect(await sendReport()).toMatchObject({ surface: 'notes', content_ref: 'srv1', content_excerpt: 'Stack: A LIFO list' });
+  });
+
+  it('flashcards, one report per card', async () => {
+    const cards = [
+      { question: 'F1', answer: 'B1' },
+      { question: 'F2', answer: 'B2' },
+    ];
+    await render(<CardRunner cards={cards} refId="mat1" onLeave={nothing} />);
+    await fireEvent.press(screen.getByText('Show answer'));
+    expect(await sendReport()).toMatchObject({ surface: 'flashcards', content_ref: 'mat1', content_excerpt: 'F1\nB1' });
+    await fireEvent.press(screen.getByText('Done'));
+    expect(screen.getByText('Reported')).toBeTruthy();
+    // The next card can be reported too.
+    await fireEvent.press(screen.getByText('I knew it'));
+    await fireEvent.press(screen.getByText('Show answer'));
+    expect(screen.getByLabelText('Report this answer')).toBeTruthy();
+  });
+
+  it('quiz questions, with their answer', async () => {
+    const onFinish = jest.fn();
+    await render(<QuizRunner questions={[question]} refId="srv1" onFinish={onFinish} onLeave={nothing} leaveLabel="Done with quiz" />);
+    await fireEvent.press(screen.getByText('LIFO'));
     const body = await sendReport();
     expect(body).toMatchObject({ surface: 'quiz', content_ref: 'srv1' });
     expect(body.content_excerpt).toContain('What is a stack?');
     expect(body.content_excerpt).toContain('Answer: LIFO');
     await fireEvent.press(screen.getByText('Done'));
-
-    await fireEvent.press(screen.getByText('LIFO'));
-    await fireEvent.press(screen.getByText('Check answer'));
-    await fireEvent.press(screen.getByText('See results'));
-    expect(screen.getByLabelText('Report this answer')).toBeTruthy();
+    await fireEvent.press(screen.getByText('See how you did'));
+    expect(screen.getByText('1 of 1')).toBeTruthy();
+    expect(onFinish).toHaveBeenCalledWith(1, 1);
   });
 
-  it('material flashcards (one report per card) and exam questions', async () => {
-    const analysis = {
-      source: 'server',
-      title: 'Notes',
-      summary: '',
-      concepts: [],
-      passages: [],
-      questions: [],
-      flashcards: [
-        { front: 'F1', back: 'B1' },
-        { front: 'F2', back: 'B2' },
-      ],
-      examQuestions: [{ question: 'Explain stacks', marks: 5, modelAnswer: 'LIFO', markingGuide: ['Says LIFO'] }],
-    } as unknown as MaterialAnalysis;
-    await render(<PracticeTab analysis={analysis} serverId="mat1" onSave={jest.fn()} onAnswer={jest.fn()} onCard={jest.fn()} />);
-
-    await fireEvent.press(screen.getByText('Flashcards'));
-    expect(await sendReport()).toMatchObject({ surface: 'flashcards', content_ref: 'mat1', content_excerpt: 'F1\nB1' });
-    await fireEvent.press(screen.getByText('Done'));
-    expect(screen.getByText('Reported')).toBeTruthy();
-    // The next card can be reported too.
-    await fireEvent.press(screen.getByText('F1'));
-    await fireEvent.press(screen.getByText('Got it'));
-    expect(screen.getByLabelText('Report this answer')).toBeTruthy();
-
-    mockApi.mockClear();
+  it('exam questions, with their model answer', async () => {
+    mockMaterial = {
+      id: 'local1',
+      serverId: 'mat1',
+      status: 'ready',
+      analysis: { source: 'server', title: 'Notes', summary: '', concepts: [], passages: [], questions: [], examQuestions: [{ question: 'Explain stacks', marks: 5, modelAnswer: 'LIFO', markingGuide: ['Says LIFO'] }] } as unknown as MaterialAnalysis,
+    };
+    await render(<MaterialPractiseScreen />);
     await fireEvent.press(screen.getByText('Exam-style'));
-    expect(await sendReport()).toMatchObject({ surface: 'quiz', content_excerpt: 'Explain stacks\nLIFO\nSays LIFO' });
+    await fireEvent.press(screen.getByText('Show the model answer'));
+    expect(await sendReport()).toMatchObject({ surface: 'quiz', content_ref: 'mat1', content_excerpt: 'Explain stacks\nLIFO\nSays LIFO' });
   });
 });
 
@@ -207,21 +217,19 @@ describe('Ask classmates is off', () => {
   });
 });
 
-describe('Plan calendar', () => {
-  it('shows an honest empty state, never sample dates', async () => {
-    await render(<PlanScreen />);
-    await fireEvent.press(screen.getByText('Calendar'));
-    expect(screen.getByText('No university dates yet')).toBeTruthy();
+describe('University calendar', () => {
+  it('says there are no dates yet, never sample ones', async () => {
+    await render(<MonthScreen />);
+    expect(screen.getByText(/No university dates yet/)).toBeTruthy();
     expect(screen.queryByText(/sample/i)).toBeNull();
-    expect(screen.queryByText('Exam period')).toBeNull();
   });
 
   it('lists real dates when there are some', async () => {
     mockCalendar = [{ id: 'real1', title: 'Second semester starts', date: '2027-01-11', kind: 'event' } as unknown as CalendarEvent];
-    await render(<PlanScreen />);
-    await fireEvent.press(screen.getByText('Calendar'));
+    await render(<MonthScreen />);
+    await fireEvent.press(screen.getByText('University dates'));
     expect(screen.getByText('Second semester starts')).toBeTruthy();
-    expect(screen.queryByText('No university dates yet')).toBeNull();
+    expect(screen.queryByText(/No university dates yet/)).toBeNull();
   });
 });
 

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
+import { askFirst } from '@/services/ask-first';
 import { useInstitution } from '@/context/institution-context';
 import { Panel, ListRow, Divider } from '@/components/dashboard';
 import { Chip } from '@/components/ui/chip';
@@ -50,9 +51,9 @@ export function SchoolNotices() {
       setList((l) => [n, ...(l ?? [])]);
       setTitle('');
       setBody('');
-      Alert.alert('Notice sent', `Sent to ${n.recipients} ${n.recipients === 1 ? 'person' : 'people'}.`);
+      askFirst('Notice sent', `Sent to ${n.recipients} ${n.recipients === 1 ? 'person' : 'people'}.`);
     } catch (e: any) {
-      Alert.alert('Not sent', reword(e?.message || 'Please try again.', words));
+      askFirst('Not sent', reword(e?.message || 'Please try again.', words));
     } finally {
       setSending(false);
     }

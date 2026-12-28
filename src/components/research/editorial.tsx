@@ -20,7 +20,7 @@ export function EdPage({ children, back = true, right, edges = ['top'] }: { chil
       {(back || right) && (
         <View style={styles.bar}>
           {back ? (
-            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/research' as Href))} hitSlop={10} accessibilityLabel="Go back">
+            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/research' as Href))} hitSlop={10} accessibilityLabel="Go back">
               <Ionicons name="arrow-back" size={22} color={colors.text} />
             </Pressable>
           ) : (

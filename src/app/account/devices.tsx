@@ -1,23 +1,20 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/theme';
-import { ScreenShell, Panel, Divider, StatusBadge } from '@/components/dashboard';
-import { ConfirmSheet } from '@/components/ui/confirm-sheet';
+import { Layer, Row, Rows, TextLink } from '@/components/layers';
+import { useSheet } from '@/components/layers/use-sheet';
+import { BottomSheet, Button, Text } from '@/theme';
 import { listSessions, logoutEverywhere, revokeSession, type DeviceSession } from '@/services/auth-api';
 import { useSession } from '@/context/session-context';
 
 /** Settings → Account → Signed-in devices (GET/DELETE /users/me/sessions, POST /auth/logout-all). */
 export default function DevicesScreen() {
-  const styles = useStyles();
-  const { colors, space, size } = useTheme();
   const { user, signOut } = useSession();
   const [sessions, setSessions] = useState<DeviceSession[] | null>(null);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [confirmAll, setConfirmAll] = useState(false);
+  const [sheet, setSheet] = useSheet<'one' | 'all'>();
+  const [picked, setPicked] = useState<DeviceSession | null>(null);
 
   const load = useCallback(async () => {
     setError('');
@@ -53,7 +50,7 @@ export default function DevicesScreen() {
   };
 
   const signOutAll = async () => {
-    setConfirmAll(false);
+    setSheet(null);
     setBusyId('all');
     try {
       await logoutEverywhere();
@@ -66,76 +63,62 @@ export default function DevicesScreen() {
   };
 
   return (
-    <ScreenShell back eyebrow="ACCOUNT" title="Signed-in devices" edges={['top', 'bottom']}>
-      {!user ? (
-        <Panel>
-          <Text style={styles.body}>Sign in to see your devices.</Text>
-        </Panel>
-      ) : (
-        <>
-          <Panel subtitle="Phones and browsers where your Zuri account is signed in. Sign out any you don’t recognise.">
-            {sessions === null ? (
-              <ActivityIndicator color={colors.text} style={{ paddingVertical: space[5] }} />
-            ) : sessions.length === 0 ? (
-              <Text style={styles.body}>{error || 'No devices found.'}</Text>
-            ) : (
-              sessions.map((s, i) => (
-                <View key={s.id}>
-                  {i > 0 && <Divider />}
-                  <View style={styles.row}>
-                    <Ionicons
-                      name={/mobile|phone|android|ios/i.test(`${s.device_type} ${s.os}`) ? 'phone-portrait-outline' : 'laptop-outline'}
-                      size={size['icon-lg']}
-                      color={colors.text}
-                    />
-                    <View style={styles.rowText}>
-                      <Text style={styles.title}>{describe(s)}</Text>
-                      <Text style={styles.meta}>
-                        {[s.location, s.ip_address, `Active ${when(s.last_active_at)}`].filter(Boolean).join(' · ')}
-                      </Text>
-                    </View>
-                    {s.is_current ? (
-                      <StatusBadge status="good" label="This phone" />
-                    ) : (
-                      <Pressable
-                        onPress={() => remove(s)}
-                        disabled={!!busyId}
-                        hitSlop={12}
-                        style={styles.actionWrap}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Sign out ${describe(s)}`}
-                      >
-                        {busyId === s.id ? <ActivityIndicator size="small" color={colors.text} /> : <Text style={styles.action}>Sign out</Text>}
-                      </Pressable>
-                    )}
-                  </View>
-                </View>
-              ))
-            )}
-            {!!error && sessions !== null && sessions.length > 0 && <Text style={styles.error}>{error}</Text>}
-          </Panel>
-
-          <Panel>
-            <Pressable style={styles.danger} onPress={() => setConfirmAll(true)} disabled={!!busyId} accessibilityRole="button">
-              {busyId === 'all' ? <ActivityIndicator color={colors.danger} /> : <Text style={styles.dangerText}>Sign out of all devices</Text>}
-            </Pressable>
-            <Text style={[styles.meta, styles.centerNote]}>Including this phone. You’ll need to sign in again everywhere.</Text>
-          </Panel>
-        </>
-      )}
-
-      <ConfirmSheet
-        visible={confirmAll}
+    <>
+      <Layer
+        leave="back"
+        leaveTo="/settings/account"
+        title="Signed-in devices"
+        onRefresh={user ? load : undefined}
+        footer={user && sessions?.length ? <Button variant="secondary" label="Sign out everywhere" loading={busyId === 'all'} disabled={!!busyId} onPress={() => setSheet('all')} block /> : undefined}
+      >
+        {!!error && (
+          <Text color="danger" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        )}
+        {!user ? (
+          <Text color="text-muted">Sign in to see your devices.</Text>
+        ) : sessions === null ? (
+          <Text color="text-muted">Loading…</Text>
+        ) : sessions.length === 0 ? (
+          <TextLink label="Try again" onPress={load} />
+        ) : (
+          <Rows>
+            {sessions.map((s) => (
+              <Row
+                key={s.id}
+                icon={isPhone(s) ? 'phone-portrait-outline' : 'laptop-outline'}
+                title={s.is_current ? `This ${isPhone(s) ? 'phone' : 'browser'}` : describe(s)}
+                hint={s.is_current ? 'Now' : when(s.last_active_at)}
+                onPress={s.is_current ? undefined : () => { setPicked(s); setSheet('one'); }}
+              />
+            ))}
+          </Rows>
+        )}
+      </Layer>
+      <BottomSheet
+        visible={sheet === 'one'}
+        onDismiss={() => setSheet(null)}
+        title={picked ? describe(picked) : ''}
+        primary={{ label: 'Sign it out', variant: 'danger', onPress: () => { setSheet(null); if (picked) remove(picked); } }}
+        secondary={{ label: 'It’s mine, keep it', onPress: () => setSheet(null) }}
+      >
+        <Text color="text-muted">{picked ? [picked.location, picked.ip_address, `Last used ${when(picked.last_active_at).toLowerCase()}`].filter(Boolean).join(' · ') : ''}</Text>
+      </BottomSheet>
+      <BottomSheet
+        visible={sheet === 'all'}
+        onDismiss={() => setSheet(null)}
         title="Sign out everywhere?"
-        message="Every phone and browser signed in to your account will be signed out, including this one."
-        confirmLabel="Sign out everywhere"
-        destructive
-        onConfirm={signOutAll}
-        onCancel={() => setConfirmAll(false)}
-      />
-    </ScreenShell>
+        primary={{ label: 'Sign out', variant: 'danger', onPress: signOutAll }}
+        secondary={{ label: 'Cancel', onPress: () => setSheet(null) }}
+      >
+        <Text>You’ll need to sign in again here too.</Text>
+      </BottomSheet>
+    </>
   );
 }
+
+const isPhone = (s: DeviceSession) => /mobile|phone|android|ios/i.test(`${s.device_type} ${s.os}`);
 
 function describe(s: DeviceSession) {
   const name = s.device_name?.trim();
@@ -146,39 +129,11 @@ function describe(s: DeviceSession) {
 
 function when(iso: string) {
   const t = new Date(iso).getTime();
-  if (!t) return 'recently';
+  if (!t) return 'Recently';
   const mins = Math.round((Date.now() - t) / 60000);
-  if (mins < 2) return 'now';
+  if (mins < 2) return 'Now';
   if (mins < 60) return `${mins} min ago`;
   const hrs = Math.round(mins / 60);
   if (hrs < 24) return `${hrs} h ago`;
   return new Date(iso).toLocaleDateString();
-}
-
-function useStyles() {
-  const { colors, space, radius, size, type } = useTheme();
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[3], minHeight: size['touch-target'] },
-        rowText: { flex: 1, gap: space[1] },
-        title: { ...type.subhead, color: colors.text },
-        meta: { ...type.caption, color: colors['text-subtle'] },
-        centerNote: { textAlign: 'center', marginTop: space[2] },
-        body: { ...type.callout, color: colors['text-muted'] },
-        actionWrap: { minHeight: size['touch-target'], justifyContent: 'center' },
-        action: { ...type.subhead, color: colors.danger },
-        error: { ...type.footnote, color: colors.danger, marginTop: space[2] },
-        danger: {
-          height: size['control-height'],
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: colors.danger,
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        dangerText: { ...type.headline, color: colors.danger },
-      }),
-    [colors]
-  );
 }

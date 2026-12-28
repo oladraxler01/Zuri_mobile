@@ -14,6 +14,12 @@ import { register, login } from '@/services/auth-api';
 import { listMemberships, requestLecturerRole } from '@/services/membership-api';
 import { rememberRole } from '@/services/account-role';
 import { ApiError } from '@/services/api-client';
+import { FEATURES } from '@/constants/features';
+
+// Every app open, as before the student-only launch. The lock has its own tests (student-only-launch.test.tsx).
+beforeEach(() => {
+  FEATURES.studentOnlyLaunch = false;
+});
 
 // ─── Fakes ────────────────────────────────────────────────────────
 
@@ -85,10 +91,9 @@ beforeEach(async () => {
 
 describe('Sign up', () => {
   const fillForm = async (email: string) => {
-    await fireEvent.changeText(screen.getByPlaceholderText('Full Name'), 'Agada B');
-    await fireEvent.changeText(screen.getByPlaceholderText('Email Address'), email);
-    await fireEvent.changeText(screen.getByPlaceholderText('Password'), 'longpassword1');
-    await fireEvent.changeText(screen.getByPlaceholderText('Confirm Password'), 'longpassword1');
+    await fireEvent.changeText(screen.getByLabelText('Email'), email);
+    await fireEvent.press(screen.getByLabelText('Continue'));
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'longpassword1');
     await fireEvent.press(screen.getByLabelText('Continue'));
   };
 
@@ -130,7 +135,7 @@ describe('Age and terms', () => {
   it('the create-account screen says so, and asks for no date of birth', async () => {
     await render(<SignUpScreen />);
     expect(screen.getByText(NOTE)).toBeTruthy();
-    expect(screen.queryByPlaceholderText(/birth|age/i)).toBeNull();
+    expect(screen.queryByLabelText(/birth|\bage\b/i)).toBeNull();
   });
 
   it('the sign-in screen says so when Google or Apple could create an account', async () => {
@@ -236,8 +241,8 @@ describe('Sign in', () => {
     mockLogin.mockResolvedValue({ status: 'signed-in', user, freshStart: opts.freshStart ?? false });
     await render(<SignInScreen />);
     await fireEvent.changeText(screen.getByPlaceholderText('name@example.com'), 'agada@x.com');
-    await fireEvent.changeText(screen.getByPlaceholderText('••••••••'), 'longpassword1');
-    await fireEvent.press(screen.getByLabelText('Sign In'));
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'longpassword1');
+    await fireEvent.press(screen.getByLabelText('Sign in'));
 
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     return mockRouter.replace.mock.calls[0][0];

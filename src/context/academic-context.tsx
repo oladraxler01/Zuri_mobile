@@ -2,6 +2,9 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
 import { isBackendConfigured } from '@/services/api-config';
+import { FEATURES } from '@/constants/features';
+import { useSession } from '@/context/session-context';
+import { isLockedRole } from '@/services/account-role';
 import { ApiError, currentUser, loadAuth, onAuthChange } from '@/services/api-client';
 import { createProfileAdapter, profileSync, PROFILE_KEY, SYNCED_FIELDS, type ProfileDetails } from '@/services/phase3/profile';
 import { announceChange, onRemoteChange } from '@/services/device-sync';
@@ -316,6 +319,11 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
   const [studyStats, setStudyStats] = useState<StudyStatsDTO | null>(null);
   const [weakTopics, setWeakTopics] = useState<WeakTopicDTO[]>([]);
 
+  // Students only: a lecturer, school or parent account never sends or loads student data.
+  const session = useSession();
+  const paused = FEATURES.studentOnlyLaunch && (!session.hydrated || isLockedRole(session.role));
+  const canSync = hydrated && !paused;
+
   // Async sync code reads the latest state through this ref.
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -479,8 +487,8 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
 
   const hasPending = state.courses.some((c) => c.pendingSync) || state.timetable.some((t) => t.pendingSync);
   useEffect(() => {
-    if (hydrated && hasPending) schedulePush();
-  }, [hydrated, hasPending, state.courses, state.timetable, schedulePush]);
+    if (canSync && hasPending) schedulePush();
+  }, [canSync, hasPending, state.courses, state.timetable, schedulePush]);
 
   // ─── Pull: replace sample / stale data with what the server has ───
 
@@ -656,19 +664,19 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
 
   // Sync once saved data is loaded, and again whenever someone signs in.
   useEffect(() => {
-    if (!hydrated) return;
+    if (!canSync) return;
     syncFromServer();
     return onAuthChange((user) => {
       if (user) syncFromServer();
       else setSync({ status: 'local' });
     });
-  }, [hydrated, syncFromServer]);
+  }, [canSync, syncFromServer]);
 
   // Name, university, department, level and semester live on the account too
   // (services/phase3/profile.ts): pulled on start, sign-in and return to the app,
   // pushed after every change (queued while offline).
   useEffect(() => {
-    if (!hydrated) return;
+    if (!canSync) return;
     return profileSync.attach(
       createProfileAdapter({
         get: (): ProfileDetails => {
@@ -697,15 +705,15 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         },
       })
     );
-  }, [hydrated]);
+  }, [canSync]);
 
   // Another of the student's devices added courses or classes: re-sync.
   useEffect(() => {
-    if (!hydrated) return;
+    if (!canSync) return;
     return onRemoteChange('courses', () => {
       syncFromServer();
     });
-  }, [hydrated, syncFromServer]);
+  }, [canSync, syncFromServer]);
 
   const actOnTimelineCard = useCallback(async (id: string) => {
     if (!signedIn()) return;

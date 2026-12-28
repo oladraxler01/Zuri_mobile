@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { Button, Card, makeStyles, StateView, Text, TextField } from '@/theme';
-import { CompanionScreen } from '@/components/companion-screen';
+import { Layer, leaveLayer, Mark, Row, Rows, Statement, TextLink } from '@/components/layers';
+import { useSheet } from '@/components/layers/use-sheet';
+import { BottomSheet, Button, Text, TextField } from '@/theme';
+import { shortTime } from '@/utils/time';
 import { useAcademic } from '@/context/academic-context';
 import { useSession } from '@/context/session-context';
 import { sendCheckIn, setClassAnswer, useCompanion, type CheckInResult } from '@/services/companion';
@@ -32,32 +33,34 @@ export function classWord(c: CheckInResult['classmates'] | undefined): string {
 
 /** "Is CSC 301 holding?" One tap answers it. Opened from a notification. */
 export default function CheckInScreen() {
-  const styles = useStyles();
   const params = useLocalSearchParams<{ slotId?: string; serverSlotId?: string; date?: string }>();
   const { state } = useAcademic();
   const { user } = useSession();
   const companion = useCompanion();
   const shared = useFlag('companion');
   const [venue, setVenue] = useState('');
-  const [moving, setMoving] = useState(false);
+  const [sheet, setSheet] = useSheet<'more' | 'moved' | 'who'>();
+  const [changing, setChanging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
   const date = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : localDateKey(new Date());
   const slot = state.timetable.find((s) => (params.slotId ? s.id === params.slotId : !!s.serverId && s.serverId === params.serverSlotId));
 
+  const leave = () => leaveLayer('/(tabs)');
+
   if (!slot) {
     return (
-      <CompanionScreen eyebrow="CLASS CHECK" title="Class not found">
-        <StateView kind="empty" icon="calendar-outline" body="This class isn’t on your timetable any more." actionLabel="Open timetable" onAction={() => router.replace('/(tabs)/plan' as Href)} />
-      </CompanionScreen>
+      <Layer focus leave="close" onLeave={leave} footer={<Button label="Open timetable" onPress={() => router.replace('/(tabs)/plan' as Href)} block />}>
+        <Statement>This class isn’t on your timetable</Statement>
+      </Layer>
     );
   }
 
   const said = companion?.answers[answerKey(slot.id, date)];
   const answer = async (status: ClassAnswer) => {
     if (busy) return;
-    setMoving(false);
+    setChanging(false);
     setMessage('');
     setClassAnswer(slot.id, date, status);
     if (!user || !shared || !slot.serverId) return;
@@ -74,39 +77,86 @@ export default function CheckInScreen() {
   const record = () =>
     router.replace({ pathname: '/lecture-recording', params: { courseId: slot.courseId, courseCode: slot.courseCode } } as unknown as Href);
 
+  if (said && !changing) {
+    const attending = said === 'holding' || said === 'moved';
+    return (
+      <Layer
+        focus
+        leave="close"
+        onLeave={leave}
+        footer={
+          <>
+            {attending && <Button label="Record this class" onPress={record} block />}
+            {said === 'not_there' && <Button label="Add notes from class" onPress={() => router.replace('/material/new' as Href)} block />}
+            <Button variant={said === 'cancelled' ? 'primary' : 'text'} label="Done" onPress={leave} block />
+          </>
+        }
+      >
+        <Mark icon="checkmark" />
+        <Statement>Thanks, noted.</Statement>
+        <Text color="text-muted">{[SAID[said], message].filter(Boolean).join(' ')}</Text>
+        <TextLink label="Change my answer" onPress={() => setChanging(true)} />
+      </Layer>
+    );
+  }
+
   return (
-    <CompanionScreen eyebrow="CLASS CHECK" title={`Is ${slot.courseCode} holding?`} subtitle={`${slot.startTime} to ${slot.endTime}${slot.venue ? ` · ${slot.venue}` : ''}`}>
-      {said ? (
-        <Card title={SAID[said]} body={message || undefined}>
-          <View style={styles.stack}>
-            {said === 'holding' || said === 'moved' ? <Button label="Record this class" icon="mic-outline" onPress={record} /> : null}
-            {said === 'not_there' ? <Button label="Add notes from class" icon="document-text-outline" onPress={() => router.replace('/material/new' as Href)} /> : null}
-          </View>
-        </Card>
-      ) : null}
-      <View style={styles.stack}>
-        <Button block variant={said ? 'secondary' : 'primary'} icon="checkmark-circle-outline" label="It’s holding" disabled={busy} onPress={() => answer('holding')} />
-        <Button block variant="secondary" icon="close-circle-outline" label="It’s cancelled" disabled={busy} onPress={() => answer('cancelled')} />
-        <Button block variant="secondary" icon="location-outline" label="The venue changed" disabled={busy} onPress={() => setMoving(true)} />
-        {moving ? (
-          <View style={styles.stack}>
-            <TextField label="New venue" value={venue} onChangeText={setVenue} autoFocus />
-            <Button label="Save new venue" disabled={!venue.trim() || busy} onPress={() => answer('moved')} />
-          </View>
-        ) : null}
-        <Button block variant="text" label="I’m not there" disabled={busy} onPress={() => answer('not_there')} />
-        <Button block variant="text" label="School isn’t in session" onPress={() => router.push('/companion/school' as Href)} />
-      </View>
-      {shared && slot.serverId ? (
-        <Text style={styles.note}>
-          When two or more of you agree, Zuri tells the rest of the class. Classmates see how many people said it, never who. Your school sees totals only.
-        </Text>
-      ) : null}
-    </CompanionScreen>
+    <>
+      <Layer
+        focus
+        leave="close"
+        onLeave={leave}
+        footer={
+          <>
+            <Button label="Yes, it’s holding" disabled={busy} onPress={() => answer('holding')} block />
+            <Button variant="secondary" label="No, it’s cancelled" disabled={busy} onPress={() => answer('cancelled')} block />
+            <TextLink center label="Something else" onPress={() => setSheet('more')} />
+          </>
+        }
+      >
+        <Statement>{`Is ${slot.courseCode} holding?`}</Statement>
+        <Text color="text-muted">{[`${shortTime(slot.startTime)} to ${shortTime(slot.endTime)}`, slot.venue].filter(Boolean).join(' · ')}</Text>
+        {shared && !!slot.serverId && <TextLink label="Who sees my answer?" onPress={() => setSheet('who')} />}
+      </Layer>
+      <BottomSheet visible={sheet === 'more'} onDismiss={() => setSheet(null)} title="What’s different?">
+        <Rows>
+          <Row icon="location-outline" title="The venue changed" onPress={() => setSheet('moved')} />
+          <Row
+            icon="person-outline"
+            title="I’m not there"
+            onPress={() => {
+              setSheet(null);
+              answer('not_there');
+            }}
+          />
+          <Row
+            icon="home-outline"
+            title="School isn’t in session"
+            onPress={() => {
+              setSheet(null);
+              router.push('/companion/school' as Href);
+            }}
+          />
+        </Rows>
+      </BottomSheet>
+      <BottomSheet
+        visible={sheet === 'moved'}
+        onDismiss={() => setSheet(null)}
+        title="Where is it now?"
+        primary={{
+          label: 'Save',
+          disabled: !venue.trim() || busy,
+          onPress: () => {
+            setSheet(null);
+            answer('moved');
+          },
+        }}
+      >
+        <TextField label="New venue" value={venue} onChangeText={setVenue} />
+      </BottomSheet>
+      <BottomSheet visible={sheet === 'who'} onDismiss={() => setSheet(null)} title="Who sees my answer?" primary={{ label: 'OK', onPress: () => setSheet(null) }}>
+        <Text>When two or more of you agree, Zuri tells the rest of the class. Classmates see how many people said it, never who. Your school sees totals only.</Text>
+      </BottomSheet>
+    </>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  stack: { gap: t.space[3] },
-  note: { ...t.type.footnote, color: t.colors['text-muted'] },
-}));

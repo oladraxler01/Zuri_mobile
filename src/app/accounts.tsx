@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { router, type Href } from 'expo-router';
+import { Redirect, router, type Href } from 'expo-router';
 import { BentoScreen, ListTile, TileRow, type IconName } from '@/components/bento';
 import { Chip, Skeleton, StateView } from '@/theme';
+import { FEATURES } from '@/constants/features';
 import { ROLE_HOME, useSession, type UserRole } from '@/context/session-context';
 import { useInstitution } from '@/context/institution-context';
 import { useLecturer } from '@/context/lecturer-context';
@@ -19,6 +20,12 @@ const ICON: Record<UserRole, IconName> = {
  * school they help run, parent), from the server.
  */
 export default function AccountsScreen() {
+  // Only the student app can open for now, so there is nothing to switch to.
+  if (FEATURES.studentOnlyLaunch) return <Redirect href={'/' as Href} />;
+  return <Accounts />;
+}
+
+function Accounts() {
   const { role, setRole, user } = useSession();
   const { institutionId, chooseSchool } = useInstitution();
   const lecturer = useLecturer();

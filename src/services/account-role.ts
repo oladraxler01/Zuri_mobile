@@ -1,4 +1,5 @@
 import type { Href } from 'expo-router';
+import { FEATURES } from '@/constants/features';
 import type { AuthUser } from '@/services/api-client';
 import { listMemberships, type Membership } from '@/services/membership-api';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
@@ -129,6 +130,45 @@ export function roleForOnboardedUser(
   return server; // 'student' from an active membership, or null
 }
 
+// ─── Students only, for now (FEATURES.studentOnlyLaunch) ──────────
+
+/** True for a lecturer, school or parent role while only students can use Zuri. */
+export function isLockedRole(role: UserRole | null | undefined): boolean {
+  return FEATURES.studentOnlyLaunch && !!role && role !== 'student';
+}
+
+/**
+ * The role for an account while only students can use Zuri. Student whenever
+ * anything says they are one, even if they also teach, run a school or have a child
+ * here. Otherwise the role they do have, which is locked. Null: a new account.
+ * `user.role` alone never makes someone a student: every new account has it.
+ */
+export function studentFirstRole(
+  user: AuthUser,
+  memberships: Pick<Membership, 'role' | 'status'>[],
+  access: Access | null,
+  remembered: UserRole | null
+): UserRole | null {
+  const open = openableRoles(access);
+  const student =
+    open.includes('student') ||
+    memberships.some((m) => norm(m.role) === 'student' && norm(m.status) === 'active') ||
+    user.onboarding_role === 'student' ||
+    remembered === 'student';
+  if (student) return 'student';
+  const chosen = ONBOARDING_ROLES.includes(user.onboarding_role as UserRole) ? (user.onboarding_role as UserRole) : null;
+  return open[0] ?? roleFromServer(user.role, memberships) ?? chosen ?? chooseRole(null, remembered);
+}
+
+/** studentFirstRole, asking the server. Never throws. */
+export async function lookUpStudentFirstRole(user: AuthUser, remembered: UserRole | null): Promise<UserRole | null> {
+  const [memberships, access] = await Promise.all([
+    listMemberships().catch(() => [] as Membership[]),
+    refreshAccess().catch(() => null),
+  ]);
+  return studentFirstRole(user, memberships, access, remembered);
+}
+
 // ─── Remembered role per account (this phone only) ────────────────
 
 // Under the "lexi." prefix, so "Delete all my data" clears it with everything else.
@@ -171,6 +211,7 @@ export async function destinationAfterSignIn(
   user: AuthUser,
   opts: { freshStart: boolean; lecturerSetUp: boolean; currentRole?: UserRole | null }
 ): Promise<SignInDestination> {
+  if (FEATURES.studentOnlyLaunch) return studentOnlyDestination(user, opts);
   const [memberships, access] = await Promise.all([
     listMemberships().catch(() => [] as Membership[]),
     refreshAccess().catch(() => null),
@@ -199,4 +240,14 @@ export async function destinationAfterSignIn(
   }
   if (role === 'lecturer' && !opts.lecturerSetUp) return { role: null, href: '/onboarding/lecturer-setup' as Href };
   return { role, href: (role === 'lecturer' ? '/lecturer' : '/(tabs)') as Href };
+}
+
+/** After sign-in while only students can use Zuri: the student app, student set-up, or the locked page. */
+async function studentOnlyDestination(user: AuthUser, opts: { freshStart: boolean; currentRole?: UserRole | null }): Promise<SignInDestination> {
+  const remembered = opts.freshStart ? null : ((await rememberedRole(user.id).catch(() => null)) ?? opts.currentRole ?? null);
+  const role = await lookUpStudentFirstRole(user, remembered);
+  // The root layout shows the locked page for these, whatever the address.
+  if (isLockedRole(role)) return { role, href: '/' as Href };
+  if (role && (remembered || user.onboarded_at)) return { role, href: ROLE_PATH.student };
+  return { role: null, href: '/onboarding/institution' as Href };
 }
