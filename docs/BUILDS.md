@@ -36,6 +36,8 @@ Pushes to `main` publish to `preview` by themselves (see CI/CD pipeline below); 
 - It never restarts while a lecture is being recorded or waiting to be saved (`src/services/recording/busy.ts`).
 - You screen: "Check for updates" pulls one by hand; the build line shows `update ab12cd34` when an update is running.
 
+**Telling people about a new store build:** once the App Store / Google Play really has it, set `latest` for that store in the backend's `services/gateway/internal/appversion/versions.json` (steps in its `docs/deployment/APP_UPDATE_PROMPT.md`). Older apps then show a pop-up with Update and Later. `minimum` blocks versions older than it until they update.
+
 **Rule: when you add a package with native code, bump `app.json` `"version"` in the same PR.** The runtime version then changes, so the update can't reach older APKs that lack the native code (an older APK running JavaScript that calls a missing native module can crash). 1.2.0 was bumped for Google / Apple sign-in after exactly that slipped through; 1.3.0 for `expo-web-browser` (Zuri Plus checkout). 1.3.1 is the first store build with the Clerk key, so Google and Apple sign-in work on the first open. It also ships `expo-speech` (text to speech) before anything uses it, so Talk to Zuri can reach 1.3.1 phones as an over-the-air update instead of needing a 1.4.0 store build. 1.4.0 turns on recording with the phone locked, which needs new Android permissions and the iPhone audio background mode; it also needs `docs/store/PLAY_FOREGROUND_SERVICE.md` and `docs/store/LOCKED_RECORDING_TEST.md`.
 
 **Plan native packages ahead.** If a planned feature needs a native package, add it to the next store build even before the feature is written. Then the feature itself can ship over the air.
