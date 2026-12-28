@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { apiRequest, currentUser } from '@/services/api-client';
@@ -13,10 +14,10 @@ import { loadJSON, removeKey, saveJSON } from '@/utils/storage';
  *   DELETE /notifications/devices/:token         → { message }
  *   GET    /notifications/history?limit=50       → ServerNotification[]
  *
- * Note: the server's push sender is still a stub (BACKEND_REQUESTS #3), so
- * registered phones don't receive server pushes yet. Class and deadline
- * reminders are scheduled on the phone (services/notifications.ts) so they
- * work offline; they are deliberately not duplicated as server reminders.
+ * With the proactive_worker flag on, the server sends class reminders to registered
+ * phones. A phone that couldn't register (Android builds before 1.3.1 (10) have no FCM)
+ * keeps scheduling its own (services/notifications.ts), so nobody goes without:
+ * see `usePushReady`. Deadline and study reminders are always scheduled on the phone.
  */
 
 export interface NotificationPrefs {
@@ -61,6 +62,29 @@ export async function getHistory(limit = 50): Promise<ServerNotification[]> {
 
 const DEVICE_KEY = 'zuri.push.device.v1';
 
+/** Whether the server can reach this phone for the signed-in student. */
+let pushReady = false;
+const pushListeners = new Set<(on: boolean) => void>();
+
+function setPushReady(on: boolean) {
+  if (on === pushReady) return;
+  pushReady = on;
+  pushListeners.forEach((fn) => fn(on));
+}
+
+/** React hook: true once this phone is registered for server pushes. */
+export function usePushReady(): boolean {
+  const [on, setOn] = useState(pushReady);
+  useEffect(() => {
+    pushListeners.add(setOn);
+    setOn(pushReady); // may have changed since the first render
+    return () => {
+      pushListeners.delete(setOn);
+    };
+  }, []);
+  return on;
+}
+
 /**
  * Register this phone for server pushes. Needs notification permission and a
  * development/production build (Expo Go and the web can't give a device token).
@@ -68,21 +92,36 @@ const DEVICE_KEY = 'zuri.push.device.v1';
  * Never throws.
  */
 export async function registerThisDevice(): Promise<'registered' | 'no-permission' | 'unsupported' | 'failed'> {
-  if (Platform.OS === 'web' || !currentUser()) return 'unsupported';
+  const userId = currentUser()?.id;
+  if (Platform.OS === 'web' || !userId) return 'unsupported';
+  // Someone else may have signed in while this ran: their own call decides then.
+  const ready = (on: boolean) => {
+    if (currentUser()?.id === userId) setPushReady(on);
+  };
+  let known = false;
   try {
     const perm = await Notifications.getPermissionsAsync();
-    if (!perm.granted) return 'no-permission';
+    if (!perm.granted) {
+      ready(false);
+      return 'no-permission';
+    }
+    const saved = await loadJSON<{ token: string; userId: string }>(DEVICE_KEY);
+    // Registered on an earlier visit: still true when this one is offline.
+    known = !!saved?.token && saved.userId === userId;
+    ready(known);
     const { data } = await Notifications.getDevicePushTokenAsync();
     const token = typeof data === 'string' ? data : JSON.stringify(data);
-    const saved = await loadJSON<{ token: string; userId: string }>(DEVICE_KEY);
-    if (saved?.token === token && saved.userId === currentUser()?.id) return 'registered';
+    if (known && saved?.token === token) return 'registered';
+    known = false; // a new token: the server can't reach this phone until it has it
     await apiRequest('/notifications/devices/register', {
       method: 'POST',
       body: { device_token: token, device_type: Platform.OS },
     });
-    await saveJSON(DEVICE_KEY, { token, userId: currentUser()!.id });
+    await saveJSON(DEVICE_KEY, { token, userId });
+    ready(true);
     return 'registered';
   } catch (e) {
+    ready(known);
     console.warn('[push] could not register this phone', e);
     return 'failed';
   }
@@ -90,6 +129,7 @@ export async function registerThisDevice(): Promise<'registered' | 'no-permissio
 
 /** Stop server pushes to this phone (before signing out). Never throws. */
 export async function unregisterThisDevice(): Promise<void> {
+  setPushReady(false);
   try {
     const saved = await loadJSON<{ token: string }>(DEVICE_KEY);
     if (!saved?.token) return;
