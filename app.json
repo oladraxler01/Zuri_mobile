@@ -12,6 +12,9 @@
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.zurilearn.app",
       "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:app.zurilearn.com"
+      ],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSPhotoLibraryUsageDescription": "Zuri lets you choose photos, such as a picture of your timetable or notes, to read and turn into study material."
@@ -25,7 +28,24 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.zurilearn.app"
+      "package": "com.zurilearn.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "app.zurilearn.com",
+              "pathPrefix": "/c/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "output": "single",
