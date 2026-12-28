@@ -112,7 +112,7 @@ it('sending makes a link and opens the share sheet; it is off where the flag is'
   mockCourses = [course];
   mockSlots = [slot];
   mockDue = [due];
-  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
   const { result, rerender } = await renderHook(() => useSendCopy());
   await act(async () => result.current!.course('c1', 'CSC 201'));
   expect(share.mock.calls[0][0]).toEqual({ message: 'CSC 201: 1 class a week, 1 deadline. Tap to add it to your Zuri, no typing:\nhttps://app.zurilearn.com/s/AB23CD45' });

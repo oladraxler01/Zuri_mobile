@@ -3,13 +3,11 @@ import { router, type Href } from 'expo-router';
 import { CourseFormSheet } from '@/components/course/course-form-sheet';
 import { Layer, Mark, Row, Rows } from '@/components/layers';
 import { useAcademic } from '@/context/academic-context';
-import { useSendCopy } from '@/hooks/use-send-copy';
 import { Button, Text } from '@/theme';
 
 /** Courses: names only. Everything about a course is inside it. */
 export default function CoursesScreen() {
   const { state } = useAcademic();
-  const sendCopy = useSendCopy();
   const [adding, setAdding] = useState(false);
   const open = (id: string) => router.push(`/course/${id}` as Href);
   const empty = !state.courses.length;
@@ -23,7 +21,7 @@ export default function CoursesScreen() {
           empty
             ? undefined
             : [
-                ...(sendCopy ? [{ icon: 'share-outline' as const, label: 'Send my courses and times to classmates', onPress: sendCopy.everything }] : []),
+                { icon: 'calendar-outline', label: 'Your timetable', onPress: () => router.push('/timetable' as Href) },
                 { icon: 'add', label: 'Add a course', onPress: () => setAdding(true) },
               ]
         }
