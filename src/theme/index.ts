@@ -23,6 +23,7 @@ export type { ColorName, TypeStyle, SizeName, ShadowName } from './tokens';
 
 export {
   ThemeProvider,
+  ForestLayer,
   useTheme,
   useAppearance,
   buildTheme,

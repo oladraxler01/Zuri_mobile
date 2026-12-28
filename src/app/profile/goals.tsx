@@ -1,22 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Layer, Row, Rows } from '@/components/layers';
+import { useSheet } from '@/components/layers/use-sheet';
+import { PickSheet } from '@/components/ui/pick-sheet';
 import { useAcademic } from '@/context/academic-context';
-import { ScreenShell, Panel } from '@/components/dashboard';
-import { Chip } from '@/components/ui/chip';
+import { formatMinutes } from '@/utils/home-bento';
 import { useSession } from '@/context/session-context';
 import { completeGoal, createGoal, deleteGoal, listGoals } from '@/services/progress-api';
-import { makeStyles, useTheme } from '@/theme';
+import { BottomSheet, Button, Text, TextField } from '@/theme';
 
 const GPA_TARGETS = ['4.50+ (First Class)', '3.50–4.49 (Second Class Upper)', '2.40–3.49 (Second Class Lower)', 'Just pass every course'];
 
+const HOURS = [6, 10, 14, 16, 20, 28];
+/** The usual choices, plus whatever the student already had. */
+const hourOptions = (now: number) => [...new Set([...HOURS, now])].sort((a, b) => a - b);
+
 /** Goals: target GPA, weekly study hours and the student's own semester goals. */
 export default function GoalsScreen() {
-  const styles = useStyles();
-  const { colors } = useTheme();
   const { state, updatePreferences, setAcademicInfo } = useAcademic();
   const p = state.preferences;
   const [text, setText] = useState('');
+  const [sheet, setSheet] = useSheet<'result' | 'hours' | 'add' | 'goal'>();
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [syncNote, setSyncNote] = useState('');
   const { user } = useSession();
   const goalsRef = useRef(state.goals);
@@ -76,63 +80,78 @@ export default function GoalsScreen() {
     if (user && g?.serverId) deleteGoal(g.serverId).catch(() => setSyncNote('Couldn’t remove it from your account right now.'));
   };
 
+  const picked = state.goals.find((g) => g.id === pickedId);
+  const close = () => setSheet(null);
+
   return (
-    <ScreenShell back eyebrow="PROFILE" title="Goals" edges={['top', 'bottom']}>
-      <Panel title="Target result">
-        <View style={styles.wrap}>
-          {GPA_TARGETS.map((g) => (
-            <Chip key={g} label={g} on={p.targetGpa === g} onPress={() => updatePreferences({ targetGpa: g })} />
+    <>
+      <Layer leave="back" leaveTo="/(tabs)/you" title="My goals" footer={<Button variant="secondary" label="Add a goal" onPress={() => setSheet('add')} block />}>
+        <Rows>
+          <Row icon="ribbon-outline" title={p.targetGpa || 'Choose a target'} hint="Result" onPress={() => setSheet('result')} />
+          <Row icon="time-outline" title={`${p.weeklyStudyHours} hours a week`} hint="Study time" onPress={() => setSheet('hours')} />
+          {state.goals.map((g) => (
+            <Row
+              key={g.id}
+              icon={g.done ? 'checkmark-circle' : 'ellipse-outline'}
+              title={g.text}
+              hint={g.done ? 'Done' : undefined}
+              onPress={() => {
+                setPickedId(g.id);
+                setSheet('goal');
+              }}
+            />
           ))}
-        </View>
-      </Panel>
-
-      <Panel title="Weekly study time" subtitle="Your study plan spreads sessions within this">
-        <View style={styles.stepper}>
-          <Pressable style={styles.step} onPress={() => updatePreferences({ weeklyStudyHours: Math.max(2, p.weeklyStudyHours - 2) })} accessibilityLabel="Less">
-            <Ionicons name="remove" size={20} color={colors.text} />
-          </Pressable>
-          <Text style={styles.hours}>{p.weeklyStudyHours} h</Text>
-          <Pressable style={styles.step} onPress={() => updatePreferences({ weeklyStudyHours: Math.min(40, p.weeklyStudyHours + 2) })} accessibilityLabel="More">
-            <Ionicons name="add" size={20} color={colors.text} />
-          </Pressable>
-        </View>
-        <Text style={styles.muted}>About {Math.round((p.weeklyStudyHours * 60) / 7)} minutes a day.</Text>
-      </Panel>
-
-      <Panel title="Semester goals" subtitle={`${state.goals.filter((g) => g.done).length} of ${state.goals.length} done`}>
-        {state.goals.map((g) => (
-          <View key={g.id} style={styles.goal}>
-            <Pressable onPress={() => toggle(g.id)} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: g.done }}>
-              <Ionicons name={g.done ? 'checkbox' : 'square-outline'} size={22} color={g.done ? colors.success : colors['text-subtle']} />
-            </Pressable>
-            <Text style={[styles.goalText, g.done && styles.goalDone]}>{g.text}</Text>
-            <Pressable onPress={() => remove(g.id)} hitSlop={8} accessibilityLabel="Remove goal">
-              <Ionicons name="close" size={18} color={colors['text-subtle']} />
-            </Pressable>
-          </View>
-        ))}
-        <View style={styles.addRow}>
-          <TextInput style={styles.input} value={text} onChangeText={setText} onSubmitEditing={add} placeholder="e.g. Finish every lecture quiz the same day" placeholderTextColor={colors['text-subtle']} returnKeyType="done" />
-          <Pressable style={[styles.addBtn, !text.trim() && { opacity: 0.4 }]} disabled={!text.trim()} onPress={add} accessibilityLabel="Add goal">
-            <Ionicons name="add" size={20} color={colors['on-primary']} />
-          </Pressable>
-        </View>
-        {!!syncNote && <Text style={styles.muted}>{syncNote}</Text>}
-      </Panel>
-    </ScreenShell>
+        </Rows>
+        {!!syncNote && (
+          <Text variant="footnote" color="text-muted">
+            {syncNote}
+          </Text>
+        )}
+      </Layer>
+      <PickSheet visible={sheet === 'result'} title="What result do you want?" options={GPA_TARGETS.map((g) => ({ key: g, label: g }))} value={p.targetGpa} onPick={(targetGpa) => updatePreferences({ targetGpa })} onDismiss={close} />
+      <PickSheet
+        visible={sheet === 'hours'}
+        title="Hours a week"
+        note="Your plan spreads study time across the week."
+        options={hourOptions(p.weeklyStudyHours).map((h) => ({ key: h, label: `${h} hours, about ${formatMinutes(Math.round((h * 60) / 7 / 5) * 5)} a day` }))}
+        value={p.weeklyStudyHours}
+        onPick={(weeklyStudyHours) => updatePreferences({ weeklyStudyHours })}
+        onDismiss={close}
+      />
+      <BottomSheet
+        visible={sheet === 'add'}
+        onDismiss={close}
+        title="Add a goal"
+        primary={{
+          label: 'Add',
+          disabled: !text.trim(),
+          onPress: () => {
+            close();
+            add();
+          },
+        }}
+      >
+        <TextField label="This semester I want to" value={text} onChangeText={setText} placeholder="e.g. Finish past questions" />
+      </BottomSheet>
+      <BottomSheet
+        visible={sheet === 'goal'}
+        onDismiss={close}
+        title={picked?.text ?? ''}
+        primary={{
+          label: picked?.done ? 'Not done yet' : 'Mark as done',
+          onPress: () => {
+            close();
+            if (picked) toggle(picked.id);
+          },
+        }}
+        secondary={{
+          label: 'Remove it',
+          onPress: () => {
+            close();
+            if (picked) remove(picked.id);
+          },
+        }}
+      />
+    </>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: t.space[5], marginBottom: t.space[2] },
-  step: { width: 44, height: 44, borderRadius: t.radius.full, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center' },
-  hours: { ...t.type['title-1'], color: t.colors.text, minWidth: 70, textAlign: 'center' },
-  muted: { ...t.type.footnote, color: t.colors['text-subtle'] },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3], borderBottomWidth: 1, borderBottomColor: t.colors.border },
-  goalText: { ...t.type.callout, flex: 1, color: t.colors.text },
-  goalDone: { color: t.colors['text-subtle'], textDecorationLine: 'line-through' },
-  addRow: { flexDirection: 'row', gap: t.space[3], marginTop: t.space[3] },
-  input: { ...t.type.footnote, flex: 1, height: 46, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4], color: t.colors.text },
-  addBtn: { width: 46, height: 46, borderRadius: t.radius.full, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center' },
-}));

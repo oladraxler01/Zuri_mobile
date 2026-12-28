@@ -48,6 +48,9 @@ export function dayLabel(iso: string): string {
 }
 
 /** Parse "09:00 AM" → minutes after midnight. */
+/** "09:00 AM" → "9:00 AM" */
+export const shortTime = (t: string): string => t.replace(/^0/, '');
+
 export function parseTimeOfDay(value: string): number {
   const match = value.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
   if (!match) return 0;

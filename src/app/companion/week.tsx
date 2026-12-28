@@ -1,64 +1,80 @@
-import React from 'react';
-import { Share, View } from 'react-native';
+import React, { useState } from 'react';
+import { Share } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { Button, Card, makeStyles, Text } from '@/theme';
-import { CompanionScreen } from '@/components/companion-screen';
+import { Layer, leaveLayer, OneNumber, Statement, TextLink } from '@/components/layers';
 import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { useProgress } from '@/context/progress-context';
 import { useCompanion } from '@/services/companion';
+import { Button, Text } from '@/theme';
 import { weekReport } from '@/utils/companion';
+import { formatMinutes } from '@/utils/home-bento';
 import { localDateKey } from '@/utils/planner';
-import { formatDuration } from '@/utils/time';
 
-/** The student's own week, made on the phone from what they did. */
+const LAST = 3;
+
+/** The student's own week, told in three screens. Made on the phone from what they did. */
 export default function YourWeekScreen() {
-  const styles = useStyles();
   const { state } = useAcademic();
   const { lectures } = useLectures();
   const { events } = useProgress();
   const companion = useCompanion();
+  const [at, setAt] = useState(1);
   const now = new Date();
   const r = weekReport({
-    now, timetable: state.timetable, courses: state.courses, lectures, events,
+    now,
+    timetable: state.timetable,
+    courses: state.courses,
+    lectures,
+    events,
     state: companion ?? { since: localDateKey(now), answers: {}, school: 'in_session' },
   });
   const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
   const day = (d: Date) => d.toLocaleDateString([], { day: 'numeric', month: 'short' });
-  const stats = [
-    { label: 'Studied', value: formatDuration(r.minutes * 60) },
-    { label: 'Questions answered', value: `${r.answered}` },
-    { label: 'Answered right', value: r.accuracy === null ? '–' : `${r.accuracy}%` },
-    { label: 'Day streak', value: `${r.streak}` },
-  ];
-  const message = `My week with Zuri: ${formatDuration(r.minutes * 60)} studied, ${r.answered} questions answered${r.accuracy === null ? '' : `, ${r.accuracy}% right`}, ${r.streak}-day streak. https://zurilearn.com`;
+  const leave = () => leaveLayer('/(tabs)');
+  const active = r.answered > 0 || r.minutes > 0;
+  const shareWeek = () =>
+    Share.share({
+      message: `My week with Zuri: ${formatMinutes(r.minutes)} studied, ${r.answered} questions answered${r.accuracy === null ? '' : `, ${r.accuracy}% right`}, ${r.streak}-day streak. https://zurilearn.com`,
+    }).catch(() => {});
 
   return (
-    <CompanionScreen eyebrow={`${day(from)} TO ${day(now)}`.toUpperCase()} title="Your week">
-      <View style={styles.grid}>
-        {stats.map((s) => (
-          <View key={s.label} style={styles.stat} accessible accessibilityLabel={`${s.label}: ${s.value}`}>
-            <Text style={styles.value}>{s.value}</Text>
-            <Text style={styles.label}>{s.label}</Text>
-          </View>
-        ))}
-      </View>
-      <Card eyebrow="WHAT ZURI NOTICED">
-        <View style={styles.list}>
-          {r.insights.map((i) => <Text key={i} style={styles.body}>{i}</Text>)}
-        </View>
-      </Card>
-      {r.weakest ? <Button block label={`Practise ${r.weakest}`} onPress={() => router.push('/study' as Href)} /> : <Button block label="Practise now" onPress={() => router.push('/study' as Href)} />}
-      {r.answered || r.minutes ? <Button block variant="secondary" icon="share-outline" label="Share my week" onPress={() => Share.share({ message }).catch(() => {})} /> : null}
-    </CompanionScreen>
+    <Layer
+      tone="forest"
+      focus
+      leave="close"
+      onLeave={leave}
+      label={`${day(from)} to ${day(now)}`}
+      step={{ at, of: LAST }}
+      footer={
+        at < LAST ? (
+          <Button label="Next" onPress={() => setAt(at + 1)} block />
+        ) : (
+          <>
+            <Button label={r.weakest ? 'Practise it' : 'Practise now'} onPress={() => router.replace((r.weakest ? { pathname: '/study/session', params: { mode: 'weak' } } : '/study') as unknown as Href)} block />
+            {active && <TextLink center label="Share my week" onPress={shareWeek} />}
+          </>
+        )
+      }
+    >
+      {at === 1 && (
+        <>
+          <OneNumber value={formatMinutes(r.minutes)} label="studied" />
+          <Text color="text-muted">{r.streak > 0 ? `${r.streak} ${r.streak === 1 ? 'day' : 'days'} in a row.` : 'Ten minutes tomorrow starts a new streak.'}</Text>
+        </>
+      )}
+      {at === 2 && (
+        <>
+          <Statement>{r.answered ? `${r.answered} ${r.answered === 1 ? 'question' : 'questions'} answered${r.accuracy === null ? '' : `, ${r.accuracy}% right`}.` : 'No questions answered yet.'}</Statement>
+          {!!r.insights[0] && <Text color="text-muted">{r.insights[0]}</Text>}
+        </>
+      )}
+      {at === 3 && (
+        <>
+          <Statement>{r.weakest ? `${r.weakest} needs another look.` : 'Keep going next week.'}</Statement>
+          {!!r.insights[1] && <Text color="text-muted">{r.insights[1]}</Text>}
+        </>
+      )}
+    </Layer>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3] },
-  stat: { flexGrow: 1, flexBasis: '45%', backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, padding: t.space[4], gap: t.space[1], boxShadow: t.shadows.card },
-  value: { ...t.type.stat, color: t.colors.text },
-  label: { ...t.type.footnote, color: t.colors['text-muted'] },
-  list: { gap: t.space[3], marginTop: t.space[2] },
-  body: { ...t.type.callout, color: t.colors.text },
-}));

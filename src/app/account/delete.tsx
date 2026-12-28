@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Linking, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Linking } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
-import { useTheme } from '@/theme';
+import { askFirst } from '@/services/ask-first';
+import { PasswordField } from '@/components/auth/password-field';
+import { Layer, leaveLayer, Mark, Statement, TextLink } from '@/components/layers';
+import { Button, Text } from '@/theme';
 import { DELETE_ACCOUNT_URL } from '@/constants/legal';
-import { ScreenShell, Panel } from '@/components/dashboard';
 import { deleteAccount, type DeleteProof } from '@/services/auth-api';
 import {
   isAppleSignInAvailable,
@@ -23,8 +25,6 @@ import { openStoreSubscriptions, storePlatform } from '@/services/store-billing'
  * data on the server, not just on this phone.
  */
 export default function DeleteAccountScreen() {
-  const styles = useStyles();
-  const { colors } = useTheme();
   const { user, signOut } = useSession();
   const [password, setPassword] = useState('');
   const [sure, setSure] = useState(false);
@@ -56,12 +56,11 @@ export default function DeleteAccountScreen() {
     await resetAllData();
     signOut();
     router.replace('/onboarding/welcome' as Href);
-    Alert.alert('Account deleted', 'Your account is closed, and all your data will be permanently deleted within 24 hours.');
+    askFirst('Account deleted', 'Your account is closed, and all your data will be permanently deleted within 24 hours.');
   };
 
   const remove = async () => {
     if (busy) return;
-    if (!sure) return setError('Tick the box to confirm.');
     if (!password) return setError('Enter your password.');
     setError('');
     setBusy(true);
@@ -75,7 +74,6 @@ export default function DeleteAccountScreen() {
 
   const removeWith = async (provider: SocialProvider) => {
     if (busy) return;
-    if (!sure) return setError('Tick the box to confirm.');
     setError('');
     setBusy(true);
     try {
@@ -91,165 +89,81 @@ export default function DeleteAccountScreen() {
     }
   };
 
-  return (
-    <ScreenShell back eyebrow="ACCOUNT" title="Delete account" edges={['top', 'bottom']}>
-      {!user ? (
-        <Panel>
-          <Text style={styles.body}>Sign in to delete your account.</Text>
-        </Panel>
-      ) : (
-        <Panel>
-          <View style={styles.form}>
-            <Text style={styles.title}>This can’t be undone</Text>
-            <Text style={styles.body}>
-              Deleting your account signs you out on every device and permanently deletes your profile, courses and
-              timetable, lecture recordings and transcripts, notes, AI chats, quizzes, flashcards, study plans, progress
-              and uploaded files. Everything is gone within 24 hours.
+  const leave = () => leaveLayer('/settings/account');
+  const otherWays = <TextLink center label="Other ways to delete" onPress={() => Linking.openURL(DELETE_ACCOUNT_URL)} />;
+
+  if (!user) {
+    return (
+      <Layer focus leave="close" onLeave={leave} footer={otherWays}>
+        <Statement>Sign in first</Statement>
+        <Text color="text-muted">Then you can delete your account.</Text>
+      </Layer>
+    );
+  }
+
+  if (!sure) {
+    return (
+      <Layer
+        focus
+        leave="close"
+        onLeave={leave}
+        footer={
+          <>
+            <Button variant="danger" label="Continue" onPress={() => setSure(true)} block />
+            <Button variant="secondary" label="Keep my account" onPress={leave} block />
+          </>
+        }
+      >
+        <Mark icon="alert-outline" tone="problem" />
+        <Statement>Delete your account?</Statement>
+        <Text color="text-muted">Everything goes within 24 hours, on every device: lectures, recordings, notes, chats, files and progress. This can’t be undone.</Text>
+        {storeSub && (
+          <>
+            <Text color="warning">
+              Cancel Zuri Plus in {storeName} first. Deleting your account doesn’t stop those payments, and only you can.
             </Text>
-            <Text style={styles.body}>Signed in as {user.email}</Text>
+            {canOpenStore && <TextLink label="Open my subscriptions" onPress={() => openStoreSubscriptions('zuri_plus_monthly').catch(() => {})} />}
+          </>
+        )}
+      </Layer>
+    );
+  }
 
-            {storeSub ? (
-              <View style={styles.storeWarn} accessible accessibilityRole="alert">
-                <Text style={styles.storeWarnTitle}>Cancel Zuri Plus in {storeName} first</Text>
-                <Text style={styles.body}>
-                  You pay for Zuri Plus through {storeName}. Deleting your account doesn’t stop those payments: only you
-                  can cancel them, in your {storeSub === 'apple' ? 'Apple ID' : 'Google Play'} subscriptions.
-                </Text>
-                {canOpenStore ? (
-                  <Pressable onPress={() => openStoreSubscriptions('zuri_plus_monthly').catch(() => {})} accessibilityRole="button" hitSlop={8}>
-                    <Text style={styles.link}>Open my subscriptions</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : null}
-
-            <Pressable
-              style={styles.check}
-              onPress={() => setSure((v) => !v)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: sure }}
-            >
-              <View style={[styles.box, sure && { backgroundColor: colors.danger, borderColor: colors.danger }]}>
-                {sure && <Text style={styles.tick}>✓</Text>}
-              </View>
-              <Text style={styles.checkText}>I understand my account and data will be permanently deleted.</Text>
-            </Pressable>
-
-            {noPassword ? (
-              <>
-                <Text style={styles.body}>Confirm it’s you by signing in again with the account you used for Zuri.</Text>
-                {!!error && <Text style={styles.error}>{error}</Text>}
-                {busy && <ActivityIndicator color={colors.danger} />}
-                {google && (
-                  <Pressable style={[styles.button, busy && { opacity: 0.7 }]} onPress={() => removeWith('google')} disabled={busy} accessibilityRole="button">
-                    <Text style={styles.buttonText}>Confirm with Google and delete</Text>
-                  </Pressable>
-                )}
-                {apple && (
-                  <Pressable style={[styles.button, busy && { opacity: 0.7 }]} onPress={() => removeWith('apple')} disabled={busy} accessibilityRole="button">
-                    <Text style={styles.buttonText}>Confirm with Apple and delete</Text>
-                  </Pressable>
-                )}
-                {!google && !apple && (
-                  <Text style={styles.body}>
-                    This phone can’t confirm with Google or Apple. Set a password with “Forgot your password?” on the sign-in
-                    screen, or use the link below.
-                  </Text>
-                )}
-              </>
-            ) : (
-              <>
-                <View style={styles.field}>
-                  <Text style={styles.label}>Your password</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    onSubmitEditing={remove}
-                  />
-                </View>
-                {!!error && <Text style={styles.error}>{error}</Text>}
-                <Pressable
-                  style={[styles.button, busy && { opacity: 0.7 }]}
-                  onPress={remove}
-                  disabled={busy}
-                  accessibilityRole="button"
-                >
-                  {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Delete my account</Text>}
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push({ pathname: '/onboarding/forgot-password', params: { email: user.email } } as Href)}
-                  style={styles.linkWrap}
-                  accessibilityRole="link"
-                >
-                  <Text style={styles.link}>Forgot your password?</Text>
-                </Pressable>
-              </>
-            )}
-            <Pressable
-              onPress={() => Linking.openURL(DELETE_ACCOUNT_URL)}
-              style={styles.linkWrap}
-              accessibilityRole="link"
-            >
-              <Text style={styles.link}>Other ways to delete your account</Text>
-            </Pressable>
-          </View>
-        </Panel>
+  return (
+    <Layer
+      leave="back"
+      onLeave={() => setSure(false)}
+      label={user.email}
+      title={noPassword ? 'Confirm it’s you' : 'Enter your password'}
+      footer={
+        <>
+          {noPassword ? (
+            <>
+              {google && <Button variant="danger" label="Confirm with Google and delete" loading={busy} onPress={() => removeWith('google')} block />}
+              {apple && <Button variant="danger" label="Confirm with Apple and delete" loading={busy} onPress={() => removeWith('apple')} block />}
+            </>
+          ) : (
+            <Button variant="danger" label="Delete my account" loading={busy} onPress={remove} block />
+          )}
+          {otherWays}
+        </>
+      }
+    >
+      {noPassword ? (
+        <>
+          <Text color="text-muted">
+            {google || apple
+              ? 'Sign in once more with the account you use for Zuri. That deletes it.'
+              : 'This phone can’t confirm with Google or Apple. Set a password with “Forgot password?” on the sign-in screen, or use the link below.'}
+          </Text>
+          {!!error && <Text color="danger">{error}</Text>}
+        </>
+      ) : (
+        <>
+          <PasswordField value={password} onChangeText={setPassword} error={error || undefined} autoComplete="current-password" textContentType="password" onSubmitEditing={remove} />
+          <TextLink label="Forgot password?" onPress={() => router.push({ pathname: '/onboarding/forgot-password', params: { email: user.email } } as Href)} />
+        </>
       )}
-    </ScreenShell>
-  );
-}
-
-function useStyles() {
-  const { colors, space, radius, size, type } = useTheme();
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        form: { gap: space[4] },
-        field: { gap: space[2] },
-        title: { ...type['title-2'], color: colors.text },
-        body: { ...type.callout, color: colors['text-muted'] },
-        label: { ...type.subhead, color: colors['text-muted'] },
-        check: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: size['touch-target'] },
-        box: {
-          width: 24,
-          height: 24,
-          borderRadius: radius.sm,
-          borderWidth: 2,
-          borderColor: colors['border-strong'],
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        tick: { color: colors.surface, fontWeight: '700' },
-        storeWarn: { gap: space[2], padding: space[4], borderRadius: radius.md, backgroundColor: colors['warning-container'] },
-        storeWarnTitle: { ...type.headline, color: colors.text },
-        checkText: { ...type.callout, color: colors.text, flex: 1 },
-        input: {
-          height: size['control-height'],
-          borderRadius: radius.md,
-          borderWidth: 1,
-          borderColor: colors['border-strong'],
-          backgroundColor: colors['surface-sunken'],
-          paddingHorizontal: space[4],
-          ...type.body,
-          color: colors.text,
-        },
-        error: { ...type.footnote, color: colors.danger },
-        button: {
-          height: size['control-height'],
-          borderRadius: radius.md,
-          backgroundColor: colors.danger,
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginTop: space[2],
-        },
-        buttonText: { ...type.headline, color: colors.surface },
-        linkWrap: { alignSelf: 'center', minHeight: size['touch-target'], justifyContent: 'center' },
-        link: { ...type.subhead, color: colors['accent-text'], textDecorationLine: 'underline' },
-      }),
-    [colors]
+    </Layer>
   );
 }

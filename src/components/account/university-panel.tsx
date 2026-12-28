@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Button, Text, useTheme } from '@/theme';
-import { Panel } from '@/components/dashboard';
+import { Layer, Mark, Statement } from '@/components/layers';
+import { Button, Text } from '@/theme';
 import { useSession } from '@/context/session-context';
 import { useAcademic } from '@/context/academic-context';
 import { ApiError } from '@/services/api-client';
@@ -22,7 +20,6 @@ import {
 export function UniversityAccountPanel() {
   const { user } = useSession();
   const { state, syncFromServer } = useAcademic();
-  const { colors, space, size } = useTheme();
   const [memberships, setMemberships] = useState<Membership[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -44,16 +41,6 @@ export function UniversityAccountPanel() {
   useEffect(() => {
     if (user) load();
   }, [user, load]);
-
-  if (!user) {
-    return (
-      <Panel title="Your university on Zuri">
-        <Text variant="footnote" color="text-subtle">
-          Sign in to link your account to your university.
-        </Text>
-      </Panel>
-    );
-  }
 
   const connect = async () => {
     if (!institutionId) return;
@@ -78,49 +65,33 @@ export function UniversityAccountPanel() {
     }
   };
 
+  const needsJoin = !!user && memberships !== null && !!institutionId && (!mine || !mine.is_default);
+  const words = !user
+    ? { title: 'Sign in first', body: 'Then you can connect your account to your university.' }
+    : memberships === null
+      ? { title: 'Checking…', body: '' }
+      : !institutionId
+        ? { title: 'Not on Zuri yet', body: 'Your courses and notes work as usual.' }
+        : mine
+          ? { title: 'You’re connected', body: mine.identifier ? `Matric number: ${mine.identifier}` : 'As a student.' }
+          : { title: 'Connect your school account', body: 'Your timetable and class posts can then arrive by themselves, once your school sends them to Zuri.' };
+
   return (
-    <Panel title="Your university on Zuri" subtitle="Links your account to your school for university features">
-      {memberships === null ? (
-        <ActivityIndicator color={colors.text} />
-      ) : !institutionId ? (
-        <Text variant="footnote" color="text-muted">
-          {state.university} isn’t on Zuri yet, so there’s nothing to link. Your courses and notes still work as usual.
-        </Text>
-      ) : mine ? (
-        <View style={{ gap: space[2] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Ionicons name="checkmark-circle" size={size['icon-md']} color={colors.success} />
-            <Text variant="subhead">
-              Linked to {state.university} as a student{mine.status !== 'active' ? ` (${mine.status})` : ''}
-            </Text>
-          </View>
-          {!!mine.identifier && (
-            <Text variant="caption" color="text-subtle">
-              Matric number on file: {mine.identifier}
-            </Text>
-          )}
-          {!mine.is_default && (
-            <Button variant="secondary" size="sm" label="Make this my main university" loading={busy} onPress={connect} />
-          )}
-        </View>
-      ) : (
-        <View style={{ gap: space[3] }}>
-          <Text variant="footnote" color="text-muted">
-            {state.university} is on Zuri. Link your account as a student{state.matricNumber ? ` with matric number ${state.matricNumber}` : ''}.
-          </Text>
-          <Button variant="primary" size="sm" icon="link-outline" label={`Link to ${state.university}`} loading={busy} onPress={connect} />
-        </View>
-      )}
-      {!!message && (
-        <Text variant="footnote" color="success" style={{ marginTop: space[2] }}>
-          {message}
+    <Layer
+      focus
+      leave="back"
+      leaveTo="/you/school"
+      label={state.university}
+      footer={needsJoin ? <Button label={mine ? 'Make this my main university' : 'Connect'} loading={busy} onPress={connect} block /> : undefined}
+    >
+      {mine && <Mark icon="checkmark" />}
+      <Statement>{words.title}</Statement>
+      {!!words.body && <Text color="text-muted">{words.body}</Text>}
+      {!!(error || message) && (
+        <Text color={error ? 'danger' : 'text-muted'} accessibilityLiveRegion="polite">
+          {error || message}
         </Text>
       )}
-      {!!error && (
-        <Text variant="footnote" color="danger" style={{ marginTop: space[2] }}>
-          {error}
-        </Text>
-      )}
-    </Panel>
+    </Layer>
   );
 }

@@ -9,38 +9,8 @@ export interface TutorialStep {
   href: string;
 }
 
-/** What the tutorial shows. Each step is one thing to do. */
-export const TUTORIAL_STEPS: Record<'student' | 'lecturer', TutorialStep[]> = {
-  student: [
-    {
-      icon: 'calendar-outline',
-      title: 'Start with your timetable',
-      body: 'Add your classes once. Home then shows what’s next, and Zuri reminds you before each class.',
-      action: 'Open Plan',
-      href: '/(tabs)/plan',
-    },
-    {
-      icon: 'mic-outline',
-      title: 'Record your next class',
-      body: 'Tap the microphone on any tab. Zuri turns the class into clear notes, a quiz and flashcards.',
-      action: 'Try recording',
-      href: '/lecture-recording',
-    },
-    {
-      icon: 'sparkles-outline',
-      title: 'Ask when you’re stuck',
-      body: 'Ask Zuri answers from your own notes and shows where the answer came from.',
-      action: 'Ask Zuri',
-      href: '/ask',
-    },
-    {
-      icon: 'cloud-upload-outline',
-      title: 'Bring the notes you have',
-      body: 'Upload slides, PDFs or past questions. Practise with them, and Zuri finds your weak topics.',
-      action: 'Upload notes',
-      href: '/materials',
-    },
-  ],
+/** What the lecturer tutorial shows. Students get app/tutorial instead. */
+export const TUTORIAL_STEPS: Record<'lecturer', TutorialStep[]> = {
   lecturer: [
     {
       icon: 'library-outline',

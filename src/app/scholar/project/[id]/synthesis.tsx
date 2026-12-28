@@ -1,33 +1,34 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, Share, StyleSheet, ActivityIndicator } from 'react-native';
-import { useLocalSearchParams, router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { useResearch } from '@/context/research-context';
-import { EdPage, Masthead, Rule, SectionHead, useEdStyles } from '@/components/research/editorial';
-import { EmptyState } from '@/components/states/state-view';
-import { ReportAnswer } from '@/components/report-answer';
-import { buildSynthesis, formatCitation, inText } from '@/utils/research';
-import { askZuri } from '@/services/ai-api';
+import { Share } from 'react-native';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { Layer, Row, Rows, Statement, TextLink } from '@/components/layers';
 import { MarkdownText } from '@/components/markdown-text';
-import { makeStyles, useTheme } from '@/theme';
+import { ReportAnswer } from '@/components/report-answer';
+import { WithProject } from '@/components/research/parts';
+import { askZuri } from '@/services/ai-api';
+import { Button, Text } from '@/theme';
+import type { Paper, ResearchProject } from '@/types/research';
+import { buildSynthesis, formatCitation, inText } from '@/utils/research';
 
-/** Synthesis: evidence organised by theme (agreeing, disagreeing, context), gaps, and references. */
-export default function SynthesisScreen() {
-  const { colors } = useTheme();
-  const edStyles = useEdStyles();
-  const styles = useStyles();
+/** The draft: the student's own evidence by theme, what's missing, and an overview Zuri can write from it. */
+export default function DraftScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const research = useResearch();
-  const project = research.projects.find((p) => p.id === id);
-  const [overview, setOverview] = useState<{ busy: boolean; text: string; error: string }>({ busy: false, text: '', error: '' });
-  if (!project) return <EdPage><EmptyState icon="document-text-outline" title="Project not found" /></EdPage>;
+  return (
+    <WithProject id={id} needsPapers={1}>
+      {(project, papers) => <Draft project={project} papers={papers} />}
+    </WithProject>
+  );
+}
 
-  const papers = research.projectPapers(project.id);
+function Draft({ project, papers }: { project: ResearchProject; papers: Paper[] }) {
+  const [part, setPart] = useState<'evidence' | 'missing' | 'overview' | null>(null);
+  const [overview, setOverview] = useState<{ busy: boolean; text: string; error: string }>({ busy: false, text: '', error: '' });
+  const home = `/scholar/project/${project.id}`;
   const { sections, gaps } = buildSynthesis(project, papers);
   const cited = papers.filter((p) => project.evidence.some((e) => e.paperId === p.id));
 
   const asText = () => {
-    const lines = [`${project.title}`, project.question ? `Question: ${project.question}` : '', ''];
+    const lines = [project.title, project.question ? `Question: ${project.question}` : '', ''];
     for (const s of sections) {
       lines.push(s.theme.toUpperCase());
       if (s.supports.length) lines.push(`Evidence for (${s.supports.length}):`, ...s.supports.map(({ e, p }) => `• “${e.quote}” ${p ? inText(p) : ''}`));
@@ -42,6 +43,7 @@ export default function SynthesisScreen() {
 
   /** Zuri's AI reads the evidence, theme by theme (max 5 themes), and writes an overview with citations. */
   const writeOverview = async () => {
+    setPart('overview');
     setOverview({ busy: true, text: '', error: '' });
     const context = sections.slice(0, 5).map((s) => {
       const lines = [
@@ -63,109 +65,103 @@ export default function SynthesisScreen() {
     }
   };
 
-  return (
-    <EdPage edges={['top', 'bottom']}>
-      <Masthead kicker={project.title.toUpperCase()} title="Synthesis" dek={project.question || 'What your sources say, theme by theme.'} />
-      <Rule heavy />
-      {project.evidence.length === 0 ? (
-        <EmptyState
-          compact
-          icon="document-text-outline"
-          title="No evidence yet"
-          message="Open your sources and tap sentences to save them as evidence. The synthesis organises them by theme, with citations."
-          primary={{ label: 'Go to sources', onPress: () => router.back() }}
-        />
-      ) : (
-        <>
-          <View style={styles.summary}>
-            <Text style={edStyles.body}>
-              {project.evidence.length} pieces of evidence from {cited.length} sources across {sections.length} themes.{' '}
-              {project.evidence.filter((e) => e.stance === 'contradicts').length
-                ? `${project.evidence.filter((e) => e.stance === 'contradicts').length} point against, which is worth addressing directly.`
-                : 'No contradicting evidence yet; look for sources that disagree to strengthen the argument.'}
+  const against = project.evidence.filter((e) => e.stance === 'contradicts').length;
+  const back = () => setPart(null);
+
+  if (!project.evidence.length) {
+    return (
+      <Layer focus leave="back" leaveTo={home} footer={<Button label="Go to your papers" onPress={() => router.push(`${home}/papers` as Href)} block />}>
+        <Statement>Save some evidence first</Statement>
+        <Text color="text-muted">Open a paper, then Main findings, and tap the sentences that matter.</Text>
+      </Layer>
+    );
+  }
+  if (part === 'overview') {
+    return (
+      <Layer
+        leave="back"
+        onLeave={back}
+        title="Overview"
+        footer={
+          overview.text ? (
+            <Button variant="secondary" label="Share it" onPress={() => Share.share({ message: overview.text }).catch(() => {})} block />
+          ) : overview.error ? (
+            <Button label="Try again" onPress={writeOverview} block />
+          ) : undefined
+        }
+      >
+        {overview.busy && <Text color="text-muted">Zuri is reading your evidence…</Text>}
+        {!!overview.error && <Text color="danger">{overview.error}</Text>}
+        {!!overview.text && (
+          <>
+            <MarkdownText text={overview.text} />
+            <Text variant="footnote" color="text-muted">
+              Use this to plan. Write the final text in your own words.
             </Text>
-          </View>
-
-          <View style={styles.overview}>
-            {overview.text ? (
-              <>
-                <Text style={styles.groupLabel}>ZURI’S OVERVIEW OF YOUR EVIDENCE</Text>
-                <MarkdownText text={overview.text} style={edStyles.serifBody} />
-                <ReportAnswer text={overview.text} surface="other" refId={project.id} />
-                <Pressable onPress={() => Share.share({ message: overview.text })} style={{ alignSelf: 'flex-start' }}>
-                  <Text style={styles.cite}>Share overview</Text>
-                </Pressable>
-              </>
-            ) : overview.busy ? (
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                <ActivityIndicator color={colors.text} />
-                <Text style={edStyles.muted}>Zuri is reading your evidence…</Text>
-              </View>
-            ) : (
-              <Pressable style={edStyles.btn} onPress={writeOverview} accessibilityRole="button">
-                <Ionicons name="sparkles-outline" size={16} color={colors.surface} />
-                <Text style={edStyles.btnText}>{overview.error ? 'Try again' : 'Overview with Zuri'}</Text>
-              </Pressable>
-            )}
-            {!!overview.error && <Text style={edStyles.muted}>{overview.error}</Text>}
-          </View>
-
-          {sections.map((s) => (
-            <View key={s.theme} style={styles.section}>
-              <Text style={styles.theme}>{s.theme}</Text>
-              <Text style={edStyles.muted}>
-                {s.supports.length} for · {s.contradicts.length} against · {s.background.length} context
-              </Text>
-              {[
-                { label: 'The evidence suggests', list: s.supports },
-                { label: 'However', list: s.contradicts },
-                { label: 'Context', list: s.background },
-              ].map((g) =>
-                g.list.length ? (
-                  <View key={g.label} style={{ gap: 6, marginTop: 8 }}>
-                    <Text style={styles.groupLabel}>{g.label.toUpperCase()}</Text>
+            <ReportAnswer text={overview.text} surface="other" refId={project.id} />
+          </>
+        )}
+      </Layer>
+    );
+  }
+  if (part === 'evidence') {
+    return (
+      <Layer leave="back" onLeave={back} title="What the evidence says" footer={<Button variant="secondary" label="Share the draft" onPress={() => Share.share({ message: asText() }).catch(() => {})} block />}>
+        {sections.map((s) => (
+          <React.Fragment key={s.theme}>
+            <Text variant="title-2" accessibilityRole="header">
+              {s.theme}
+            </Text>
+            {[
+              { label: 'For', list: s.supports },
+              { label: 'Against', list: s.contradicts },
+              { label: 'Background', list: s.background },
+            ].map(
+              (g) =>
+                g.list.length > 0 && (
+                  <React.Fragment key={g.label}>
+                    <Text variant="footnote" color="text-muted">
+                      {g.label}
+                    </Text>
                     {g.list.map(({ e, p }) => (
-                      <Text key={e.id} style={edStyles.serifBody}>
-                        “{e.quote}” <Text style={styles.cite}>{p ? inText(p) : ''}</Text>
+                      <Text key={e.id}>
+                        “{e.quote}” <Text color="text-muted">{p ? inText(p) : ''}</Text>
                       </Text>
                     ))}
-                  </View>
-                ) : null
-              )}
-            </View>
-          ))}
-
-          {gaps.length > 0 && (
-            <>
-              <SectionHead title="Gaps" />
-              <Text style={edStyles.body}>Themes in your sources with no evidence extracted yet: {gaps.join(', ')}.</Text>
-            </>
-          )}
-
-          <SectionHead title="References" />
-          {cited.map((p) => (
-            <Text key={p.id} style={styles.ref}>
-              {formatCitation(p, project.citationStyle)}
-            </Text>
-          ))}
-
-          <Pressable style={edStyles.btn} onPress={() => Share.share({ message: asText() })}>
-            <Ionicons name="share-outline" size={16} color={colors.surface} />
-            <Text style={edStyles.btnText}>Share synthesis</Text>
-          </Pressable>
-          <Text style={edStyles.muted}>This is an organised draft of your evidence, not finished prose. Write the argument in your own words.</Text>
-        </>
-      )}
-    </EdPage>
+                  </React.Fragment>
+                ),
+            )}
+          </React.Fragment>
+        ))}
+      </Layer>
+    );
+  }
+  if (part === 'missing') {
+    return (
+      <Layer leave="back" onLeave={back} title="What’s missing">
+        {!against && <Text>Nothing goes against your question yet. Look for a paper that disagrees.</Text>}
+        {gaps.length > 0 && (
+          <>
+            <Text>Themes in your papers with no quote saved yet:</Text>
+            <Rows>
+              {gaps.map((g) => (
+                <Row key={g} icon="alert-circle-outline" title={g} />
+              ))}
+            </Rows>
+          </>
+        )}
+        {against > 0 && !gaps.length && <Text>Nothing obvious. Every theme has evidence, for and against.</Text>}
+      </Layer>
+    );
+  }
+  return (
+    <Layer leave="back" leaveTo={home} title="Draft" footer={<Button label={overview.text ? 'Read the overview' : 'Write an overview with Zuri'} onPress={overview.text ? () => setPart('overview') : writeOverview} block />}>
+      <Rows>
+        <Row icon="book-outline" title="What the evidence says" onPress={() => setPart('evidence')} />
+        <Row icon="alert-circle-outline" title="What’s missing" onPress={() => setPart('missing')} />
+        <Row icon="list-outline" title="References" onPress={() => router.push(`${home}/citations` as Href)} />
+      </Rows>
+      {!!overview.text && <TextLink label="Write it again" onPress={writeOverview} />}
+    </Layer>
   );
 }
-
-const useStyles = makeStyles((t) => ({
-  overview: { gap: t.space[2], paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border },
-  summary: { borderLeftWidth: 3, borderLeftColor: t.colors['accent-text'], paddingLeft: t.space[3] },
-  section: { paddingVertical: t.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.colors.border },
-  theme: { fontFamily: 'SourceSerif4_600SemiBold', fontSize: 22, color: t.colors.text },
-  groupLabel: { ...t.type.eyebrow, color: t.colors['accent-text'] },
-  cite: { ...t.type.caption, fontStyle: 'normal', color: t.colors['text-muted'] },
-  ref: { fontFamily: 'SourceSerif4_400Regular', fontSize: 14, lineHeight: 21, color: t.colors.text, paddingLeft: 18, textIndent: -18 } as any,
-}));

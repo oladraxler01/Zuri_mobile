@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { Button, ListGroup, StateView, Text, makeStyles, useTheme } from '@/theme';
-import { ScreenShell } from '@/components/dashboard';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { Layer, Rows, Statement, TextLink } from '@/components/layers';
+import { Button, Text } from '@/theme';
 import { useSession } from '@/context/session-context';
 import { useNetwork } from '@/context/network-context';
 import { loadJSON, saveJSON } from '@/utils/storage';
@@ -14,8 +13,6 @@ const CACHE_KEY = 'zuri.library.v1';
 
 /** Everything shared with you: by contacts, and in every course you're in. Read offline from the last copy. */
 export default function LibraryScreen() {
-  const styles = useStyles();
-  const { colors } = useTheme();
   const { user } = useSession();
   const { isOnline } = useNetwork();
   const queue = useShareQueue();
@@ -62,48 +59,31 @@ export default function LibraryScreen() {
   };
 
   const me = { user_id: 'me', username: null, name: 'You' };
+  if (!user || (items?.length === 0 && !queue.length)) {
+    return (
+      <Layer focus leave="back" leaveTo="/you/others" footer={user ? <Button variant="secondary" label="Add someone" onPress={() => router.push('/people/add' as Href)} block /> : undefined}>
+        <Statement>{user ? 'Nothing shared yet' : 'Sign in first'}</Statement>
+        <Text color="text-muted">What classmates and lecturers send you shows here.</Text>
+      </Layer>
+    );
+  }
   return (
-    <ScreenShell back eyebrow="LIBRARY" title="Shared with you" edges={['top', 'bottom']}>
-      <Text variant="callout" color="text-muted">
-        Notes, flashcards, quizzes, recordings and files from your courses and contacts.
-      </Text>
-      {!user ? (
-        <StateView kind="empty" icon="library-outline" title="Sign in first" body="Sign in to see what’s been shared with you." />
-      ) : (
+    <Layer leave="back" leaveTo="/you/others" title="Shared with you" onRefresh={load}>
+      {!isOnline && <Text color="text-muted">You’re offline. This is your last saved list.</Text>}
+      {!!error && (
         <>
-          {!isOnline && <StateView kind="offline" body="You’re offline. This is your last saved library." />}
-          {!!error && <StateView kind="error" body={error} actionLabel="Try again" onAction={load} />}
-          {queue.length > 0 && (
-            <View style={styles.section}>
-              <Text variant="caption" color="text-subtle">
-                YOU SHARED, NOT SYNCED YET
-              </Text>
-              <ListGroup>
-                {queue.map((q) => (
-                  <SharedItemRow key={q.localId} item={queuedAsItem(q, me)} error={q.error} />
-                ))}
-              </ListGroup>
-            </View>
-          )}
-          {items === null ? (
-            !error && <ActivityIndicator color={colors.text} style={styles.loading} />
-          ) : items.length === 0 ? (
-            <StateView kind="empty" icon="library-outline" title="Nothing yet" body="When your lecturer, a classmate or a contact shares something, it appears here." />
-          ) : (
-            <ListGroup>
-              {items.map((it) => (
-                <SharedItemRow key={it.id} item={it} showCourse />
-              ))}
-            </ListGroup>
-          )}
-          {!!next && isOnline && <Button label="Load older" variant="secondary" onPress={more} loading={busy} />}
+          <Text color="danger">{error}</Text>
+          <TextLink label="Try again" onPress={load} />
         </>
       )}
-    </ScreenShell>
+      {items === null && !error && <Text color="text-muted">Loading…</Text>}
+      <Rows>
+        {queue.map((q) => (
+          <SharedItemRow key={q.localId} item={queuedAsItem(q, me)} error={q.error} />
+        ))}
+        {items?.map((it) => <SharedItemRow key={it.id} item={it} showCourse />)}
+      </Rows>
+      {!!next && isOnline && <TextLink label={busy ? 'Loading…' : 'Show older'} onPress={more} />}
+    </Layer>
   );
 }
-
-const useStyles = makeStyles(({ space }) => ({
-  section: { gap: space[2] },
-  loading: { marginVertical: space[6] },
-}));

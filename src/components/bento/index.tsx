@@ -1,16 +1,14 @@
-import React, { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { router, type Href } from 'expo-router';
+import { Layer } from '@/components/layers';
 import { Text, makeStyles, useTheme } from '@/theme';
 
 /**
- * The Bento look of the student home, for every other screen: a serif title
- * with a gold dot, then tiles. At most one dark tile (`inverse`) per screen,
- * for the thing that matters most now.
+ * Sections for list screens, drawn flat in the layered look (components/layers):
+ * no box around a plain section, a hairline between rows. At most one dark
+ * section (`inverse`) per screen, for the thing that matters most now.
  */
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -22,16 +20,19 @@ export function enter(i: number) {
   return FadeInDown.delay(i * STAGGER_MS).duration(FADE_MS).reduceMotion(ReduceMotion.System);
 }
 
+/** "SETTINGS" → "Settings"; "CSC 201" stays as it is. */
+const quiet = (s: string) => (/\d/.test(s) || s !== s.toUpperCase() ? s : s.charAt(0) + s.slice(1).toLowerCase());
+
+/** The page under most lists: a Layer (components/layers) with these screens' own props. */
 export function BentoScreen({
   eyebrow,
   title,
   subtitle,
   back,
-  backTo = '/',
+  backTo,
   right,
   onRefresh,
   edges = ['top'],
-  maxWidth = 720,
   children,
 }: {
   eyebrow?: string;
@@ -43,61 +44,15 @@ export function BentoScreen({
   right?: React.ReactNode;
   onRefresh?: () => Promise<unknown>;
   edges?: ('top' | 'bottom')[];
-  maxWidth?: number;
   children: React.ReactNode;
 }) {
-  const styles = useStyles();
-  const { colors, size } = useTheme();
-  const [refreshing, setRefreshing] = useState(false);
-  const refresh = () => {
-    setRefreshing(true);
-    onRefresh?.()
-      .catch(() => {}) // the screen shows its own error
-      .finally(() => setRefreshing(false));
-  };
+  const label = eyebrow && eyebrow.toLowerCase() !== title.toLowerCase() ? quiet(eyebrow) : undefined;
   return (
-    <SafeAreaView edges={edges} style={styles.screen}>
-      <KeyboardAwareScrollView
-        bottomOffset={24}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scroll, { maxWidth }]}
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} /> : undefined}
-      >
-        {back && (
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace(backTo as Href))}
-            style={styles.back}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <Ionicons name="arrow-back" size={size['icon-lg']} color={colors.text} />
-          </Pressable>
-        )}
-        <Animated.View entering={enter(0)} style={styles.head}>
-          <View style={{ flex: 1 }}>
-            {!!eyebrow && eyebrow.toLowerCase() !== title.toLowerCase() && (
-              <Text variant="eyebrow" color="accent-text">
-                {eyebrow.toUpperCase()}
-              </Text>
-            )}
-            <Text variant={back ? 'title-1' : 'display'} accessibilityRole="header" style={styles.title}>
-              {title}
-              <Text variant={back ? 'title-1' : 'display'} color="accent-text">
-                .
-              </Text>
-            </Text>
-            {!!subtitle && (
-              <Text variant="callout" color="text-muted" style={styles.title}>
-                {subtitle}
-              </Text>
-            )}
-          </View>
-          {right}
-        </Animated.View>
-        {children}
-      </KeyboardAwareScrollView>
-    </SafeAreaView>
+    <Layer leave={back ? 'back' : undefined} leaveTo={backTo} label={back ? label : undefined} title={title} right={right} onRefresh={onRefresh} bottomEdge={edges.includes('bottom')}>
+      {!back && !!label && <Text color="text-muted">{label}</Text>}
+      {!!subtitle && <Text color="text-muted">{subtitle}</Text>}
+      {children}
+    </Layer>
   );
 }
 
@@ -185,8 +140,8 @@ export function NumberTile({
   const styles = useStyles();
   return (
     <Tile index={index} tone={tone} style={styles.fill} onPress={onPress} accessibilityLabel={[`${label}: ${value}`, note].filter(Boolean).join(', ')}>
-      <Text variant="eyebrow" color={on}>
-        {label.toUpperCase()}
+      <Text variant="footnote" color={on}>
+        {label}
       </Text>
       <Text variant="stat" color={tone === 'tint' ? 'on-tint' : 'text'}>
         {value}
@@ -219,8 +174,8 @@ export function ListTile({
     <Tile index={index}>
       {(title || action) && (
         <View style={styles.secHead}>
-          <Text variant="eyebrow" color="text-subtle" accessibilityRole="header" style={{ flex: 1 }}>
-            {title?.toUpperCase()}
+          <Text variant="headline" accessibilityRole="header" style={{ flex: 1 }}>
+            {title}
           </Text>
           {action && (
             <Pressable onPress={action.onPress} hitSlop={14} accessibilityRole="button" accessibilityLabel={action.accessibilityLabel ?? action.label}>
@@ -262,13 +217,13 @@ export function TileRow({
   const label = accessibilityLabel ?? [title, meta].filter(Boolean).join(', ');
   const body = (
     <>
-      {icon && <IconWell name={icon} />}
+      {icon && <Ionicons name={icon} size={size['icon-lg']} color={colors.text} />}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="subhead" numberOfLines={2}>
+        <Text>
           {title}
         </Text>
         {!!meta && (
-          <Text variant="caption" color="text-subtle" numberOfLines={2}>
+          <Text variant="footnote" color="text-muted">
             {meta}
           </Text>
         )}
@@ -286,26 +241,12 @@ export function TileRow({
 }
 
 const useStyles = makeStyles((t) => ({
-  screen: { flex: 1, backgroundColor: t.colors.surface },
-  scroll: {
-    paddingHorizontal: t.space[5],
-    paddingTop: t.space[2],
-    paddingBottom: t.space[12] * 2,
-    gap: t.space[3],
-    width: '100%',
-    alignSelf: 'center',
-  },
-  back: { width: t.size['touch-target'], height: t.size['touch-target'], justifyContent: 'center' },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: t.space[2], marginBottom: t.space[1] },
-  title: { marginTop: t.space[1] },
   pair: { flexDirection: 'row', gap: t.space[3] },
   half: { flex: 1, minWidth: 0 },
   fill: { flexGrow: 1 },
   tile: { flexGrow: 1, borderRadius: t.radius.lg, padding: t.space[4], gap: t.space[2], overflow: 'hidden' },
-  tileRaised:
-    t.scheme === 'dark'
-      ? { backgroundColor: t.colors['surface-raised'], borderWidth: StyleSheet.hairlineWidth, borderColor: t.colors.border }
-      : { backgroundColor: t.colors['surface-raised'], boxShadow: t.shadows.card },
+  // A plain section has no box: space and hairlines do the work.
+  tileRaised: { paddingHorizontal: 0, paddingVertical: t.space[2], borderRadius: 0 },
   tileInverse: { backgroundColor: t.colors['surface-inverse'] },
   tileTint: { backgroundColor: t.colors.tint },
   pressed: { opacity: 0.88 },
@@ -318,5 +259,13 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.tint,
   },
   secHead: { flexDirection: 'row', alignItems: 'center', gap: t.space[2] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size['touch-target'], paddingVertical: t.space[1] },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.space[4],
+    minHeight: 60,
+    paddingVertical: t.space[3],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.colors.border,
+  },
 }));

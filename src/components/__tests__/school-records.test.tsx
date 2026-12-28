@@ -10,6 +10,12 @@ import MarkClassScreen from '@/app/teach/results/[id]';
 import { InstitutionProvider } from '@/context/institution-context';
 import { ApiError, apiRequest } from '@/services/api-client';
 import { money, readMoney, readScore, sessionNow, termNow, totalOf } from '@/services/records-api';
+import { FEATURES } from '@/constants/features';
+
+// Every app open, as before the student-only launch. The lock has its own tests (student-only-launch.test.tsx).
+beforeEach(() => {
+  FEATURES.studentOnlyLaunch = false;
+});
 
 jest.setTimeout(20_000);
 const mockSession = { user: { id: 'u1', email: 'me@x.edu', role: 'student' }, role: 'institution' as string | null, setRole: jest.fn(), completeOnboarding: jest.fn(), signOut: jest.fn() };
@@ -142,7 +148,9 @@ it('one payment form is one payment, even after a failed try', async () => {
 
 it('a student and a parent read the report card; the parent also sees fees', async () => {
   await render(<MyResultsScreen />);
-  expect(await screen.findByText('Average 75')).toBeTruthy();
+  // The average is a big number with its own label.
+  expect(await screen.findByText('average')).toBeTruthy();
+  expect(screen.getAllByText('75').length).toBeGreaterThan(0);
   expect(screen.getByLabelText('Maths: 75, A, Excellent')).toBeTruthy();
   await screen.unmount();
   mockParams = { id: 'g1' };
@@ -156,7 +164,7 @@ it('a university parent sees neither, and nothing is asked for', async () => {
   answers['GET /academic/guardians/children/g1'] = { ...CHILD, institution_kind: 'university', school_records: false };
   mockParams = { id: 'g1' };
   await render(<ChildScreen />);
-  expect(await screen.findByText('COMING UP')).toBeTruthy();
+  expect(await screen.findByText('Coming up')).toBeTruthy();
   expect(screen.queryByText('School fees')).toBeNull();
   expect(api.mock.calls.some(([p]) => /results|fees/.test(p))).toBe(false);
 });
