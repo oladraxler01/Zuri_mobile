@@ -251,7 +251,7 @@ export function QuickActions({ items }: { items: { icon: IconName; label: string
           <View style={styles.quickIcon}>
             <Ionicons name={q.icon} size={size['icon-lg']} color={colors['on-tint']} />
           </View>
-          <Text variant="caption" style={styles.center}>
+          <Text variant="caption" oneLine>
             {q.label}
           </Text>
         </Pressable>

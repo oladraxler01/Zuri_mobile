@@ -1,9 +1,9 @@
 import React from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Pressable, Platform } from 'react-native';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { makeStyles, useTheme } from '@/theme';
+import { makeStyles, Text, useTheme } from '@/theme';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -122,7 +122,7 @@ export function ZuriBottomTabBar({ state, descriptors, emitter, navigateToTab, i
                     size={20}
                     color={colors['on-tint']}
                   />
-                  <Text style={styles.activeLabel}>{config.label}</Text>
+                  <Text variant="caption" color="on-tint" oneLine>{config.label}</Text>
                 </View>
               ) : (
                 <View style={styles.inactiveItem}>
@@ -131,7 +131,7 @@ export function ZuriBottomTabBar({ state, descriptors, emitter, navigateToTab, i
                     size={21}
                     color={colors['text-muted']}
                   />
-                  <Text style={styles.inactiveLabel}>{config.label}</Text>
+                  <Text variant="caption" color="text-muted" oneLine>{config.label}</Text>
                 </View>
               )}
             </Pressable>
@@ -169,22 +169,18 @@ const useStyles = makeStyles((t) => ({
   activePill: {
     backgroundColor: t.colors.tint, // design system: tint pill behind the active icon
     borderRadius: t.radius.md,
-    paddingHorizontal: 16,
+    // The pill fills its tab. Wide side padding here is what left no room for "Courses" on narrow phones.
+    alignSelf: 'stretch',
+    paddingHorizontal: 2,
     paddingVertical: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 64,
-  },
-  activeLabel: { ...t.type.caption, color: t.colors['on-tint'],
-    marginTop: 1,
   },
   inactiveItem: {
     alignItems: 'center',
     justifyContent: 'center',
+    alignSelf: 'stretch',
     paddingVertical: 4,
-    paddingHorizontal: 12,
-  },
-  inactiveLabel: { ...t.type.caption, color: t.colors['text-muted'], // on-surface-variant
-    marginTop: 2,
+    paddingHorizontal: 2,
   },
 }));
