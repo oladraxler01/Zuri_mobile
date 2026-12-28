@@ -8,6 +8,7 @@ import { ScreenShell } from '@/components/dashboard';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { SharedContent } from '@/components/classmates/shared-content';
+import { PersonSheet } from '@/components/sharing/person-sheet';
 import {
   ClassmatesUnavailable,
   KIND_LABEL,
@@ -17,11 +18,14 @@ import {
   shareLecture,
   shareMaterial,
   thankShare,
+  type ClassmateCard,
   type ClassmateRequest,
   type ClassmateShare,
 } from '@/services/classmates-api';
 
 type Pick = { kind: 'lecture' | 'material'; id: string } | null;
+
+const asPerson = (c: ClassmateCard) => ({ user_id: c.user_id, username: c.username, name: c.first_name });
 
 const sameCourse = (a?: string, b?: string) => !!a && !!b && a.replace(/\s+/g, '').toLowerCase() === b.replace(/\s+/g, '').toLowerCase();
 
@@ -33,6 +37,7 @@ export default function ClassmateRequestScreen() {
   const [req, setReq] = useState<ClassmateRequest | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'unavailable' | 'error'>('loading');
   const [error, setError] = useState('');
+  const [person, setPerson] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -63,6 +68,16 @@ export default function ClassmateRequestScreen() {
         <>
           <RequestSummary req={req} />
           {req.is_mine ? <MyRequest req={req} onChange={load} /> : <HelpClassmate req={req} onShared={load} />}
+          {!req.is_mine && (
+            <>
+              <Button size="sm" variant="text" icon="flag-outline" label={`Report or block ${req.requester.first_name}`} onPress={() => setPerson(true)} />
+              <PersonSheet
+                target={person ? { person: asPerson(req.requester) } : null}
+                onClose={() => setPerson(false)}
+                onChanged={() => router.back()}
+              />
+            </>
+          )}
         </>
       )}
     </ScreenShell>
@@ -132,23 +147,29 @@ function MyRequest({ req, onChange }: { req: ClassmateRequest; onChange: () => v
 function ShareCard({ share, onChange }: { share: ClassmateShare; onChange: () => void }) {
   const styles = useStyles();
   const [thanked, setThanked] = useState(share.thanked);
+  const [person, setPerson] = useState(false);
 
   const thank = () => {
     setThanked(true);
     thankShare(share.id).catch(() => setThanked(false));
   };
 
+  const send = (reason: string) =>
+    reportShare(share.id, reason)
+      .then(onChange)
+      .catch((e) => askFirst('That didn’t send', e instanceof Error ? e.message : 'Please try again.'));
+
   const report = () =>
-    askFirst('Report this share?', 'Zuri hides it and your university’s team reviews it.', [
+    askFirst('Report this?', 'It’s hidden from you, and Zuri reviews it.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Off-topic or wrong',
-        onPress: () => reportShare(share.id, 'off_topic').then(onChange).catch(() => {}),
+        onPress: () => send('Off-topic or wrong'),
       },
       {
         text: 'Inappropriate',
         style: 'destructive',
-        onPress: () => reportShare(share.id, 'inappropriate').then(onChange).catch(() => {}),
+        onPress: () => send('Inappropriate'),
       },
     ]);
 
@@ -169,8 +190,14 @@ function ShareCard({ share, onChange }: { share: ClassmateShare; onChange: () =>
           disabled={thanked}
           onPress={thank}
         />
-        <Button size="sm" variant="text" label="Report" onPress={report} />
+        <Button size="sm" variant="text" label="Report or block" onPress={() => setPerson(true)} />
       </View>
+      <PersonSheet
+        target={person ? { person: asPerson(share.sharer) } : null}
+        onClose={() => setPerson(false)}
+        onChanged={onChange}
+        extra={{ label: 'Report what they shared', onPress: report }}
+      />
     </Card>
   );
 }

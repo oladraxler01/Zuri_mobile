@@ -94,7 +94,7 @@ export default function UploadScreen() {
       <BottomSheet visible={more} onDismiss={() => setMore(false)} title="Options" primary={{ label: 'Done', onPress: () => setMore(false) }}>
         <Choices label="Type" options={MATERIAL_CATEGORIES} value={type} onChange={setCategory} />
         {/* Every material is private until students can share with classmates. */}
-        {FEATURES.classmates && (
+        {FEATURES.materialSharing && (
           <Choices<MaterialVisibility>
             label="Who can see it"
             options={[
