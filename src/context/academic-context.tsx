@@ -795,6 +795,14 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         .then(() => (isOn('onboarding_v1') ? archiveAcademicCourse(course.serverId!) : undefined))
         .then(() => announceChange('courses'))
         .catch((e) => console.warn(`Could not remove ${course.code} on the server`, e));
+    } else if (course?.catalogue && signedIn()) {
+      // The school's own course can't be archived, so take its classes off this student's
+      // timetable instead. Otherwise the server keeps sending reminders for them.
+      const slots = stateRef.current.timetable.filter((t) => t.courseId === id && t.serverId);
+      loadFlags()
+        .then(() => (isOn('onboarding_v1') ? Promise.all(slots.map((t) => deleteTimetableSlot(t.serverId!))) : undefined))
+        .then(() => announceChange('courses'))
+        .catch((e) => console.warn(`Could not remove the classes for ${course.code} on the server`, e));
     }
     setState((prev) => ({
       ...prev,

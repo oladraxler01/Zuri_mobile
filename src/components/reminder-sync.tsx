@@ -118,6 +118,9 @@ export function ReminderSync() {
         // Server push: classmates say the class is off or has moved.
         const date = typeof data.date === 'string' ? data.date : '';
         router.push({ pathname: '/companion/check-in', params: { serverSlotId: data.slot_id, date } } as unknown as Href);
+      } else if (data.type === 'class_pack') {
+        // Server push: new notes, a changed timetable, or a rep's class was approved.
+        router.push('/class' as Href);
       } else if (data.type === 'daily_recap') {
         // Server push "Your day in class" (online classes).
         const date = typeof data.date === 'string' ? data.date : '';

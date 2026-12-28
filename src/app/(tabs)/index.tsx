@@ -5,6 +5,7 @@ import { StudentHome, StudentHomeSkeleton } from '@/components/home/student-home
 import { useAcademic } from '@/context/academic-context';
 import { useFeed } from '@/context/feed-context';
 import { useHomeData } from '@/hooks/use-home-data';
+import { useFlag } from '@/services/feature-flags';
 import { greetingFor } from '@/utils/home-bento';
 import { openMeeting } from '@/utils/meeting-link';
 
@@ -13,6 +14,7 @@ const go = (href: string, params?: Record<string, string>) => router.push((param
 export default function HomeScreen() {
   const { state } = useAcademic();
   const { unread } = useFeed();
+  const classPacks = useFlag('class_packs');
   const { data, now, firstName, ready } = useHomeData();
   if (!ready) return <StudentHomeSkeleton />;
 
@@ -28,6 +30,7 @@ export default function HomeScreen() {
         upload: () => go('/material/new'),
         practise: () => go('/study'),
         search: () => go('/search'),
+        myClass: classPacks ? () => go('/class') : undefined,
         notifications: () => go('/notifications'),
         startClass: (courseId) => {
           const c = state.courses.find((x) => x.id === courseId);

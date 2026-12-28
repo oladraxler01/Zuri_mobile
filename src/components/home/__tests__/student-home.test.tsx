@@ -62,6 +62,15 @@ it('gives a new student one thing to do', async () => {
   expect(screen.queryByText('See your week')).toBeNull();
 });
 
+it('has a small way in to the class, only where class packs are on', async () => {
+  const a = await show();
+  expect(screen.queryByLabelText('Your class and course rep')).toBeNull();
+  const myClass = jest.fn();
+  await render(<StudentHome data={data} greeting="Morning, Ada" unread={0} actions={{ ...a, myClass }} />);
+  await fireEvent.press(screen.getByLabelText('Your class and course rep'));
+  expect(myClass).toHaveBeenCalled();
+});
+
 it('has a loading state', async () => {
   await render(<StudentHomeSkeleton />);
   expect(screen.getByLabelText('Loading your day')).toBeTruthy();

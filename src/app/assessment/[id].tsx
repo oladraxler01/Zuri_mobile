@@ -9,6 +9,7 @@ import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { usePlanner } from '@/context/planner-context';
+import { useSendCopy } from '@/hooks/use-send-copy';
 import { BottomSheet, Button, Text, TextField } from '@/theme';
 import { buildStudyPlan, formatDue } from '@/utils/planner';
 import { formatMinutes } from '@/utils/home-bento';
@@ -18,6 +19,7 @@ export default function DeadlineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { state } = useAcademic();
   const planner = usePlanner();
+  const sendCopy = useSendCopy();
   const { lectures } = useLectures();
   const a = planner.getAssessment(id);
   const [sheet, setSheet] = useSheet<'more' | 'step' | 'plan' | 'details' | 'delete'>();
@@ -119,6 +121,16 @@ export default function DeadlineScreen() {
           {(!!a.notes || !!a.weight || topics.length > 0) && <Row icon="reader-outline" title={topics.length ? 'Details and topics' : 'Details'} onPress={() => setSheet('details')} />}
           <Row icon="sparkles-outline" title="Ask Zuri about it" onPress={() => go({ pathname: '/ask', params: { courseId: a.courseId, q: a.title } })} />
           <Row icon="document-text-outline" title={timed ? 'Past questions and notes' : 'Course materials'} onPress={() => go(`/course/${a.courseId}/materials`)} />
+          {sendCopy && new Date(a.dueAt) > new Date() && (
+            <Row
+              icon="share-outline"
+              title="Send it to classmates"
+              onPress={() => {
+                close();
+                sendCopy.deadline(a.id, `${a.courseCode}: ${a.title}`);
+              }}
+            />
+          )}
           <Row icon="create-outline" title="Edit" onPress={() => go({ pathname: '/assessment/edit', params: { id: a.id } })} />
           <Row icon="trash-outline" title="Delete" onPress={() => setSheet('delete')} />
         </Rows>

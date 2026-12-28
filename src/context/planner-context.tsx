@@ -124,7 +124,8 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
   const getAssessment = useCallback((id: string) => data.assessments.find((a) => a.id === id), [data.assessments]);
 
   const addAssessment: PlannerContextType['addAssessment'] = (a) => {
-    const id = `a_${Date.now().toString(36)}`;
+    // The random part keeps several added at once (a classmate's copy) apart.
+    const id = `a_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     const item: Assessment = {
       ...a,
       id,

@@ -150,6 +150,11 @@ function AppShell() {
         <Stack.Screen name="library" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="shared/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="i/[code]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="c/[code]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="s/[code]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="class/index" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="class/people" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="class/review" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="search" options={{ animation: 'fade' }} />
         <Stack.Screen name="ask-history" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="study/index" options={{ animation: 'slide_from_right' }} />
