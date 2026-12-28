@@ -79,11 +79,12 @@ export function ReminderSync() {
   // On a break, strike or exams, weekly class reminders stop too.
   const onBreak = !!companion && classesPaused(companion, localDateKey(new Date()));
 
-  // Keep the server's reminder lead time in step with the app setting.
+  // Keep the server's reminder lead time in step with the app setting (0 = no reminders,
+  // also on a break: the server doesn't know about those).
   useEffect(() => {
     if (!serverReminders || !hydrated) return;
-    saveAcademicProfile({ reminder_lead_minutes: lectureReminders ? reminderLeadMinutes : 0 }).catch(() => {});
-  }, [serverReminders, hydrated, lectureReminders, reminderLeadMinutes]);
+    saveAcademicProfile({ reminder_lead_minutes: lectureReminders && !onBreak ? reminderLeadMinutes : 0 }).catch(() => {});
+  }, [serverReminders, hydrated, lectureReminders, reminderLeadMinutes, onBreak]);
 
   useEffect(() => {
     if (!hydrated || !plannerReady || !notificationsSupported) return;

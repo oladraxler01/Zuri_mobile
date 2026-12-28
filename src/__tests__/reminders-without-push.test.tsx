@@ -6,10 +6,13 @@ import * as Notifications from 'expo-notifications';
 import { ReminderSync } from '@/components/reminder-sync';
 import { apiRequest, saveSession } from '@/services/api-client';
 import { registerThisDevice, unregisterThisDevice } from '@/services/notification-api';
+import { saveAcademicProfile } from '@/services/academic-api';
 import { syncLectureReminders } from '@/services/notifications';
 
 let mockFlag = true;
+let mockOnBreak = false;
 const mockAcademic = { state: { preferences: { lectureReminders: true, reminderLeadMinutes: 15 }, timetable: [], courses: [] }, hydrated: true };
+const mockCompanion = {};
 const mockPlanner = { assessments: [], hydrated: true };
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/context/session-context', () => ({ useSession: () => ({ role: 'student' }) }));
@@ -17,7 +20,8 @@ jest.mock('@/context/academic-context', () => ({ useAcademic: () => mockAcademic
 jest.mock('@/context/planner-context', () => ({ usePlanner: () => mockPlanner }));
 jest.mock('@/context/lectures-context', () => ({ useLectures: () => ({ lectures: [], loaded: false }) }));
 jest.mock('@/context/progress-context', () => ({ useProgress: () => ({ events: [], loaded: false }) }));
-jest.mock('@/services/companion', () => ({ loadCompanion: jest.fn(), useCompanion: () => null }));
+jest.mock('@/services/companion', () => ({ loadCompanion: jest.fn(), useCompanion: () => mockCompanion }));
+jest.mock('@/utils/companion', () => ({ classesPaused: () => mockOnBreak, planCompanion: () => [] }));
 jest.mock('@/services/academic-api', () => ({ saveAcademicProfile: jest.fn(async () => undefined) }));
 jest.mock('@/services/feature-flags', () => ({ useFlag: () => mockFlag }));
 jest.mock('@/services/notifications', () => ({ notificationsSupported: true, syncLectureReminders: jest.fn(async () => 0), syncCompanionNotes: jest.fn(async () => 0) }));
@@ -46,6 +50,7 @@ beforeEach(async () => {
   await unregisterThisDevice();
   await AsyncStorage.clear();
   mockFlag = true;
+  mockOnBreak = false;
   (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ granted: true });
   (apiRequest as jest.Mock).mockResolvedValue({});
   token.mockResolvedValue({ data: 'tok' });
@@ -94,4 +99,13 @@ it('with the flag off, the phone always does its own', async () => {
   await render(<ReminderSync />);
   await register();
   expect(await phoneRemindersOn()).toBe(true);
+});
+
+it('on a break, the server is told to stop class reminders, and to start again after', async () => {
+  mockOnBreak = true;
+  const view = await render(<ReminderSync />);
+  expect(saveAcademicProfile).toHaveBeenLastCalledWith({ reminder_lead_minutes: 0 });
+  mockOnBreak = false;
+  await view.rerender(<ReminderSync />);
+  expect(saveAcademicProfile).toHaveBeenLastCalledWith({ reminder_lead_minutes: 15 });
 });
