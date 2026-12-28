@@ -148,7 +148,9 @@ it('one payment form is one payment, even after a failed try', async () => {
 
 it('a student and a parent read the report card; the parent also sees fees', async () => {
   await render(<MyResultsScreen />);
-  expect(await screen.findByText('Average 75')).toBeTruthy();
+  // The average is a big number with its own label.
+  expect(await screen.findByText('average')).toBeTruthy();
+  expect(screen.getAllByText('75').length).toBeGreaterThan(0);
   expect(screen.getByLabelText('Maths: 75, A, Excellent')).toBeTruthy();
   await screen.unmount();
   mockParams = { id: 'g1' };
