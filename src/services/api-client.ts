@@ -7,6 +7,7 @@ import { noteQuotaExhausted, noteQuotaHeaders, QUOTA_EXHAUSTED_MESSAGE } from '@
 import { fetch as expoFetch } from 'expo/fetch';
 import Constants from 'expo-constants';
 import { deviceIdReady } from '@/services/device-id';
+import { noteVersionRefused } from '@/services/store-update';
 
 /** Sent with every request so the server can turn away app versions it no longer supports. */
 export const APP_HEADERS: Record<string, string> = {
@@ -63,7 +64,10 @@ export function errorForStatus(status: number, serverMessage?: string, body?: an
   const code = typeof body?.code === 'string' ? body.code : typeof body?.error?.code === 'string' ? body.error.code : undefined;
   const extra = { status, code, body };
   if (status === 401) return new ApiError('session-expired', 'Your session has expired. Please sign in again.', extra);
-  if (status === 426) return new ApiError('update-required', 'A newer version of the app is required.', extra);
+  if (status === 426) {
+    noteVersionRefused();
+    return new ApiError('update-required', 'A newer version of the app is required.', extra);
+  }
   if (status === 503) return new ApiError('maintenance', 'The service is down for maintenance.', extra);
   if (status === 429 && /quota/i.test(serverMessage ?? '')) {
     noteQuotaExhausted();
