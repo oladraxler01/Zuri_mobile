@@ -45,7 +45,7 @@ export async function resetAllData(opts: { keepSignIn?: boolean } = {}): Promise
   if (Platform.OS !== 'web') {
     const folders = [
       ...['lectures', 'materials', 'Audio', 'ExpoAudio'].map((name) => [Paths.document, name] as const),
-      ...['shared', 'sending'].map((name) => [Paths.cache, name] as const),
+      ...['shared', 'sending', 'chat-files'].map((name) => [Paths.cache, name] as const),
     ];
     for (const [place, name] of folders) {
       try {

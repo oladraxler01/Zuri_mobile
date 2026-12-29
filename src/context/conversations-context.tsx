@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ChatFile } from '@/services/chat-files';
 import type { SourceHit } from '@/utils/source-search';
 import { loadJSON, saveJSON } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
@@ -21,6 +22,12 @@ export interface ChatMessage {
   failed?: boolean;
   /** Phone only: the student stopped this answer part-way. */
   stopped?: boolean;
+  /** Phone only: this question is being answered now. */
+  pending?: boolean;
+  /** Phone only: photos and files sent with this question. */
+  files?: ChatFile[];
+  /** Phone only: what to ask next, written for this answer. */
+  followUps?: string[];
 }
 
 export interface Conversation {
@@ -48,13 +55,61 @@ interface ConversationsContextType {
   newId: () => string;
   /** create a conversation with its first messages; returns its id */
   start: (scope: Conversation['scope'], messages: ChatMessage[], id?: string) => string;
-  /** Adds messages. A question that failed just before (never sent) makes room: it was asked again. */
-  append: (id: string, messages: ChatMessage[], again?: boolean) => void;
+  /**
+   * A question was asked: kept straight away, so leaving (or closing the app) never loses it.
+   * append() then puts the finished turn in its place. `again`: the turn that failed just before makes room.
+   */
+  ask: (id: string, scope: Conversation['scope'], question: ChatMessage, again?: boolean) => void;
+  append: (id: string, messages: ChatMessage[]) => void;
   /** The AI chat saved this conversation on the server: remember its server id. */
   noteServerId: (id: string, serverId: string) => void;
   toggleSaved: (id: string) => void;
   rename: (id: string, title: string) => void;
   remove: (id: string) => void;
+}
+
+const now = () => new Date().toISOString();
+const freshId = () => `cv_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+function newChat(id: string, scope: Conversation['scope'], messages: ChatMessage[]): Conversation {
+  const firstQ = (messages.find((m) => m.role === 'user')?.text ?? '').replace(/\s+/g, ' ').trim() || 'Conversation';
+  const title = firstQ.length > 60 ? `${firstQ.slice(0, 57)}…` : firstQ;
+  return { id, title, scope, messages, createdAt: now(), updatedAt: now(), saved: false };
+}
+
+const MOST = 200;
+/** The server keeps 200 too, and like here the oldest unsaved go first. A saved chat is never dropped. */
+function trim(list: Conversation[]): Conversation[] {
+  const extra = list.length - MOST;
+  if (extra <= 0) return list;
+  const drop = new Set(
+    list
+      .filter((c) => !c.saved)
+      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+      .slice(0, extra)
+      .map((c) => c.id)
+  );
+  return list.filter((c) => !drop.has(c.id));
+}
+
+/** The finished turn in place of its waiting question, or of the server's copy if that arrived first. */
+function withTurn(old: ChatMessage[], turn: ChatMessage[]): ChatMessage[] {
+  const at = old.findIndex((m) => m.pending);
+  const kept = at < 0 ? old : [...old.slice(0, at), ...old.slice(at + 1)];
+  const tail = kept.slice(-turn.length);
+  const arrived = tail.length === turn.length && tail.every((m, i) => m.synced && m.role === turn[i].role && m.text === turn[i].text);
+  return [...(arrived ? kept.slice(0, -turn.length) : kept), ...turn];
+}
+
+/** The app closed while Zuri was answering: the question is still there, with Try again. */
+function finishInterrupted(c: Conversation): Conversation {
+  if (!c.messages.some((m) => m.pending)) return c;
+  return {
+    ...c,
+    messages: c.messages.flatMap((m): ChatMessage[] =>
+      m.pending ? [{ ...m, pending: undefined, failed: true }, { role: 'zuri', text: 'The app closed before Zuri finished answering.', failed: true }] : [m]
+    ),
+  };
 }
 
 const Ctx = createContext<ConversationsContextType | undefined>(undefined);
@@ -81,7 +136,7 @@ export function ConversationsProvider({ children }: { children: React.ReactNode 
 
   useEffect(() => {
     loadJSON<Conversation[]>(KEY).then((v) => {
-      if (v) setList(() => v);
+      if (v) setList((now) => [...now, ...v.filter((c) => !now.some((x) => x.id === c.id)).map(finishInterrupted)]);
       setLoaded(true);
     });
   }, []);
@@ -98,25 +153,29 @@ export function ConversationsProvider({ children }: { children: React.ReactNode 
     if (loaded && isOnline) conversationsSync.schedule(0);
   }, [loaded, isOnline]);
 
-  const now = () => new Date().toISOString();
   const queue = (id: string, meta = false) => conversationsSync.enqueue({ key: convKey(id), args: meta ? { meta: true } : {} });
   const sorted = useMemo(() => [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [list]);
   const value: ConversationsContextType = {
     conversations: sorted,
     get: (id) => list.find((c) => c.id === id),
-    newId: () => `cv_${Date.now().toString(36)}`,
+    newId: freshId,
     start: (scope, messages, givenId) => {
-      const id = givenId ?? `cv_${Date.now().toString(36)}`;
-      const firstQ = messages.find((m) => m.role === 'user')?.text ?? 'Conversation';
-      const title = firstQ.length > 60 ? `${firstQ.slice(0, 57)}…` : firstQ;
-      // The server keeps 200 too (oldest unstarred removed first); it tells this phone when it removes one.
-      setList((x) => [{ id, title, scope, messages, createdAt: now(), updatedAt: now(), saved: false }, ...x.filter((c) => c.id !== id)].slice(0, 200));
+      const id = givenId ?? freshId();
+      setList((x) => trim([newChat(id, scope, messages), ...x.filter((c) => c.id !== id)]));
       queue(id);
       return id;
     },
-    append: (id, messages, again) => {
-      const kept = (old: ChatMessage[]) => (again && old.at(-1)?.failed && old.at(-2)?.failed && old.at(-2)?.role === 'user' ? old.slice(0, -2) : old);
-      setList((x) => x.map((c) => (c.id === id ? { ...c, messages: [...kept(c.messages), ...messages], updatedAt: now() } : c)));
+    ask: (id, scope, question, again) => {
+      const q = { ...question, pending: true };
+      const failedTurn = (old: ChatMessage[]) => !!again && !!old.at(-1)?.failed && !!old.at(-2)?.failed && old.at(-2)?.role === 'user';
+      setList((x) =>
+        x.some((c) => c.id === id)
+          ? x.map((c) => (c.id === id ? { ...c, messages: [...(failedTurn(c.messages) ? c.messages.slice(0, -2) : c.messages), q], updatedAt: now() } : c))
+          : trim([newChat(id, scope, [q]), ...x])
+      );
+    },
+    append: (id, messages) => {
+      setList((x) => x.map((c) => (c.id === id ? { ...c, messages: withTurn(c.messages, messages), updatedAt: now() } : c)));
       queue(id);
     },
     noteServerId: (id, serverId) => setList((x) => x.map((c) => (c.id === id && !c.serverId ? { ...c, serverId } : c))),

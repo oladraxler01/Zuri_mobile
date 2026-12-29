@@ -98,6 +98,14 @@
         }
       ],
       "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Zuri uses the camera when you take a photo of a question or your notes to ask about.",
+          "photosPermission": "Zuri lets you choose photos, such as a picture of your timetable or notes, to read and turn into study material.",
+          "microphonePermission": "Zuri uses the microphone to record your lectures when you tap record."
+        }
+      ],
       "expo-iap"
     ],
     "experiments": {

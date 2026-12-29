@@ -2,7 +2,7 @@
 
 Scores: 2 works well, 1 partly, 0 missing. Checked in the code, by automated tests and in a browser preview; dictation and hands-free still need a try on a real phone.
 
-**Before: 27 of 60. Now: 56 of 60.**
+**Before: 27 of 60. Now: 59 of 60.**
 
 | # | Check | Before | Now | Notes |
 |---|---|---|---|---|
@@ -20,7 +20,7 @@ Scores: 2 works well, 1 partly, 0 missing. Checked in the code, by automated tes
 | 12 | Hands-free talking kept separate | 0 | 2 | Its own row on a new chat, and a Home shortcut |
 | 13 | No repeated chats | 0 | 2 | Tapping the same "Explain" again opens the answer you have; old repeats can be cleared |
 | 14 | Try again doesn't double the question | 0 | 2 |  |
-| 15 | Unsent text is kept | 0 | 1 | Kept until the app is fully closed |
+| 15 | Unsent text is kept | 0 | 2 | Words and files, per chat, even after the app is closed |
 | 16 | Answers appear as they're written | 2 | 2 | Course study partner answers still arrive whole |
 | 17 | Stop an answer | 1 | 2 | Now also works with the course study partner |
 | 18 | Clear errors with Try again | 2 | 2 |  |
@@ -28,20 +28,75 @@ Scores: 2 works well, 1 partly, 0 missing. Checked in the code, by automated tes
 | 20 | Copy in one tap | 1 | 2 | Was inside the share sheet |
 | 21 | Share an answer | 2 | 2 | Plain text now, without formatting marks |
 | 22 | Edit a question and ask again | 0 | 2 | Tap the question. Adds a new turn; the old one stays |
-| 23 | Follow-up suggestions | 1 | 1 | Three fixed ones, not written for the answer |
+| 23 | Follow-up suggestions | 1 | 2 | Written for each answer; the fixed three only when there are none |
 | 24 | Ideas on an empty chat | 0 | 2 | From their latest lecture and timetable |
 | 25 | Shows and changes what Zuri is using | 1 | 2 | Files and projects can be switched off now |
 | 26 | Sources you can open | 2 | 2 |  |
 | 27 | Maths, tables and code read well | 2 | 2 |  |
 | 28 | Report a bad answer | 2 | 2 |  |
 | 29 | Screen readers, large text, dark mode | 1 | 2 | The answer was read out again on every word |
-| 30 | Attach a photo or file to a question | 0 | 0 | Not built. Files are uploaded first, then asked about |
+| 30 | Attach a photo or file to a question | 0 | 1 | Camera, photos, PDF, Word and text, up to three. A 2 once it has been tried on a real phone |
 
-## Next
+## 41 edge cases
 
-1. Attach a photo or file to a question (needs server work).
-2. Follow-ups written for the answer.
-3. Keep unsent text after the app is closed.
+Each is a test in `src/__tests__/ask-edge.test.tsx`, by number. "Before" is the same test on the chat as it was: 16 broken, 19 fine, 6 about attachments, which are new. All 41 pass now.
+
+| # | Case | Before |
+|---|---|---|
+| 1 | Only spaces | fine |
+| 2 | Send tapped twice | **asked twice, used two AI requests** |
+| 3 | A 9,000-letter paste | **cut silently** |
+| 4 | Symbols, emoji and code | fine |
+| 5 | A question over several lines | **broken chat name** |
+| 6 | Half-typed words when a suggestion is tapped | **wiped** |
+| 7 | Typing while Zuri answers | fine |
+| 8 | No suggestions came back | **suggestions hidden in More** |
+| 9 | Offline | fine |
+| 10 | Signed out | fine |
+| 11 | Try again five times | fine |
+| 12 | Moving on after a failure | fine |
+| 13 | An empty answer | **blank answer, no Try again** |
+| 14 | Stopped before the first word | **no Try again** |
+| 15 | Stop spammed half-way | fine |
+| 16 | Back while Zuri is writing | **answer cut off** |
+| 17 | Coming back before it is done | **half an answer, no progress** |
+| 18 | Stopping after coming back | **not possible** |
+| 19 | App closed mid-answer | **question lost** |
+| 20 | New chat mid-answer | **answer lost** |
+| 21 | Opening an old chat mid-answer | fine |
+| 22 | Chat deleted mid-answer | **could not be: not in history yet** |
+| 23 | Signing out mid-answer | fine |
+| 24 | Opening a chat that is gone | fine |
+| 25 | Unsent words after closing the app | **lost** |
+| 26 | Unsent words after sending | fine |
+| 27 | Unsent words in two chats | fine |
+| 28 | Unsent words and the next account | fine |
+| 29 | The 201st chat | **could delete a saved chat** |
+| 30 | A 300-message chat | **drew everything at once** |
+| 31 | Searching for symbols | fine |
+| 32 | Deleting the open chat | fine |
+| 33 | Photo without words | new |
+| 34 | More than three files | new |
+| 35 | Backing out of the camera, or not allowed | new |
+| 36 | Empty or too-big file | new |
+| 37 | Follow-up and Try again about a photo | new |
+| 38 | File no longer on the phone | new |
+| 39 | Sending while dictating | fine |
+| 40 | Dictating during a lecture recording | fine |
+| 41 | Dictating silence | fine |
+
+## The back button
+
+Tests on the real navigation: `src/__tests__/ask-back.test.tsx`.
+
+- Each press goes back one screen. From Home, Android leaves the app. 34 presses in a row never give a blank or lost screen.
+- Leaving mid-answer doesn't stop it: the question is in the history as soon as it's asked, and the answer is added when it's done. Closing the app completely does stop it; the question then has Try again.
+- **Fixed:** two quick taps on Ask opened two chats, so Back seemed not to work. Two quick taps on Close closed the screen underneath too.
+
+## Limits
+
+- Files stay on the phone that sent them (the server doesn't keep them). Other devices show the words only.
+- A follow-up sends the photo again while it is within the last two turns; after that, attach it again.
 
 ---
 

@@ -32,6 +32,7 @@ describe('Layer', () => {
     await render(<Layer leave="back" leaveTo="/lectures" title="Notes" />);
     await fireEvent.press(screen.getByLabelText('Go back'));
     expect(mockRouter.back).toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 450)); // a second tap straight after is ignored
     mockRouter.canGoBack.mockReturnValueOnce(false);
     await fireEvent.press(screen.getByLabelText('Go back'));
     expect(mockRouter.replace).toHaveBeenCalledWith('/lectures');

@@ -3,9 +3,11 @@ import { Pressable, Share, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import { Row, Rows, TextLink, type IconName } from '@/components/layers';
+import { Row, Rows, TextLink } from '@/components/layers';
 import { useSheet } from '@/components/layers/use-sheet';
 import { BottomSheet, haptics, Text, makeStyles, useTheme } from '@/theme';
+import { FileChips } from '@/components/chat/file-chips';
+import type { ChatFile } from '@/services/chat-files';
 import { MarkdownText } from '@/components/markdown-text';
 import { PartnerWidget } from '@/components/partner-widget';
 import { ReportAnswer } from '@/components/report-answer';
@@ -44,11 +46,12 @@ function CopyLink({ text, label = 'Copy' }: { text: string; label?: string }) {
 }
 
 /** The student's question: a bubble on the right. Tapping it offers to copy it, or to change it and ask again. */
-export function QuestionBubble({ text, onEdit }: { text: string; onEdit?: () => void }) {
+export function QuestionBubble({ text, files, onEdit }: { text: string; files?: ChatFile[]; onEdit?: () => void }) {
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.asked}>
+      {!!files?.length && <FileChips files={files} end />}
       <Pressable style={styles.question} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel={`You asked: ${text}`} accessibilityHint="Copy or edit it" accessibilityState={{ expanded: open }}>
         <Text variant="body" color="on-primary">
           {text}
@@ -73,11 +76,6 @@ export function QuestionBubble({ text, onEdit }: { text: string; onEdit?: () => 
   );
 }
 
-export interface FollowUp {
-  label: string;
-  icon: IconName;
-}
-
 /** How much of a passage the sources sheet shows before the tap that opens it. */
 const QUOTE = 160;
 
@@ -94,8 +92,8 @@ export function AnswerBlock({
   msg: Pick<ChatMessage, 'text' | 'sources' | 'widget' | 'citations' | 'failed' | 'stopped'>;
   streaming?: boolean;
   onRetry?: () => void;
-  /** Study moves offered under the latest answer. */
-  followUps?: { items: FollowUp[]; onAsk: (text: string) => void };
+  /** What to ask next, one tap each, under the latest answer. */
+  followUps?: { items: string[]; onAsk: (text: string) => void };
 }) {
   const styles = useStyles();
   const { colors, size } = useTheme();
@@ -105,7 +103,7 @@ export function AnswerBlock({
 
   return (
     <View style={styles.answer}>
-      {msg.failed ? (
+      {msg.failed && !msg.stopped ? (
         <View style={styles.failed}>
           <Ionicons name="alert-circle-outline" size={size['icon-md']} color={colors.danger} />
           <View style={{ flex: 1 }}>
@@ -138,6 +136,16 @@ export function AnswerBlock({
         </View>
       )}
 
+      {!!followUps?.items.length && (
+        <View style={styles.next}>
+          {followUps.items.map((q) => (
+            <Pressable key={q} onPress={() => followUps.onAsk(q)} accessibilityRole="button" accessibilityLabel={`Ask: ${q}`} style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
+              <Text variant="subhead">{q}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
       <BottomSheet visible={sheet === 'sources'} onDismiss={close} title="Where this came from" primary={{ label: 'OK', onPress: close }}>
         <Rows>
           {sources.map((s, i) => (
@@ -155,19 +163,8 @@ export function AnswerBlock({
           ))}
         </Rows>
       </BottomSheet>
-      <BottomSheet visible={sheet === 'more'} onDismiss={close} title="Want more?">
+      <BottomSheet visible={sheet === 'more'} onDismiss={close} title="More">
         <Rows>
-          {followUps?.items.map((f) => (
-            <Row
-              key={f.label}
-              icon={f.icon}
-              title={f.label}
-              onPress={() => {
-                close();
-                followUps.onAsk(f.label);
-              }}
-            />
-          ))}
           <Row icon="share-outline" title="Share" accessibilityLabel="Share this answer" onPress={() => Share.share({ message: answerAsText(msg.text) }).catch(() => {})} />
         </Rows>
         <ReportAnswer text={msg.text} surface="chat" />
@@ -180,7 +177,7 @@ export function AnswerBlock({
 }
 
 const useStyles = makeStyles((t) => ({
-  asked: { alignItems: 'flex-end' },
+  asked: { alignItems: 'flex-end', gap: t.space[2] },
   question: {
     maxWidth: '85%',
     backgroundColor: t.colors.primary,
@@ -198,5 +195,17 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.md,
     padding: t.space[3],
   },
+  next: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
+  chip: {
+    minHeight: t.size['touch-target'],
+    maxWidth: '100%',
+    justifyContent: 'center',
+    paddingHorizontal: t.space[4],
+    paddingVertical: t.space[2],
+    borderRadius: t.radius.lg,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+  },
+  pressed: { opacity: 0.6 },
   actions: { flexDirection: 'row', alignItems: 'center', columnGap: t.space[5], flexWrap: 'wrap' },
 }));

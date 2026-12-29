@@ -5,6 +5,7 @@ import { Stack, SplashScreen } from 'expo-router';
 import * as SystemUI from 'expo-system-ui';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { AcademicProvider, useAcademic } from '@/context/academic-context';
+import { sameParams } from '@/utils/same-params';
 import { SessionProvider, useSession } from '@/context/session-context';
 import { LecturesProvider } from '@/context/lectures-context';
 import { NetworkProvider } from '@/context/network-context';
@@ -140,9 +141,9 @@ function AppShell() {
         <Stack.Screen name="material/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="assessment/[id]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="assessment/edit" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="ask" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="ask" dangerouslySingular={sameParams} options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="assistant" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="voice" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }} />
+        <Stack.Screen name="voice" dangerouslySingular={sameParams} options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }} />
         <Stack.Screen name="notifications" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="people/index" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="groups/index" options={{ animation: 'slide_from_right' }} />
