@@ -89,3 +89,40 @@ it('a late “no longer valid” for the old sign-in doesn’t end the new one',
   await call;
   expect(api.currentUser()?.id).toBe('bola');
 });
+
+it('nobody is signed in while the last student’s data is being cleared', async () => {
+  await api.saveSession(tokens('ada'));
+  await AsyncStorage.setItem('lexi.recent-searches.v1', '["ada’s"]');
+  const during: unknown[] = [];
+  const { onReset } = require('../../utils/reset');
+  onReset(() => during.push(api.currentUser()));
+  await api.saveSession(tokens('bola'));
+  expect(during).toEqual([null]);
+  expect(api.currentUser()?.id).toBe('bola');
+});
+
+it('an answer for the last student is not handed to the next', async () => {
+  await api.saveSession(tokens('ada'));
+  const list = api.apiRequest('/academic/courses').then(() => 'given', (e) => e.kind);
+  const asked = await request('/academic/courses');
+  await api.saveSession(tokens('bola'));
+  asked.go(200, [{ id: 'ada’s course' }]);
+  expect(await list).toBe('network');
+});
+
+it('the Wi-Fi’s own sign-in page is not an answer from Zuri', async () => {
+  await api.saveSession(tokens('ada'));
+  (globalThis as any).fetch = async () => ({ ...answer(200, null), text: async () => '\n<!doctype html><title>Campus Wi-Fi</title>' });
+  await expect(api.apiRequest('/academic/courses/x', { method: 'DELETE' })).rejects.toMatchObject({ kind: 'network' });
+});
+
+it('not knowing whether something is on is not the same as off', async () => {
+  const flags = require('../feature-flags') as typeof import('../feature-flags');
+  await api.saveSession(tokens('ada'));
+  (globalThis as any).fetch = async () => answer(503, { message: 'down' });
+  await expect(flags.askFlag('onboarding_v1')).rejects.toMatchObject({ kind: 'network' });
+  (globalThis as any).fetch = async () => answer(200, { onboarding_v1: true });
+  await flags.loadFlags(true);
+  expect(await flags.askFlag('onboarding_v1')).toBe(true);
+  expect(await flags.askFlag('recording')).toBe(false);
+});

@@ -321,6 +321,8 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  /** The last time the list was asked for, it didn't come. */
+  const [behind, setBehind] = useState(false);
   const syncFromServer = useCallback(async () => {
     if (!currentUser()) return;
     setSyncing(true);
@@ -373,17 +375,19 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
         // Ones still being read on the server: keep checking.
         missing.filter((m) => m.status === 'processing').forEach((m) => setTimeout(() => run(m), 500));
       }
+      setBehind(false);
     } catch (e) {
+      setBehind(true);
       console.warn('[materials] sync from server failed', e);
     } finally {
       setSyncing(false);
     }
   }, [flushDeletes, run]);
 
-  // Sync when the app opens signed in, and on every sign-in.
+  // Sync when the app opens signed in and until the list has come, and on every sign-in.
+  useKeepTrying(loaded, behind, syncFromServer);
   useEffect(() => {
     if (!loaded) return;
-    syncFromServer();
     return onAuthChange((user) => {
       if (user) syncFromServer();
     });

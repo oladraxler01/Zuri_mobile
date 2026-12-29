@@ -16,6 +16,8 @@ export class FakeZuri {
   /** how the next calls go */
   link: 'good' | 'gone' | 'down' | 'loses-answers' = 'good';
   flags: Row = { onboarding_v1: true };
+  /** what Zuri's AI says instead of an answer, e.g. when today's allowance is used up */
+  aiSays: [number, unknown] | null = null;
   private refresh = new Map<string, { user: string; next?: string }>();
   private access = new Map<string, { user: string; until: number }>();
   private seen = new Map<string, Row>();
@@ -151,6 +153,7 @@ export class FakeZuri {
       return [200, {}];
     }
     if (path === '/ai/execute') {
+      if (this.aiSays) return this.aiSays;
       const result = {
         'reading.analyse': { summary: 'Short.', key_takeaways: ['One.'], vocab_terms: [] },
         'study.quiz.generate': { questions: [{ question: 'Q', options: { A: 'a', B: 'b' }, correct_answer: 'A' }] },

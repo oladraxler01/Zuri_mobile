@@ -110,7 +110,7 @@ export function createConversationsAdapter(store: Store<Conversation[]>): AreaAd
   };
 
   return {
-    async catchUp(cursor, { pending }) {
+    async catchUp(cursor, ctx) {
       const rows: ServerConversation[] = [];
       let page: string | undefined;
       do {
@@ -126,7 +126,7 @@ export function createConversationsAdapter(store: Store<Conversation[]>): AreaAd
       const local = new Map(store.get().map((c) => [c.id, c]));
       const needMessages = rows.filter((r) => {
         const id = r.client_id ?? r.id;
-        if (r.deleted_at || pending.has(convKey(id))) return false;
+        if (r.deleted_at || ctx.pending.has(convKey(id))) return false;
         return (r.message_count ?? 0) > (local.get(id)?.messages.filter((m) => !m.failed && !m.pending).length ?? 0);
       });
       const fetched = new Map<string, ChatMessage[]>();
@@ -145,7 +145,7 @@ export function createConversationsAdapter(store: Store<Conversation[]>): AreaAd
           for (const r of rows) {
             const id = r.client_id ?? r.id;
             const prev = map.get(id);
-            if (pending.has(convKey(id))) {
+            if (ctx.pending.has(convKey(id))) {
               // Local writes win; just remember the server id.
               if (prev && !prev.serverId) map.set(id, { ...prev, serverId: r.id });
               continue;

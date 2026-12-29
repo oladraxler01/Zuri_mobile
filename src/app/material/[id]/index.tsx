@@ -110,7 +110,7 @@ export default function MaterialScreen() {
         <Mark icon={waiting ? 'cloud-offline-outline' : 'document-text-outline'} />
         <Statement>{waiting ? 'Saved on your phone' : m.status === 'uploading' ? `Uploading, ${Math.round((m.progress ?? 0) * 100)}%` : 'Reading your file'}</Statement>
         <Text color="text-muted">
-          {waiting ? 'Zuri reads it when you’re back online.' : 'You can leave. It’ll be in Materials when it’s ready.'}
+          {waiting ? 'It’s saved on your phone. Zuri reads it as soon as it can.' : 'You can leave. It’ll be in Materials when it’s ready.'}
         </Text>
       </Layer>
     );

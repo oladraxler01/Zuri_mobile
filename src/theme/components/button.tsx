@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme-provider';
@@ -41,6 +41,9 @@ const FILL: Record<ButtonVariant, { bg?: ColorName; pressed?: ColorName; fg: Col
 /** Pressed overlay for variants with no dedicated pressed colour: 8% of the text colour. */
 const OVERLAY_ALPHA = '14'; // 0x14 / 0xff ≈ 8%
 
+/** The second half of a double tap: the first one is already saving, sending or closing. */
+const SAME_TAP_MS = 400;
+
 export function Button({
   label,
   onPress,
@@ -57,6 +60,7 @@ export function Button({
   const { colors, radius, size: sizes, space } = useTheme();
   const fill = FILL[variant];
   const inactive = disabled || loading;
+  const pressed = useRef(0);
   const fg = colors[fill.fg];
   const small = size === 'sm';
   const height = small ? sizes['control-height-sm'] : sizes['control-height'];
@@ -64,6 +68,8 @@ export function Button({
   return (
     <Pressable
       onPress={() => {
+        if (Date.now() - pressed.current < SAME_TAP_MS) return;
+        pressed.current = Date.now();
         haptics.light();
         onPress();
       }}

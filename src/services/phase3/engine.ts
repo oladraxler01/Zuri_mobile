@@ -46,8 +46,8 @@ interface StoredOp extends SyncOp {
 }
 
 export interface CatchUpContext {
-  /** keys with local writes waiting: keep the local copy of these items */
-  pending: Set<string>;
+  /** Keys with local writes waiting: keep the local copy of these items. Read it after the answer has arrived: more may be waiting by then. */
+  readonly pending: Set<string>;
   /** per-area values kept with the cursor (e.g. progress reset_at) */
   meta: Record<string, any>;
 }
@@ -337,7 +337,15 @@ export class AreaSync {
 
     // 1. Catch up (this also shows whether the area exists on the server yet).
     try {
-      const next = await adapter.catchUp(this.state.cursor, { pending: this.pendingKeys(), meta: this.state.meta });
+      // What waits is looked up when it's asked for: something changed or deleted while the list was on its way
+      // would otherwise be put back as it was.
+      const waiting = () => this.pendingKeys();
+      const next = await adapter.catchUp(this.state.cursor, {
+        get pending() {
+          return waiting();
+        },
+        meta: this.state.meta,
+      });
       if (this.userId !== userId) return;
       if (next) this.state.cursor = next;
       this.persist();

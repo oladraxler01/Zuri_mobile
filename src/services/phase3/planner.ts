@@ -105,7 +105,7 @@ export function createPlannerAdapter(store: Store<PlannerData>, courses: () => C
   const removeLocal = (id: string) => setItems((list) => list.filter((a) => a.id !== id));
 
   return {
-    async catchUp(cursor, { pending }) {
+    async catchUp(cursor, ctx) {
       let since = cursor ?? EPOCH;
       let serverTime: string | undefined;
       const rows: ServerAssessment[] = [];
@@ -125,7 +125,7 @@ export function createPlannerAdapter(store: Store<PlannerData>, courses: () => C
           const map = new Map(list.map((a) => [a.id, a]));
           for (const r of rows) {
             const id = r.client_id ?? r.id;
-            if (pending.has(assessmentKey(id))) continue; // local edits win; they're on their way
+            if (ctx.pending.has(assessmentKey(id))) continue; // local edits win; they're on their way
             if (r.deleted_at) map.delete(id);
             else map.set(id, fromServerAssessment(r, map.get(id), c));
           }

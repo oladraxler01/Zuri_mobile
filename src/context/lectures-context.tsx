@@ -12,7 +12,7 @@ import { notifyLectureReady } from '@/services/notifications';
 import { onReset } from '@/utils/reset';
 import { useKeepTrying } from '@/hooks/use-keep-trying';
 import { shouldWait } from '@/services/background-problem';
-import { isOn, loadFlags } from '@/services/feature-flags';
+import { askFlag, isOn, loadFlags } from '@/services/feature-flags';
 import { clearRemovals, currentUri, queueRemoval } from '@/services/recording-backup';
 import { recordingTranscript } from '@/services/recording-transcript';
 
@@ -324,8 +324,8 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
         if (lecturesRef.current.some((l) => l.id === lecture.id)) notifyLectureReady(lecture, true);
         // With recordings kept on Zuri, the phone's copy stays until that upload is confirmed
         // (RecordingSync removes it then).
-        if (!keepAudioRef.current) await loadFlags();
-        const unsynced = isOn('recording') && lecturesRef.current.find((l) => l.id === lecture.id)?.backup?.state !== 'synced';
+        // Not knowing whether they are kept there means keeping it.
+        const unsynced = !keepAudioRef.current && (await askFlag('recording').catch(() => true)) && lecturesRef.current.find((l) => l.id === lecture.id)?.backup?.state !== 'synced';
         if (keepAudioRef.current || unsynced) {
           updateLecture(lecture.id, { status: 'ready', progress: 1, analysis });
         } else {

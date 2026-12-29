@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Assessment, AssessmentKind, CalendarEvent, PrepStep } from '@/types/planner';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
-import { localDateKey } from '@/utils/planner';
 import { onReset } from '@/utils/reset';
 import { useAcademic } from '@/context/academic-context';
 import { useNetwork } from '@/context/network-context';

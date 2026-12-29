@@ -212,6 +212,11 @@ export function getRefreshToken(): string | null {
 export async function saveSession(data: any): Promise<{ user: AuthUser; freshStart: boolean }> {
   signIn += 1;
   const id = data.user?.id ?? auth?.user?.id;
+  if (auth && id !== auth.user?.id) {
+    // Nobody, until it's theirs: a request of the last student's would fill the phone again behind the clearing.
+    auth = null;
+    loadPromise = Promise.resolve(null);
+  }
   const freshStart = id ? await claimLocalData(id).catch(() => false) : false;
   const user = await storeTokens(data);
   listeners.forEach((fn) => fn(user));
@@ -351,6 +356,11 @@ async function rawFetch(path: string, opts: RequestOptions, token?: string | nul
     // The gateway reports the daily AI allowance on every /ai/* answer.
     noteQuotaHeaders(res.headers);
     const text = await res.text();
+    // Zuri never answers with a web page: this is the Wi-Fi's own, asking for a sign-in. Taken for an answer,
+    // it would count waiting work as saved.
+    if (res.status < 500 && /^\s*</.test(text)) {
+      throw new ApiError('network', 'This Wi-Fi isn’t letting Zuri through. Sign in to it in your browser, or use your data.');
+    }
     let json: any = null;
     try {
       json = text ? JSON.parse(text) : null;
@@ -525,6 +535,8 @@ export async function apiRequest<T = any>(path: string, opts: RequestOptions = {
     token = auth?.accessToken ?? null;
     res = await rawFetch(path, opts, token);
   }
+  // What one student asked for is never handed to the next one's phone.
+  if (sendAuth) check();
   if (!res.ok) {
     // Without a token (login, verify…) a 401 means wrong details, not an expired session.
     if (res.status === 401 && !sendAuth) {

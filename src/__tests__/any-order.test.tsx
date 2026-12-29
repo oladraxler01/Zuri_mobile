@@ -174,7 +174,7 @@ async function story(seed: number, steps: number): Promise<string[]> {
   let n = 0;
   let user = 'ada';
   let me = truth();
-  const kept: Record<string, Truth> = {};
+  let shared = false; // more than one student has used this phone
   const made: Record<string, Set<string>> = { ada: new Set(), bola: new Set() };
   zuri = new FakeZuri();
   emptyDisk();
@@ -186,16 +186,18 @@ async function story(seed: number, steps: number): Promise<string[]> {
   await wait(1000);
 
   const back = async (who: string) => {
+    let swapped = false;
     if (who !== user) {
-      kept[user] = onZuri(user); // what hadn't reached Zuri goes with the phone's copy
+      swapped = shared = true;
       user = who;
-      me = kept[who] ?? truth();
     }
     await act(async () => {
       const signingIn = saveSession(zuri.tokens(who));
       await jest.advanceTimersByTimeAsync(500);
       await signingIn;
     });
+    // What hadn't reached Zuri went with the phone's copy; what was on its way then has arrived by now.
+    if (swapped) me = onZuri(who);
   };
 
   const doing: Record<string, () => Promise<unknown> | void> = {
@@ -337,7 +339,7 @@ async function story(seed: number, steps: number): Promise<string[]> {
   const asFiles = app.files.materials.filter((m) => app.lectures.lectures.some((l) => l.serverId === m.serverId));
   check('lectures among the files', asFiles.map((m) => m.id), []);
   const leftovers = zuri.account(user).files.filter((f) => /transcript/.test(f.title) && f.processing_status !== 'pending').length;
-  if (leftovers > me.lectures.size && !Object.keys(kept).length) wrong.push(`zuri keeps ${leftovers} transcripts of ${me.lectures.size} lectures`);
+  if (leftovers > me.lectures.size && !shared) wrong.push(`zuri keeps ${leftovers} transcripts of ${me.lectures.size} lectures`);
   await act(async () => void (await clearSession()));
   await wait(1000);
   await screen!.unmount();
@@ -350,3 +352,86 @@ const COUNT = Number(process.env.STORIES ?? 40);
 it.each(only ?? Array.from({ length: COUNT }, (_, i) => FROM + i))('story %i ends well', async (seed) => {
   expect(await story(seed, 25)).toEqual([]);
 }, 60_000);
+
+describe('things only Zuri has', () => {
+  const words = 'the quick brown fox jumps over the lazy dog '.repeat(5);
+  const start = async () => {
+    zuri = new FakeZuri();
+    emptyDisk();
+    await act(async () => {
+      const signingIn = saveSession(zuri.tokens('chidi'));
+      await jest.advanceTimersByTimeAsync(500);
+      await signingIn;
+    });
+    await open();
+  };
+  const record = (said: string, courseCode = 'CSC 301') => act(async () => {
+    const saving = app.lectures.saveRecording({ courseCode, courseTitle: 'Algorithms', durationSeconds: 60, liveTranscript: [{ start: 0, end: 60, text: said }] });
+    await jest.advanceTimersByTimeAsync(50);
+    await saving;
+  });
+  const lecture = () => app.lectures.lectures[0];
+  afterEach(async () => {
+    await act(async () => void (await clearSession()));
+    await wait(1000);
+    await screen!.unmount();
+  });
+
+  it('the day’s AI is used up while notes are made: the words are kept, and the notes come when asked again', async () => {
+    await start();
+    zuri.aiSays = [429, { error: 'daily AI quota exceeded' }];
+    await record(words);
+    await wait(20_000);
+    expect(lecture()).toMatchObject({ status: 'ready', analysis: { transcript: [{ text: words }] } });
+    expect(lecture().analysis!.notesPending).toMatch(/^Your transcript is saved/);
+    expect(lecture().analysis!.notesPending).not.toMatch(/429|quota exceeded/);
+    zuri.aiSays = null;
+    await act(async () => app.lectures.retryProcessing(lecture().id));
+    await wait(20_000);
+    expect(lecture().analysis).toMatchObject({ summary: 'Short.', questions: [{ question: 'Q' }] });
+    expect(lecture().analysis!.notesPending).toBeUndefined();
+  });
+
+  it('almost nothing was said: no made-up notes or quiz, and it says why', async () => {
+    await start();
+    await record('Good morning class.');
+    await wait(20_000);
+    expect(lecture()).toMatchObject({ status: 'ready', analysis: { questions: [], flashcards: [] } });
+    expect(lecture().analysis!.notesPending).toMatch(/too short/);
+  });
+
+  it('the course is removed while its lecture is being read: the lecture still gets its notes', async () => {
+    await start();
+    let id = '';
+    await act(async () => void (id = app.academic.addCourse({ code: 'CSC 301', title: 'Algorithms', units: 3 })));
+    await wait(1000);
+    await record(words);
+    await wait(100);
+    await act(async () => app.academic.removeCourse(id));
+    await wait(20_000);
+    expect(app.academic.state.courses).toEqual([]);
+    expect(lecture()).toMatchObject({ status: 'ready', courseCode: 'CSC 301', analysis: { summary: 'Short.' } });
+  });
+
+  it('two phones, both changed while this one was offline: both end the same', async () => {
+    await start();
+    const add = (title: string) => act(async () => void app.planner.addAssessment({ kind: 'test', courseId: 'c', courseCode: 'CSC 301', title, dueAt: '2026-11-01T09:00:00.000Z' }));
+    await add('kept');
+    await add('deleted on the other phone');
+    await wait(5000);
+    zuri.link = 'gone';
+    await act(async () => mockNet({ isConnected: false, isInternetReachable: false }));
+    await add('made here offline');
+    const there = zuri.account('chidi').deadlines;
+    const later = () => new Date().toISOString();
+    Object.assign(there.find((d) => d.title === 'deleted on the other phone')!, { deleted_at: later(), updated_at: later() });
+    there.push({ id: 'due_x', client_id: 'x', kind: 'exam', course_code: 'CSC 301', title: 'made there', due_at: '2026-11-02T09:00:00Z', status: 'todo', steps: [], created_at: later(), updated_at: later() });
+    await wait(3000);
+    zuri.link = 'good';
+    await act(async () => mockNet({ isConnected: true, isInternetReachable: true }));
+    await wait(120_000);
+    const want = ['kept', 'made here offline', 'made there'];
+    expect(app.planner.assessments.map((a) => a.title).sort()).toEqual(want);
+    expect(there.filter((d) => !d.deleted_at).map((d) => d.title).sort()).toEqual(want);
+  });
+});

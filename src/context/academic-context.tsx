@@ -10,7 +10,7 @@ import { ApiError, currentUser, isRefused, loadAuth, onAuthChange, sameStudent }
 import { useKeepTrying } from '@/hooks/use-keep-trying';
 import { createProfileAdapter, profileSync, PROFILE_KEY, SYNCED_FIELDS, type ProfileDetails } from '@/services/phase3/profile';
 import { announceChange, onRemoteChange } from '@/services/device-sync';
-import { isOn, loadFlags } from '@/services/feature-flags';
+import { askFlag, isOn, loadFlags } from '@/services/feature-flags';
 import { archiveAcademicCourse, createAcademicCourse, deleteTimetableSlot } from '@/services/academic-api';
 import {
   actOnIntervention,
@@ -444,9 +444,9 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       patch = { serverId: d.id, catalogue: true, onAcademic: true, syllabus: d.syllabus, lectures: d.lectures, events: d.events };
     } catch (e) {
       if (!isRefused(e)) throw e; // not an answer to "is it the school's course?": try later
-      await loadFlags();
+      const phase1 = await askFlag('onboarding_v1');
       check();
-      if (isOn('onboarding_v1')) {
+      if (phase1) {
         // Phase 1: a private course in the academic service, so its classes, reminders and prep work too.
         const level = parseInt(stateRef.current.level, 10);
         const { course: d, catalogue } = await createAcademicCourse({
@@ -534,12 +534,10 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       }
     }
     // What was taken off on the phone, first: Zuri would go on sending reminders for it.
-    await loadFlags();
-    check();
     for (const r of stateRef.current.removals ?? []) {
       check();
       try {
-        if (isOn('onboarding_v1')) await (r.kind === 'course' ? archiveAcademicCourse(r.serverId) : deleteTimetableSlot(r.serverId));
+        if (await askFlag('onboarding_v1')) await (r.kind === 'course' ? archiveAcademicCourse(r.serverId) : deleteTimetableSlot(r.serverId));
         saved += 1;
       } catch (e) {
         if (!isRefused(e)) continue; // later
@@ -653,6 +651,8 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
 
       await schedulePush();
 
+      // What Zuri had before it was asked. Something saved there since isn't in its answer, and isn't gone.
+      const asked = new Set([...stateRef.current.courses, ...stateRef.current.timetable].map((x) => x.serverId));
       const [enrolled, personal, slots, next, today, stats] = await Promise.allSettled([
         getEnrolledCourses(),
         getPersonalCourses(),
@@ -666,13 +666,12 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       const failure = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
       if (failure && results.every((r) => r.status === 'rejected')) throw failure.reason;
 
-      const hidden = new Set(stateRef.current.hiddenServerIds ?? []);
       type ServerCourse = Omit<CourseItem, 'id' | 'color'> & { serverId: string; clientId?: string };
       const serverCourses: ServerCourse[] = [];
       const seen = new Set<string>();
       if (enrolled.status === 'fulfilled') {
         for (const c of enrolled.value ?? []) {
-          if (c.archived || hidden.has(c.id) || seen.has(normCode(c.code || c.title))) continue;
+          if (c.archived || seen.has(normCode(c.code || c.title))) continue;
           seen.add(normCode(c.code || c.title));
           serverCourses.push({
             serverId: c.id,
@@ -692,7 +691,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
       if (personal.status === 'fulfilled') {
         for (const c of personal.value) {
           const code = c.code || c.name;
-          if (hidden.has(c.id) || seen.has(normCode(code))) continue;
+          if (seen.has(normCode(code))) continue;
           seen.add(normCode(code));
           serverCourses.push({
             serverId: c.id,
@@ -706,11 +705,12 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         }
       }
       const serverSlots: AcademicTimetableEntry[] =
-        slots.status === 'fulfilled' ? (slots.value ?? []).filter((e) => !hidden.has(e.id)) : [];
+        slots.status === 'fulfilled' ? slots.value ?? [] : [];
 
       setState((prev) => {
         if (!serverCourses.length) return prev; // nothing on the server yet: keep the phone's data
-        // Taken off on this phone after the server was asked: its answer is older than that.
+        // Taken off on this phone, before or after the server was asked. Read here, where it's always up to date:
+        // one that has just been added back must not be left out.
         const removed = new Set(prev.hiddenServerIds ?? []);
         // Or taken off without knowing it had got there.
         const unsureCourses = (prev.unsure ?? []).flatMap((u) => ('course' in u ? [normCode(u.course.code)] : []));
@@ -736,7 +736,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
         // Gone from the server means removed elsewhere, but only where the server had it and answered.
         // One it never took (offline, or refused) is still the student's course.
         const stays = (c: CourseItem) =>
-          c.pendingSync || !c.serverId || (c.onAcademic || c.catalogue ? enrolled : personal).status === 'rejected';
+          c.pendingSync || !c.serverId || !asked.has(c.serverId) || (c.onAcademic || c.catalogue ? enrolled : personal).status === 'rejected';
         const courses = [...merged, ...prev.courses.filter((c) => stays(c) && !mergedCodes.has(normCode(c.code)))];
         const courseIds = new Set(courses.map((c) => c.id));
 
@@ -746,7 +746,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
           const serverIdOf = new Map(courses.map((c) => [c.id, c.serverId]));
           const idByCode = new Map(courses.map((c) => [normCode(c.code), c.id]));
           const fromServer: TimetableSlot[] = serverSlots
-            .filter((e) => !removed.has(e.id))
+            .filter((e) => !removed.has(e.id) && !removed.has(e.course_id)) // nor the classes of a course that was taken off
             .filter((e) => e.day_of_week >= 0 && e.day_of_week <= 7) // 0 (or 7) = Sunday
             .map((e) => ({
               id: e.id,
@@ -764,7 +764,7 @@ export function AcademicProvider({ children }: { children: React.ReactNode }) {
           // One whose answer was lost is there already, under the server's id.
           const there = (t: TimetableSlot) =>
             t.sent && fromServer.some((s) => slotKey(s.courseId, s) === slotKey(t.courseId, t));
-          timetable = [...fromServer.filter((s) => !unsureSlots.includes(slotKey(serverIdOf.get(s.courseId), s))), ...timetable.filter((t) => !t.serverId && !there(t))];
+          timetable = [...fromServer.filter((s) => !unsureSlots.includes(slotKey(serverIdOf.get(s.courseId) ?? s.courseId, s))), ...timetable.filter((t) => (!t.serverId ? !there(t) : !asked.has(t.serverId) && !fromServer.some((s) => s.serverId === t.serverId)))];
         }
         return { ...prev, courses, timetable };
       });

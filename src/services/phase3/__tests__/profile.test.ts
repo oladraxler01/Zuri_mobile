@@ -23,7 +23,7 @@ jest.mock('@/services/device-sync', () => {
   const actual = jest.requireActual('@/services/device-sync');
   return { ...actual, announceChange: jest.fn() };
 });
-jest.mock('@/services/feature-flags', () => ({ loadFlags: jest.fn(async () => {}), isOn: jest.fn(() => false) }));
+jest.mock('@/services/feature-flags', () => ({ isOn: jest.fn(() => false), askFlag: async () => jest.requireMock('@/services/feature-flags').isOn() }));
 jest.mock('@/services/membership-api', () => ({ listMemberships: jest.fn(async () => []) }));
 
 const api = apiRequest as jest.Mock;

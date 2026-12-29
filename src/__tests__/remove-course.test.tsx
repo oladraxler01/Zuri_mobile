@@ -10,7 +10,7 @@ import { emptyDisk } from './helpers/files';
 jest.mock('@/context/session-context', () => ({ useSession: () => ({ hydrated: true, role: 'student', user: { id: 'me' } }) }));
 jest.mock('@/services/api-config', () => ({ ...jest.requireActual('@/services/api-config'), isBackendConfigured: true }));
 jest.mock('@/services/api-client', () => ({ ...jest.requireActual('@/services/api-client'), currentUser: () => ({ id: 'me' }) }));
-jest.mock('@/services/feature-flags', () => ({ loadFlags: () => Promise.resolve({}), isOn: () => true, useFlag: () => false }));
+jest.mock('@/services/feature-flags', () => ({ loadFlags: () => Promise.resolve({}), isOn: () => true, askFlag: async () => true, useFlag: () => false }));
 jest.mock('@/services/device-sync', () => ({ announceChange: jest.fn(), onRemoteChange: () => () => {} }));
 
 const course = (id: string, catalogue: boolean) => ({ id, serverId: `srv-${id}`, code: id, title: id, units: 3, catalogue, onAcademic: true });

@@ -16,7 +16,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('@/services/api-client', () => ({ ...jest.requireActual('@/services/api-client'), currentUser: () => ({ id: 'me' }) }));
-jest.mock('@/services/feature-flags', () => ({ isOn: () => mockFlag, loadFlags: async () => ({}) }));
+jest.mock('@/services/feature-flags', () => ({ isOn: () => mockFlag, askFlag: async () => mockFlag, loadFlags: async () => ({}) }));
 jest.mock('@/services/recording-backup', () => ({ clearRemovals: jest.fn(), queueRemoval: jest.fn(), currentUri: (u: string) => u }));
 jest.mock('@/services/lecture-api', () => ({ ...jest.requireActual('@/services/api-client'), processLecture: jest.fn(), processTranscript: jest.fn() }));
 jest.mock('@/services/recording-transcript', () => ({ recordingTranscript: jest.fn() }));
