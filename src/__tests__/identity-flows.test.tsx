@@ -7,7 +7,6 @@ import React from 'react';
 import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import './helpers/unhurried';
 import SignUpScreen from '@/app/onboarding/sign-up';
 import SignInScreen from '@/app/onboarding/sign-in';
 import RoleSelectScreen from '@/app/onboarding/role-select';

@@ -22,3 +22,17 @@ jest.mock('react-native-reanimated', () => {
 
 // Files live in memory. A test can look at them, or fill the phone, through src/__tests__/helpers/files.
 jest.mock('expo-file-system', () => require('./src/__tests__/helpers/files'));
+
+// Presses in a test come with no time between them, which the app takes for one double tap. A second goes by before each.
+jest.mock('@testing-library/react-native', () => {
+  const library = jest.requireActual('@testing-library/react-native');
+  const { press } = library.fireEvent;
+  const now = Date.now;
+  let later = 0;
+  Date.now = () => now() + later;
+  library.fireEvent.press = (...a: unknown[]) => {
+    later += 1000;
+    return press(...a);
+  };
+  return library;
+});

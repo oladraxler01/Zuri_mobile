@@ -2,7 +2,6 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import '@/__tests__/helpers/unhurried';
 import { router } from 'expo-router';
 import AccountsScreen from '@/app/accounts';
 import SchoolPeopleScreen from '@/app/admin/people';

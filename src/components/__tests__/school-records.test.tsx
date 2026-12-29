@@ -1,7 +1,6 @@
 /** Results and fees as teachers, a bursar, students and parents use them (backend docs/api/SCHOOL_RECORDS.md). */
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import '@/__tests__/helpers/unhurried';
 import FeesScreen from '@/app/admin/fees';
 import StudentFeesScreen from '@/app/admin/fee/[student]';
 import OverviewScreen from '@/app/institution/index';
