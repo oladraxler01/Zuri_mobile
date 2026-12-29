@@ -3,6 +3,7 @@ import { router, type Href } from 'expo-router';
 import { ClassEditorSheet } from '@/components/academic/class-editor-sheet';
 import { Layer, Mark, Row, Rows, TextLink } from '@/components/layers';
 import { useAcademic, type TimetableSlot } from '@/context/academic-context';
+import { useSendCopy } from '@/hooks/use-send-copy';
 import { Button, Text } from '@/theme';
 import { DAY_NAMES, parseTimeOfDay, shortTime } from '@/utils/time';
 import { findClashes } from '@/utils/timetable-import';
@@ -10,6 +11,7 @@ import { findClashes } from '@/utils/timetable-import';
 /** Every class in the week. Tap one to change its day, time or venue; nothing else is touched. */
 export default function TimetableScreen() {
   const { state } = useAcademic();
+  const sendCopy = useSendCopy();
   const [editing, setEditing] = useState<TimetableSlot | 'new' | null>(null);
   const clashing = new Set(findClashes(state.timetable).flatMap(([a, b]) => [a.id, b.id]));
   const slotsOn = (d: TimetableSlot['day']) =>
@@ -60,6 +62,7 @@ export default function TimetableScreen() {
                 ))}
               </Rows>
             ))}
+            {sendCopy && <TextLink label="Send it all to classmates" onPress={sendCopy.everything} />}
             <TextLink label="Import a new timetable" onPress={importOne} />
           </>
         )}

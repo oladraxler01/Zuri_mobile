@@ -10,6 +10,7 @@ import { useMaterials } from '@/context/materials-context';
 import { usePlanner } from '@/context/planner-context';
 import { useClassmates } from '@/hooks/use-classmates';
 import { useMastery } from '@/hooks/use-mastery';
+import { useSendCopy } from '@/hooks/use-send-copy';
 import { askFirst } from '@/services/ask-first';
 import { BottomSheet, Button } from '@/theme';
 import { DAY_NAMES, shortTime } from '@/utils/time';
@@ -30,6 +31,7 @@ export default withCourse(function CourseScreen({ course }) {
   const { assessments } = usePlanner();
   const topics = useMastery(course.id);
   const classmates = useClassmates();
+  const sendCopy = useSendCopy();
   const [sheet, setSheet] = useSheet<'more' | 'edit'>();
 
   const layer = tab ? TAB_LAYER[tab] : undefined;
@@ -93,6 +95,17 @@ export default withCourse(function CourseScreen({ course }) {
           <Row icon="sparkles-outline" title="Ask about this course" onPress={() => leave({ pathname: '/ask', params: { courseId: course.id } })} />
           <Row icon="pulse-outline" title="Activity" onPress={() => leave(`/course/${course.id}/activity`)} />
           {classmates && <Row icon="people-outline" title="Missed a class? Ask classmates" onPress={() => leave({ pathname: '/classmates/new', params: { courseId: course.id } })} />}
+          {sendCopy && (
+            <Row
+              icon="share-outline"
+              title="Send it to classmates"
+              hint="Class times and deadlines, no typing"
+              onPress={() => {
+                setSheet(null);
+                sendCopy.course(course.id, course.code);
+              }}
+            />
+          )}
           <Row icon="create-outline" title="Name and lecturer" hint={course.lecturer} onPress={() => setSheet('edit')} />
           <Row icon="trash-outline" title="Remove this course" onPress={remove} />
         </Rows>
