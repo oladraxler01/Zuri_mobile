@@ -12,6 +12,8 @@ export interface HomeActions {
   practise: () => void;
   search: () => void;
   notifications: () => void;
+  /** Absent where class packs are off (never at a secondary school). */
+  myClass?: () => void;
   startClass: (courseId: string) => void;
   openClass: (slotId: string) => void;
   joinOnline: (url: string) => void;
@@ -54,6 +56,7 @@ export function StudentHome({
       title={greeting}
       onRefresh={onRefresh}
       actions={[
+        ...(a.myClass ? [{ icon: 'people-circle-outline' as const, label: 'Your class and course rep', onPress: a.myClass }] : []),
         { icon: 'search-outline', label: 'Search', onPress: a.search },
         { icon: 'notifications-outline', label: unread ? `Notifications, ${unread} unread` : 'Notifications', onPress: a.notifications, dot: unread > 0 },
       ]}

@@ -4,9 +4,16 @@ import type { AuthUser } from '@/services/api-client';
 import { FEATURES } from '@/constants/features';
 import { requestTutorial } from '@/components/tutorial/tutorial-store';
 import { destinationAfterSignIn } from '@/services/account-role';
+import { takeClassLink } from '@/services/class-pack-api';
 import { flushOnboarding, healOnboarding } from '@/services/onboarding-sync';
 import { useSession } from '@/context/session-context';
 import { useLecturer } from '@/context/lecturer-context';
+
+/** They opened a class link before signing in: carry on with it, over Home. */
+async function openClassLink() {
+  const code = await takeClassLink();
+  if (code) router.push({ pathname: '/c/[code]', params: { code } } as unknown as Href);
+}
 
 /**
  * Open the right app after a sign-in (email, verify code, Google or Apple).
@@ -32,10 +39,12 @@ export function useAfterSignIn() {
       completeOnboarding('student');
       requestTutorial(user.id);
       router.replace(dest.href);
+      await openClassLink();
       return true;
     }
     if (dest.role) setRole(dest.role);
     router.replace(dest.href);
+    if (dest.role === 'student') await openClassLink();
     // An account set up on a phone before the server kept "onboarding finished": record it now.
     // Otherwise send any save that failed earlier. Neither blocks the sign-in.
     (dest.role ? healOnboarding(user, dest.role) : flushOnboarding()).catch(() => {});
