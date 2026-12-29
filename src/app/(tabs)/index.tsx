@@ -5,6 +5,7 @@ import { StudentHome, StudentHomeSkeleton } from '@/components/home/student-home
 import { useAcademic } from '@/context/academic-context';
 import { useFeed } from '@/context/feed-context';
 import { useHistory } from '@/hooks/use-history';
+import { useHomeOffer } from '@/hooks/use-offer-reminders';
 import { useHomeData } from '@/hooks/use-home-data';
 import { useFlag } from '@/services/feature-flags';
 import { voiceAvailable } from '@/services/voice/native';
@@ -22,6 +23,7 @@ export default function HomeScreen() {
   const { data, now, firstName, lectureCount, ready } = useHomeData();
   const { shortcuts: picked } = useHomeMemory();
   const history = useHistory();
+  useHomeOffer(ready, !!lectureCount || !!state.timetable.length || !!data.due.length);
   if (!ready) return <StudentHomeSkeleton />;
 
   // The course opened last; before any is opened, the one coming up, then the first.

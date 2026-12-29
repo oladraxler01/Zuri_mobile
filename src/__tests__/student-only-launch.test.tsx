@@ -51,7 +51,7 @@ jest.mock('@/context/lectures-context', () => ({ useLectures: () => ({ lectures:
 jest.mock('@/context/progress-context', () => ({ useProgress: () => ({ events: [], loaded: false }) }));
 jest.mock('@/context/institution-context', () => ({ useInstitution: () => ({}) }));
 jest.mock('@/services/companion', () => ({ loadCompanion: jest.fn(), useCompanion: () => null }));
-jest.mock('@/services/notifications', () => ({ notificationsSupported: true }));
+jest.mock('@/services/notifications', () => ({ getNotificationPermission: jest.fn(async () => 'granted'), onNotificationsAllowed: () => () => {}, notificationsSupported: true }));
 jest.mock('@/services/feature-flags', () => ({ useFlag: () => false }));
 jest.mock('expo-notifications', () => ({ addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })) }));
 jest.mock('@/components/preview-banner', () => ({ PreviewBanner: () => null }));
