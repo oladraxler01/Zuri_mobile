@@ -10,6 +10,9 @@ const DAY_INDEX: Record<TimetableSlot['day'], number> = {
   Sun: 0,
 };
 
+/** In week order. */
+export const DAY_NAMES: Record<TimetableSlot['day'], string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+
 /** "01:05:09" for long recordings, "05:09" otherwise. */
 export function formatClock(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));

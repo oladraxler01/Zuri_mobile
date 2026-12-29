@@ -17,7 +17,14 @@ export default function CoursesScreen() {
       <Layer
         bottomEdge={false}
         title="Courses"
-        actions={empty ? undefined : [{ icon: 'add', label: 'Add a course', onPress: () => setAdding(true) }]}
+        actions={
+          empty
+            ? undefined
+            : [
+                { icon: 'calendar-outline', label: 'Your timetable', onPress: () => router.push('/timetable' as Href) },
+                { icon: 'add', label: 'Add a course', onPress: () => setAdding(true) },
+              ]
+        }
         footer={empty ? <Button label="Add a course" onPress={() => setAdding(true)} block /> : null}
       >
         {empty ? (
