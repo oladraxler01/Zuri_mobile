@@ -17,7 +17,11 @@ export default function OpeningScreen() {
   const open = useCallback(async () => {
     if (!user) return;
     setFailed(false);
-    setFailed(!(await afterSignIn(user, { freshStart: false }).catch(() => false)));
+    // It goes on behind this: a slow answer still opens Zuri.
+    const slow = setTimeout(() => setFailed(true), 15_000);
+    const opened = await afterSignIn(user, { freshStart: false }).catch(() => false);
+    clearTimeout(slow);
+    setFailed(!opened);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
   useEffect(() => {

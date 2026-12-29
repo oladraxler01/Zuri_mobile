@@ -1,6 +1,6 @@
 import { apiRequest, currentUser, updateStoredUser, type AuthUser } from '@/services/api-client';
 import { announceChange } from '@/services/device-sync';
-import { isOn, loadFlags } from '@/services/feature-flags';
+import { askFlag } from '@/services/feature-flags';
 import { listMemberships, type Membership } from '@/services/membership-api';
 import { AreaSync, isNotFound, type AreaAdapter } from './engine';
 import type { Store } from './common';
@@ -106,14 +106,8 @@ export function userBody(p: ProfileDetails): Record<string, string> {
   return Object.fromEntries(Object.entries(body).filter(([, v]) => v !== ''));
 }
 
-async function academicOn(): Promise<boolean> {
-  try {
-    await loadFlags();
-    return isOn('onboarding_v1');
-  } catch {
-    return false;
-  }
-}
+/** No answer yet is an error, not "off": the change is then sent later instead of being dropped. */
+const academicOn = () => askFlag('onboarding_v1');
 
 export function createProfileAdapter(store: Store<ProfileDetails>): AreaAdapter {
   const send = async () => {
@@ -139,7 +133,8 @@ export function createProfileAdapter(store: Store<ProfileDetails>): AreaAdapter 
   };
 
   return {
-    async catchUp(_cursor, { pending, meta }) {
+    async catchUp(_cursor, ctx) {
+      const { meta } = ctx;
       const res = await apiRequest<{ data?: AuthUser }>('/users/me');
       const user = res?.data;
       const me = currentUser();
@@ -161,7 +156,7 @@ export function createProfileAdapter(store: Store<ProfileDetails>): AreaAdapter 
       const keepLocal = first && !!clean(store.get().studentName);
 
       // A local edit is waiting to upload: it's newer than the server's copy.
-      if (!pending.has(PROFILE_KEY) && !keepLocal) {
+      if (!ctx.pending.has(PROFILE_KEY) && !keepLocal) {
         const changes = profileChanges(store.get(), fromServer(user, academic, memberships));
         if (changes) store.set((p) => ({ ...p, ...changes }));
       }

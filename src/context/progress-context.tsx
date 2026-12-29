@@ -59,7 +59,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     loadJSON<ProgressEvent[]>(KEY).then((v) => {
-      if (v) setEvents(v);
+      if (v) setEvents((now) => [...v, ...now]); // what they did while this was being read stays
       setLoaded(true);
     });
   }, []);

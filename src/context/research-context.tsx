@@ -59,7 +59,13 @@ export function ResearchProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     loadJSON<ResearchState>(KEY).then((v) => {
-      if (v) setS(v);
+      // What they saved while this was being read stays.
+      if (v)
+        setS((x) => ({
+          papers: { ...v.papers, ...x.papers },
+          saved: Array.from(new Set([...x.saved, ...v.saved])),
+          projects: [...x.projects, ...v.projects],
+        }));
       setLoaded(true);
     });
   }, []);

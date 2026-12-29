@@ -1,9 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
-import { router } from 'expo-router';
-import type { Href } from 'expo-router';
 import type { Lecture } from '@/types/lecture';
 import { processLecture, processTranscript, ApiError } from '@/services/lecture-api';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
@@ -13,7 +10,9 @@ import { useAcademic } from '@/context/academic-context';
 import { relinkToCourses } from '@/utils/course-links';
 import { notifyLectureReady } from '@/services/notifications';
 import { onReset } from '@/utils/reset';
-import { isOn, loadFlags } from '@/services/feature-flags';
+import { useKeepTrying } from '@/hooks/use-keep-trying';
+import { shouldWait } from '@/services/background-problem';
+import { askFlag, isOn, loadFlags } from '@/services/feature-flags';
 import { clearRemovals, currentUri, queueRemoval } from '@/services/recording-backup';
 import { recordingTranscript } from '@/services/recording-transcript';
 
@@ -107,7 +106,9 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
 
   // "Delete all my data" empties this store.
   useEffect(() => onReset(() => {
+    lecturesRef.current = []; // at once: the next student's sign-in starts sending straight after this
     setLectures([]);
+    deletedSessions.current = [];
     clearRemovals();
   }), []);
   const lecturesRef = useRef<Lecture[]>([]);
@@ -131,35 +132,26 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
 
   // Load saved lectures once.
   useEffect(() => {
-    (async () => {
-      try {
-        const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const saved: Lecture[] = (JSON.parse(raw) as Lecture[]).map((l) =>
-            l.audioUri || l.extraAudioUris ? { ...l, audioUri: currentUri(l.audioUri), extraAudioUris: l.extraAudioUris?.map((u) => currentUri(u)!) } : l
-          );
-          // Anything mid-upload when the app closed resumes automatically.
-          setLectures(
-            saved.map((l) =>
-              // Online classes are processed on the server; OnlineClassSync refreshes them.
-              !l.classSessionId && (l.status === 'uploading' || l.status === 'processing') ? { ...l, status: 'waiting', progress: 0 } : l
-            )
-          );
-        }
-      } catch (e) {
-        console.warn('Could not load lectures', e);
-      } finally {
-        setLoaded(true);
+    loadJSON<Lecture[]>(STORAGE_KEY).then((raw) => {
+      if (Array.isArray(raw)) {
+        const saved = raw.map((l) =>
+          l.audioUri || l.extraAudioUris ? { ...l, audioUri: currentUri(l.audioUri), extraAudioUris: l.extraAudioUris?.map((u) => currentUri(u)!) } : l
+        );
+        // Anything mid-upload when the app closed resumes automatically.
+        setLectures(
+          saved.map((l) =>
+            // Online classes are processed on the server; OnlineClassSync refreshes them.
+            !l.classSessionId && (l.status === 'uploading' || l.status === 'processing') ? { ...l, status: 'waiting', progress: 0 } : l
+          )
+        );
       }
-    })();
+      setLoaded(true);
+    });
   }, []);
 
   // Save whenever lectures change (after the first load).
   useEffect(() => {
-    if (!loaded) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(lectures)).catch((e) =>
-      console.warn('Could not save lectures', e)
-    );
+    if (loaded) saveJSON(STORAGE_KEY, lectures);
   }, [lectures, loaded]);
 
   // Lectures whose course id no longer exists find their course again by code (BUG-017).
@@ -218,10 +210,18 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
           return { ...lecture, ...words };
         }
       } catch (e) {
-        if (e instanceof ApiError && e.kind === 'network') lookAgain();
+        if (shouldWait(e)) lookAgain();
         else fail(e instanceof Error ? e.message : 'Something went wrong while transcribing.');
       }
       return null;
+    },
+    [updateLecture]
+  );
+  /** It has a copy on Zuri now. If the lecture was deleted while that was made, the copy goes too. */
+  const onServer = useCallback(
+    (id: string, serverId: string) => {
+      if (lecturesRef.current.some((l) => l.id === id)) updateLecture(id, { serverId });
+      else queueRemoval({ lectureId: id, materialId: serverId });
     },
     [updateLecture]
   );
@@ -247,18 +247,19 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
               durationSeconds: lecture.durationSeconds,
               createdAt: lecture.createdAt,
               serverId: lecture.serverId,
-              onServerId: (serverId) => updateLecture(lecture.id, { serverId }),
+              onServerId: (serverId) => onServer(lecture.id, serverId),
             },
             (stage, progress) => updateLecture(lecture.id, { status: stage, progress })
           );
           updateLecture(lecture.id, { status: 'ready', progress: 1, analysis, seenAt: lecture.seenAt });
-          notifyLectureReady(lecture, !analysis.notesPending);
+          if (lecturesRef.current.some((l) => l.id === lecture.id)) notifyLectureReady(lecture, !analysis.notesPending);
           // Preference: delete the audio once processed. Zuri made this transcript, so it has the recording.
           if (lecture.transcribedByZuri && !keepAudioRef.current) dropLocalAudio(lecture.id);
         } catch (e) {
+          if (!lecturesRef.current.some((l) => l.id === lecture.id)) return; // deleted meanwhile
           // Keep the transcript readable whatever happened on the server.
           const why = e instanceof Error ? e.message : 'Something went wrong.';
-          if (e instanceof ApiError && e.kind === 'network') {
+          if (shouldWait(e)) {
             updateLecture(lecture.id, { status: 'waiting', progress: 0, error: why });
           } else {
             updateLecture(lecture.id, {
@@ -315,16 +316,16 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
             durationSeconds: lecture.durationSeconds,
             serverId: lecture.serverId,
             uploaded: lecture.uploaded,
-            onServerId: (serverId) => updateLecture(lecture.id, { serverId }),
+            onServerId: (serverId) => onServer(lecture.id, serverId),
             onUploaded: () => updateLecture(lecture.id, { uploaded: true }),
           },
           (stage, progress) => updateLecture(lecture.id, { status: stage, progress })
         );
-        notifyLectureReady(lecture, true);
+        if (lecturesRef.current.some((l) => l.id === lecture.id)) notifyLectureReady(lecture, true);
         // With recordings kept on Zuri, the phone's copy stays until that upload is confirmed
         // (RecordingSync removes it then).
-        if (!keepAudioRef.current) await loadFlags();
-        const unsynced = isOn('recording') && lecturesRef.current.find((l) => l.id === lecture.id)?.backup?.state !== 'synced';
+        // Not knowing whether they are kept there means keeping it.
+        const unsynced = !keepAudioRef.current && (await askFlag('recording').catch(() => true)) && lecturesRef.current.find((l) => l.id === lecture.id)?.backup?.state !== 'synced';
         if (keepAudioRef.current || unsynced) {
           updateLecture(lecture.id, { status: 'ready', progress: 1, analysis });
         } else {
@@ -333,8 +334,8 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
           updateLecture(lecture.id, { status: 'ready', progress: 1, analysis, audioUri: undefined });
         }
       } catch (e) {
-        if (e instanceof ApiError && e.kind === 'network') {
-          // Lost connection: wait and resume automatically when back online.
+        if (shouldWait(e)) {
+          // Not the recording's fault: it goes again by itself (useKeepTrying).
           updateLecture(lecture.id, { status: 'waiting', progress: 0, error: e.message });
         } else if (e instanceof ApiError && e.kind === 'still-processing') {
           // Uploaded, but the server isn't done yet: keep showing "processing"
@@ -349,15 +350,12 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
             status: 'failed',
             error: e instanceof Error ? e.message : 'Something went wrong while processing.',
           });
-          if (e instanceof ApiError && e.kind !== 'server') {
-            router.push(`/status/${e.kind}` as Href);
-          }
         }
       } finally {
         running.current.delete(lecture.id);
       }
     },
-    [updateLecture, dropLocalAudio, transcribeOnZuri]
+    [updateLecture, dropLocalAudio, transcribeOnZuri, onServer]
   );
   runRef.current = run;
 
@@ -372,15 +370,13 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
     lecturesRef.current.filter((l) => ids.includes(l.id)).forEach((l) => run(l));
   }, [arrived, isOnline, loaded, run]);
 
-  // Resume anything waiting once the device is online (and after loading).
-  useEffect(() => {
-    if (!loaded || !isOnline) return;
-    lecturesRef.current.filter((l) => l.status === 'waiting').forEach((l) => run(l));
-  }, [isOnline, loaded, run]);
+  useKeepTrying(loaded, lectures.some((l) => l.status === 'waiting'), () =>
+    lecturesRef.current.filter((l) => l.status === 'waiting').forEach((l) => run(l))
+  );
 
   const saveRecording = useCallback(
     async (input: NewLecture) => {
-      const id = `lec_${Date.now().toString(36)}`;
+      const id = `lec_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const audioUri = input.recordingUri ? await persistAudio(input.recordingUri, id) : undefined;
       const extraAudioUris = input.extraAudioUris
         ? await Promise.all(input.extraAudioUris.map((u, i) => persistAudio(u, `${id}-${i + 2}`)))
@@ -399,7 +395,10 @@ export function LecturesProvider({ children }: { children: React.ReactNode }) {
         status: input.liveTranscript ? 'processing' : 'uploading',
         progress: 0,
       };
+      lecturesRef.current = [lecture, ...lecturesRef.current];
       setLectures((prev) => [lecture, ...prev]);
+      // The caller forgets its own copy next, so be sure this one is really on the phone.
+      await saveJSON(STORAGE_KEY, lecturesRef.current);
       run(lecture);
       return id;
     },

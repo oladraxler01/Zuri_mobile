@@ -1,9 +1,9 @@
-import { claimLocalData } from '@/utils/account-owner';
 import {
   ApiError,
   apiRequest,
   clearSession,
   getRefreshToken,
+  currentSignIn,
   saveSession,
   type AuthUser,
 } from '@/services/api-client';
@@ -121,8 +121,7 @@ export async function login(email: string, password: string): Promise<LoginResul
       auth: false,
       body: { email, password },
     });
-    const user = await saveSession(json.data);
-    const freshStart = await claimLocalData(user.id).catch(() => false);
+    const { user, freshStart } = await saveSession(json.data);
     return { status: 'signed-in', user, freshStart };
   } catch (e) {
     if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED') {
@@ -146,12 +145,13 @@ export async function fetchMe(): Promise<AuthUser> {
  * access token it was called with). Never blocks on the server: local tokens
  * are cleared whatever happens, so a bad connection can't leave you signed in.
  */
-export async function logout(): Promise<void> {
+export async function logout(only = currentSignIn()): Promise<void> {
+  if (only !== currentSignIn()) return; // someone has signed in since
   if (getRefreshToken()) {
     await apiRequest('/auth/logout', { method: 'POST', timeoutMs: 5000 }).catch(() => {});
   }
-  pending = null;
-  await clearSession();
+  if (only === currentSignIn()) pending = null;
+  await clearSession(only);
 }
 
 /** Sign out on every device (POST /auth/logout-all), then here. */

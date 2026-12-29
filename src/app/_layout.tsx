@@ -5,6 +5,7 @@ import { Stack, SplashScreen } from 'expo-router';
 import * as SystemUI from 'expo-system-ui';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { AcademicProvider, useAcademic } from '@/context/academic-context';
+import { onePagePerTap } from '@/utils/one-page-per-tap';
 import { sameParams } from '@/utils/same-params';
 import { SessionProvider, useSession } from '@/context/session-context';
 import { LecturesProvider } from '@/context/lectures-context';
@@ -32,6 +33,8 @@ import { SyncBanner } from '@/components/states/sync-banner';
 import { UpdateBanner } from '@/components/update-banner';
 import { StoreUpdateSheet, UpdateRequiredScreen } from '@/components/store-update';
 import { useStorePrompt } from '@/services/store-update';
+import { askFirst } from '@/services/ask-first';
+import { onSaveFailed } from '@/utils/storage';
 import { AskFirstHost } from '@/components/ask-first-host';
 import { StateView } from '@/components/states/state-view';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -43,6 +46,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Crash reporting starts before the first render (no-op without EXPO_PUBLIC_SENTRY_DSN).
 initMonitoring();
+onePagePerTap();
 
 function RootLayout() {
   return (
@@ -96,6 +100,15 @@ function AppShell() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+
+  // Nearly always a full phone. Said once: from then on everything only lives until Zuri closes.
+  useEffect(() => {
+    const off = onSaveFailed(() => {
+      off();
+      askFirst('Your phone is full', 'Zuri can’t save anything new. Delete a few videos or apps you don’t need, then open Zuri again.');
+    });
+    return off;
+  }, []);
 
   // The window behind every screen shows during screen changes. Left unset, it's black
   // on phones in dark mode, so screens flashed black when opening (BUG-011).

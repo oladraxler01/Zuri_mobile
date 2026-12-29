@@ -198,7 +198,7 @@ export function createResearchAdapter(store: Store<ResearchState>): AreaAdapter 
   }
 
   return {
-    async catchUp(cursor, { pending }) {
+    async catchUp(cursor, ctx) {
       const since = cursor ?? EPOCH;
       const getAll = async <T>(path: string, key: string) => {
         const rows: T[] = [];
@@ -218,13 +218,13 @@ export function createResearchAdapter(store: Store<ResearchState>): AreaAdapter 
       const projects = await getAll<ServerProject>('/academic/research/projects', 'projects');
       const papers = await getAll<ServerPaper>('/academic/research/papers', 'papers');
 
-      const busy = (pid: string) => [...pending].some((k) => k === projectKey(pid) || k.startsWith(`${projectKey(pid)}:`));
+      const busy = (pid: string) => [...ctx.pending].some((k) => k === projectKey(pid) || k.startsWith(`${projectKey(pid)}:`));
       if (projects.rows.length || papers.rows.length) {
         store.set((s) => {
           const nextPapers = { ...s.papers };
           const saved = new Set(s.saved);
           for (const r of papers.rows) {
-            if (pending.has(paperKey(r.paper_id))) continue;
+            if (ctx.pending.has(paperKey(r.paper_id))) continue;
             if (r.paper) nextPapers[r.paper_id] = r.paper;
             if (r.saved) saved.add(r.paper_id);
             else saved.delete(r.paper_id);

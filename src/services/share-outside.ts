@@ -59,7 +59,7 @@ export async function sendWithOtherApp(src: Source, kind: ShareKind, title: stri
   const file = new File(dir, `${safeName(title)}.txt`);
   if (file.exists) file.delete();
   file.create();
-  file.write(text);
+  await file.write(text);
   await sendFile(file.uri, title, 'text/plain');
 }
 

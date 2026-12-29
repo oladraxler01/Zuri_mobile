@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE } from '@/services/api-config';
 import { onReset, resetKeepsSignIn } from '@/utils/reset';
+import { claimLocalData } from '@/utils/account-owner';
 import { noteQuotaExhausted, noteQuotaHeaders, QUOTA_EXHAUSTED_MESSAGE } from '@/services/ai-quota';
 import { fetch as expoFetch } from 'expo/fetch';
 import Constants from 'expo-constants';
@@ -77,6 +78,10 @@ export function errorForStatus(status: number, serverMessage?: string, body?: an
   return new ApiError('server', serverMessage || `The server had a problem (${status}). Please try again.`, extra);
 }
 
+/** Zuri said no for good, so asking again won't help. Anything else (no connection, busy, a fault there) may pass. */
+export const isRefused = (e: unknown): boolean =>
+  e instanceof ApiError && e.kind === 'server' && !!e.status && e.status < 500 && e.status !== 429;
+
 // ─── Tokens ──────────────────────────────────────────────────────
 
 export interface AuthUser {
@@ -113,6 +118,20 @@ const AUTH_KEY = 'zuri.auth.v1';
 const useSecureStore = Platform.OS !== 'web';
 
 let auth: StoredAuth | null = null;
+/** Counts sign-ins. Whatever started under one sign-in must not change the next. */
+let signIn = 0;
+export const currentSignIn = () => signIn;
+
+/**
+ * For work of several steps: call it at the start, and the check it returns before each next step. On a shared
+ * phone someone else may have signed in meanwhile, and one student's work must never land in another's account.
+ */
+export function sameStudent(): () => void {
+  const id = auth?.user.id;
+  return () => {
+    if (auth?.user.id !== id) throw new ApiError('network', 'You signed out before this was finished.');
+  };
+}
 let loadPromise: Promise<StoredAuth | null> | null = null;
 const listeners = new Set<(user: AuthUser | null) => void>();
 const userListeners = new Set<(user: AuthUser | null) => void>();
@@ -185,11 +204,23 @@ export function getRefreshToken(): string | null {
   return auth?.refreshToken ?? null;
 }
 
-/** Save the token pair the server returned from login or a school switch, and tell the app. */
-export async function saveSession(data: any): Promise<AuthUser> {
+/**
+ * Save the token pair the server returned from login or a school switch, and tell the app.
+ * What another account left on this phone goes first: once the app knows who signed in, everything that
+ * syncs starts sending. `freshStart` says that something was cleared.
+ */
+export async function saveSession(data: any): Promise<{ user: AuthUser; freshStart: boolean }> {
+  signIn += 1;
+  const id = data.user?.id ?? auth?.user?.id;
+  if (auth && id !== auth.user?.id) {
+    // Nobody, until it's theirs: a request of the last student's would fill the phone again behind the clearing.
+    auth = null;
+    loadPromise = Promise.resolve(null);
+  }
+  const freshStart = id ? await claimLocalData(id).catch(() => false) : false;
   const user = await storeTokens(data);
   listeners.forEach((fn) => fn(user));
-  return user;
+  return { user, freshStart };
 }
 
 async function storeTokens(data: any): Promise<AuthUser> {
@@ -220,7 +251,10 @@ export async function updateStoredUser(user: AuthUser): Promise<void> {
   notifyUser();
 }
 
-export async function clearSession(): Promise<void> {
+/** Signs out on this phone. With `only`, just when that sign-in is still the current one. */
+export async function clearSession(only = signIn): Promise<void> {
+  if (only !== signIn) return;
+  signIn += 1;
   auth = null;
   loadPromise = Promise.resolve(null);
   await writeStored(null);
@@ -241,7 +275,9 @@ function refreshSession(): Promise<boolean> {
     refreshing = (async () => {
       const refreshToken = auth?.refreshToken;
       if (!refreshToken) return false;
+      const mine = signIn;
       const res = await rawFetch('/auth/refresh', { method: 'POST', body: { refresh_token: refreshToken } });
+      if (mine !== signIn) return false; // signed out, or someone else signed in, while this was on its way
       if (res.ok && res.json?.data?.access_token) {
         await storeTokens(res.json.data);
         return true;
@@ -320,6 +356,11 @@ async function rawFetch(path: string, opts: RequestOptions, token?: string | nul
     // The gateway reports the daily AI allowance on every /ai/* answer.
     noteQuotaHeaders(res.headers);
     const text = await res.text();
+    // Zuri never answers with a web page: this is the Wi-Fi's own, asking for a sign-in. Taken for an answer,
+    // it would count waiting work as saved.
+    if (res.status < 500 && /^\s*</.test(text)) {
+      throw new ApiError('network', 'This Wi-Fi isn’t letting Zuri through. Sign in to it in your browser, or use your data.');
+    }
     let json: any = null;
     try {
       json = text ? JSON.parse(text) : null;
@@ -482,14 +523,20 @@ export async function apiStream(
  */
 export async function apiRequest<T = any>(path: string, opts: RequestOptions = {}): Promise<T> {
   const sendAuth = opts.auth !== false;
+  if (sendAuth) await loadAuth();
+  const check = sameStudent();
   let token = sendAuth ? await accessToken() : null;
   if (sendAuth && !token) throw new ApiError('session-expired', 'Please sign in to continue.', { status: 401 });
+  if (sendAuth) check();
 
   let res = await rawFetch(path, opts, token);
   if (res.status === 401 && sendAuth && (await refreshSession())) {
+    check();
     token = auth?.accessToken ?? null;
     res = await rawFetch(path, opts, token);
   }
+  // What one student asked for is never handed to the next one's phone.
+  if (sendAuth) check();
   if (!res.ok) {
     // Without a token (login, verify…) a 401 means wrong details, not an expired session.
     if (res.status === 401 && !sendAuth) {

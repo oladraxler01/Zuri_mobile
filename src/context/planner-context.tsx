@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Assessment, AssessmentKind, CalendarEvent, PrepStep } from '@/types/planner';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
-import { localDateKey } from '@/utils/planner';
 import { onReset } from '@/utils/reset';
 import { useAcademic } from '@/context/academic-context';
 import { useNetwork } from '@/context/network-context';
@@ -81,14 +80,15 @@ export function PlannerProvider({ children }: { children: React.ReactNode }) {
     loadJSON<PlannerState>(STORAGE_KEYS.planner).then((saved) => {
       // New students start empty. Earlier versions added made-up starter items
       // (ids a_seed*, and calendar c1-c4); remove those from older installs.
-      setData(
+      // What was added while this was being read stays.
+      setData((now) =>
         saved
           ? {
               ...saved,
-              assessments: (saved.assessments ?? []).filter((a) => !a.id.startsWith('a_seed')),
+              assessments: [...(saved.assessments ?? []).filter((a) => !a.id.startsWith('a_seed')), ...now.assessments],
               calendar: (saved.calendar ?? []).filter((c) => !SEED_CALENDAR_IDS.has(c.id)),
             }
-          : { assessments: [], calendar: [] }
+          : now
       );
       setHydrated(true);
     });

@@ -70,6 +70,8 @@ const send = async (text: string) => {
   await press('Send');
 };
 
+// A draft is written a moment after the last letter: let it finish before the next file's tests.
+afterAll(() => new Promise((done) => setTimeout(done, 400)));
 beforeEach(async () => {
   jest.clearAllMocks();
   mockAllowed = true;

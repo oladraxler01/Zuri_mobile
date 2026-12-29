@@ -27,7 +27,7 @@ export const fileChunkStore: ChunkStore = {
   },
   async writeManifest(sessionId, chunks) {
     const f = new File(sessionDir(sessionId), 'manifest.json');
-    f.write(JSON.stringify({ version: 1, chunks }));
+    await f.write(JSON.stringify({ version: 1, chunks }));
   },
   async readManifest(sessionId) {
     const f = new File(sessionDir(sessionId), 'manifest.json');

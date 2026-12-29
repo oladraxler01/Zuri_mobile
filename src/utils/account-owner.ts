@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isPersonalKey, resetAllData } from '@/utils/reset';
-import { STORAGE_KEYS } from '@/utils/storage';
+import { hasSavedFiles, STORAGE_KEYS } from '@/utils/storage';
 
 /**
  * Which account the data saved on this phone belongs to. Without this, a
@@ -40,6 +40,7 @@ export async function localDataOwner(): Promise<string | null> {
 }
 
 async function hasLocalData(): Promise<boolean> {
+  if (hasSavedFiles()) return true;
   const keys = await AsyncStorage.getAllKeys();
   return keys.some((k) => isPersonalKey(k) && !IGNORED.has(k));
 }

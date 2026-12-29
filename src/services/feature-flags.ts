@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { apiRequest, currentUser, onAuthChange } from '@/services/api-client';
+import { ApiError, apiRequest, currentUser, isRefused, onAuthChange } from '@/services/api-client';
 
 /**
  * Which backend build phases are switched on for this student
@@ -20,6 +20,8 @@ let flags: Flags = {};
 /** The account `flags` belong to. */
 let owner: string | undefined;
 let loadedAt = 0;
+/** Whether `flags` is an answer, now or saved, and not just "nothing yet". */
+let known = false;
 let inflight: Promise<Flags> | null = null;
 const listeners = new Set<(f: Flags) => void>();
 
@@ -32,6 +34,7 @@ function apply(next: Flags) {
 function switchTo(userId: string | undefined) {
   owner = userId;
   loadedAt = 0;
+  known = false;
   inflight = null;
   apply({});
 }
@@ -41,7 +44,10 @@ async function readSaved(userId: string): Promise<void> {
     const raw = await AsyncStorage.getItem(SAVED_KEY);
     const saved = raw ? (JSON.parse(raw) as { userId: string; flags: Flags }) : null;
     // The server's answer, if it got here first, wins.
-    if (saved?.userId === userId && owner === userId && !loadedAt) apply(saved.flags);
+    if (saved?.userId === userId && owner === userId && !loadedAt) {
+      known = true;
+      apply(saved.flags);
+    }
   } catch {
     // Nothing usable saved: off until the server answers.
   }
@@ -61,11 +67,15 @@ export async function loadFlags(force = false): Promise<Flags> {
     .then((res) => {
       if (owner !== userId) return flags; // someone else signed in meanwhile
       loadedAt = Date.now();
+      known = true;
       apply(Object.fromEntries(Object.entries(res ?? {}).map(([k, v]) => [k, v === true])) as Flags);
       AsyncStorage.setItem(SAVED_KEY, JSON.stringify({ userId, flags })).catch(() => {});
       return flags;
     })
-    .catch(() => flags)
+    .catch((e) => {
+      if (isRefused(e) && owner === userId) known = true; // a server without flags: all off
+      return flags;
+    })
     .finally(() => {
       if (inflight === request) inflight = null;
     });
@@ -76,6 +86,16 @@ export async function loadFlags(force = false): Promise<Flags> {
 /** The last loaded value of a flag (false until loaded). */
 export function isOn(name: FlagName): boolean {
   return flags[name] === true;
+}
+
+/**
+ * For a step that can't be taken back (what is sent once, or forgotten): the flag, or an error to try again
+ * later when there is no answer yet. "Off" and "don't know" are not the same there.
+ */
+export async function askFlag(name: FlagName): Promise<boolean> {
+  await loadFlags();
+  if (!known) throw new ApiError('network', 'Zuri couldn’t be reached.');
+  return isOn(name);
 }
 
 // Signing in or switching school asks again; the old answer stays until the new one arrives.

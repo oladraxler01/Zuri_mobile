@@ -52,7 +52,8 @@ export function FeedProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     loadJSON<FeedState>(KEY).then((v) => {
-      if (v) setS(v);
+      // What they read or hid while this was being read stays.
+      if (v) setS((x) => ({ read: Array.from(new Set([...v.read, ...x.read])), hidden: { ...v.hidden, ...x.hidden } }));
       setLoaded(true);
     });
     // Rebuild every minute so "starts in 12 min" stays current.

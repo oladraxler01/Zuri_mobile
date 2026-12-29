@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { Href } from 'expo-router';
 import { loadJSON, saveJSON, removeKey, STORAGE_KEYS } from '@/utils/storage';
 import { onReset } from '@/utils/reset';
-import { loadAuth, onUserChange, currentUser, type AuthUser } from '@/services/api-client';
+import { currentSignIn, loadAuth, onUserChange, currentUser, type AuthUser } from '@/services/api-client';
 import { logout } from '@/services/auth-api';
 import { registerThisDevice, unregisterThisDevice } from '@/services/notification-api';
 import { startDeviceSync, stopDeviceSync } from '@/services/device-sync';
@@ -86,7 +86,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     removeKey(STORAGE_KEYS.session);
     // Stop server pushes to this phone first (needs the token), then sign out.
     stopDeviceSync();
-    unregisterThisDevice().finally(() => logout());
+    const mine = currentSignIn();
+    unregisterThisDevice().finally(() => logout(mine));
   };
 
   return (
