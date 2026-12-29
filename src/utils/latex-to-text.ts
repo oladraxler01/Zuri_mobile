@@ -47,6 +47,8 @@ const SYMBOLS: [RegExp, string][] = [
   [/\\prod(?![a-zA-Z])/g, 'Π'],
   [/\\int(?![a-zA-Z])/g, '∫'],
   [/\\in(?![a-zA-Z])/g, '∈'],
+  [/\\therefore(?![a-zA-Z])/g, '∴'],
+  [/\\angle(?![a-zA-Z])/g, '∠'],
   [/\\(?:ldots|dots|cdots)(?![a-zA-Z])/g, '…'],
   [/\^\s*\{?\s*\\circ\s*\}?/g, '°'],
   [/\\(?:circ|degree)(?![a-zA-Z])/g, '°'],
@@ -87,16 +89,22 @@ function group(s: string): string {
 
 /** Convert one piece of LaTeX maths (without its delimiters) to plain text. */
 export function convertMath(src: string): string {
-  let s = src.replace(/\s*\n\s*/g, ' ');
+  let s = src
+    .replace(/\s*\n\s*/g, ' ')
+    // Working over several lines: \begin{aligned} a &= b \\ &= c \end{aligned}
+    .replace(/\\(?:begin|end)\{[^{}]*\}/g, '')
+    .replace(/\s*\\\\\s*/g, '\n')
+    .replace(/(^|[^\\])&/g, '$1');
   // Innermost first, so \frac{-b \pm \sqrt{b^2-4ac}}{2a} works: each pass
   // replaces commands whose arguments contain no more braces.
   let prev = '';
   while (prev !== s) {
     prev = s;
-    s = replaceCommand(s, 'text|textrm|textbf|textit|mathrm|mathbf|mathit|mathsf|operatorname|mbox|ce', 1, (a) => a);
+    s = replaceCommand(s, 'text|textrm|textbf|textit|mathrm|mathbf|mathit|mathsf|mathbb|mathcal|operatorname|mbox|ce|boxed|vec|hat|bar|overline|underline', 1, (a) => a);
     s = replaceCommand(s, 'sqrt', 1, (a) => `√${group(a)}`);
     s = replaceCommand(s, 'd?frac|tfrac', 2, (a, b) => `${group(a)}/${group(b)}`);
   }
+  s = s.replace(/\\sqrt\[3\]\{([^{}]*)\}/g, (_m, a: string) => `∛${group(a)}`);
   s = s.replace(/\\sqrt\s*(\w)/g, '√$1');
   for (const [re, out] of SYMBOLS) s = s.replace(re, out);
   // A space after a command word doesn't print in LaTeX: "\Delta H" is ΔH.
@@ -112,9 +120,17 @@ export function convertMath(src: string): string {
 
 const looksLikeMath = (s: string) => /\\[a-zA-Z]|[_^]\{?|\\[()[\]]/.test(s);
 
-/** Convert every LaTeX maths span in `text`, leaving the rest of the Markdown alone. */
+/** Convert every LaTeX maths span in `text`, leaving code and the rest of the Markdown alone. */
 export function latexToText(text: string): string {
   if (!text || !/[\\$]/.test(text)) return text;
+  // Odd pieces are code (also a block that is still being written): a backslash or $ there is meant.
+  return text
+    .split(/(```[\s\S]*?(?:```|$)|`[^`\n]+`)/)
+    .map((piece, i) => (i % 2 ? piece : convertProse(piece)))
+    .join('');
+}
+
+function convertProse(text: string): string {
   let out = text
     // Display maths: its own line.
     .replace(/\$\$([\s\S]+?)\$\$/g, (_m, m: string) => convertMath(m))

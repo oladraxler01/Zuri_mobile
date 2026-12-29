@@ -15,6 +15,12 @@ describe('MarkdownText', () => {
     expect(screen.getByText('The answer was cut off')).toBeTruthy();
   });
 
+  it('shows maths as readable text, but leaves code as it was written', async () => {
+    await render(<MarkdownText text={'Water is $\\text{H}_2\\text{O}$\n```\n\\frac{1}{2}\n```'} />);
+    expect(screen.getByText('Water is H₂O')).toBeTruthy();
+    expect(screen.getByText('\\frac{1}{2}')).toBeTruthy();
+  });
+
   it('keeps snake_case words as they are', async () => {
     await render(<MarkdownText text={'Use my_var_name here'} />);
     expect(screen.getByText('Use my_var_name here')).toBeTruthy();

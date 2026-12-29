@@ -37,6 +37,16 @@ describe('latexToText', () => {
     expect(latexToText('- **Glucose** ($\\text{C}_6\\text{H}_{12}\\text{O}_6$): sugar')).toBe('- **Glucose** (C₆H₁₂O₆): sugar');
   });
 
+  it('leaves code alone, also while it is still being written', () => {
+    const code = 'Run `cd C:\\to\\in` then:\n```sh\necho $a_1 $b_2$ \\times\n```';
+    expect(latexToText(code)).toBe(code);
+    expect(latexToText('$x^2$\n```py\nprint("\\to")')).toBe('x²\n```py\nprint("\\to")');
+  });
+
+  it('shows working over several lines on its own lines', () => {
+    expect(latexToText('\\[\\begin{aligned} 2x &= 6 \\\\ x &= 3 \\end{aligned}\\]')).toBe('2x = 6\nx = 3');
+  });
+
   it('is a no-op for text without LaTeX', () => {
     expect(latexToText('')).toBe('');
     expect(latexToText('Hello, Jason!')).toBe('Hello, Jason!');
@@ -53,6 +63,10 @@ describe('convertMath', () => {
     ['x_{max}', 'xₘₐₓ'],
     ['v_{final}', 'v_(final)'], // no subscript f in Unicode: readable fallback
     ['\\frac{1}{2}', '1/2'],
+    ['\\boxed{x = 5}', 'x = 5'],
+    ['\\sqrt[3]{27} = 3', '∛27 = 3'],
+    ['\\vec{F} = m\\vec{a}', 'F = ma'],
+    ['\\int_0^1 x^2 dx', '∫₀¹ x² dx'],
     ['\\sqrt{2} \\approx 1.41', '√2 ≈ 1.41'],
     ['\\text{Fe}^{3+}', 'Fe³⁺'],
     ['2\\text{H}_2 + \\text{O}_2 \\rightleftharpoons 2\\text{H}_2\\text{O}', '2H₂ + O₂ ⇌ 2H₂O'],
