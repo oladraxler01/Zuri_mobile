@@ -3,7 +3,7 @@ import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, render } from '@testing-library/react-native';
 import { RecordingRecovery } from '@/components/recording/recording-recovery';
-import { saveDraft } from '@/services/recording/draft';
+import { freshLaunch, saveDraft } from '@/services/recording/draft';
 import { askFirst } from '@/services/ask-first';
 
 const mockSave = jest.fn(async (_: unknown) => 'lec_9');
@@ -25,6 +25,7 @@ jest.mock('@/context/lectures-context', () => ({ useLectures: () => ({ loaded: t
 jest.mock('@/services/ask-first', () => ({ askFirst: jest.fn() }));
 
 const launch = async () => {
+  freshLaunch();
   await render(<RecordingRecovery />);
   await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
 };
@@ -68,6 +69,20 @@ it('is honest when the file cannot be played', async () => {
   await launch();
   expect(mockSave).not.toHaveBeenCalled();
   expect(askFirst).toHaveBeenCalledWith('A recording was lost', expect.any(String));
+});
+
+it('saves the first lecture even when the student records again straight away', async () => {
+  mockFiles = ['file:///a.aac', 'file:///b.aac'];
+  mockSeconds = 600;
+  await saveDraft({ ...course, uri: 'file:///a.aac' });
+  freshLaunch();
+  await saveDraft({ ...course, uri: 'file:///b.aac' });
+  await render(<RecordingRecovery />);
+  await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+  expect(mockSave).toHaveBeenCalledTimes(1);
+  expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ recordingUri: 'file:///a.m4a' }));
+  // The one being made now is still written down.
+  expect(await AsyncStorage.getItem('lexi.recording.draft.v1')).toContain('b.aac');
 });
 
 it('leaves a lecture alone that was already saved', async () => {

@@ -26,8 +26,30 @@ export interface RecordingDraft {
 let queue: Promise<unknown> = Promise.resolve();
 const inOrder = (fn: () => Promise<unknown>) => (queue = queue.then(fn, fn).catch((e) => console.warn('[recording] draft', e)));
 
-export const saveDraft = (d: RecordingDraft) => inOrder(() => AsyncStorage.setItem(KEY, JSON.stringify(d)));
+/** What the last run left. Read before this run writes anything, so recording again at once can't replace it. */
+let leftBehind: Promise<RecordingDraft | undefined> | null = null;
+const readLeftBehind = () => (leftBehind ??= loadJSON<RecordingDraft>(KEY));
+/** This run has written its own draft over the old one. */
+let ours = false;
+
+export const saveDraft = (d: RecordingDraft) =>
+  inOrder(async () => {
+    await readLeftBehind();
+    ours = true;
+    await AsyncStorage.setItem(KEY, JSON.stringify(d));
+  });
 export const clearDraft = () => inOrder(() => AsyncStorage.removeItem(KEY));
+/** The old recording is safe: forget it, but not the one being made right now. */
+export const clearRecovered = () =>
+  inOrder(async () => {
+    if (!ours) await AsyncStorage.removeItem(KEY);
+  });
+
+/** For tests: as if Zuri was just opened. */
+export function freshLaunch() {
+  leftBehind = null;
+  ours = false;
+}
 
 export interface Recovered {
   courseId?: string;
@@ -51,8 +73,8 @@ const there = (uri: string) => {
 
 /** What an interrupted recording left behind: the lecture to save, 'lost' when nothing usable is left, or null when there wasn't one. */
 export async function interruptedRecording(): Promise<Recovered | 'lost' | null> {
-  await queue;
-  const d = await loadJSON<RecordingDraft>(KEY);
+  const d = await readLeftBehind();
+  leftBehind = Promise.resolve(undefined); // once per launch
   if (!d) return null;
   const course = { courseId: d.courseId, courseCode: d.courseCode, courseTitle: d.courseTitle };
   if (d.live) {

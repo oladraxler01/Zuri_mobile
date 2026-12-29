@@ -180,6 +180,11 @@ export default function LectureRecordingScreen() {
   const [unheard, setUnheard] = useState(false);
   const heardAt = useRef(0);
 
+  // Quiet while paused doesn't count. (Before the meter below, which reads it.)
+  useEffect(() => {
+    if (phase === 'recording') heardAt.current = Date.now();
+  }, [phase]);
+
   // ── Meter → waveform ──
   useEffect(() => {
     if (phase !== 'recording' || live) return;
@@ -254,6 +259,8 @@ export default function LectureRecordingScreen() {
   }, [trouble]);
 
   const start = async () => {
+    // Starting with the choice as it stood is an answer too.
+    if (asking) updatePreferences({ recordLocked: !live });
     setAsking(false);
     const free = freeMegabytes();
     if (free !== null && free < MIN_FREE_MB) {
