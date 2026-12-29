@@ -71,7 +71,7 @@ export interface VoiceSnapshot {
   turns: VoiceTurn[];
 }
 
-const ERRORS: Record<string, string> = {
+export const VOICE_ERRORS: Record<string, string> = {
   'not-allowed': 'Zuri needs the microphone and speech recognition. Allow them in Settings, then try again.',
   'service-not-allowed': 'Speech recognition is turned off on this phone. Turn it on in Settings, then try again.',
   'audio-capture': 'The microphone isn’t available. Close other apps using it, then try again.',
@@ -220,7 +220,7 @@ export class VoiceConversation {
 
   private onError(code: string) {
     if (!this.running) return;
-    const fatal = ERRORS[code];
+    const fatal = VOICE_ERRORS[code];
     if (fatal) {
       this.fail(fatal);
       return;

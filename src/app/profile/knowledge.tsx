@@ -12,7 +12,7 @@ import { removeKey } from '@/utils/storage';
 type Memory = 'answers' | 'chats' | 'searches';
 const CLEAR: Record<Memory, { title: string; body: string }> = {
   answers: { title: 'Clear my answers?', body: 'What you know, your history and your streak start again. Lectures and files stay.' },
-  chats: { title: 'Delete all past questions?', body: 'Saved ones go too. Lectures and files stay.' },
+  chats: { title: 'Delete your chat history?', body: 'Saved ones go too. Lectures and files stay.' },
   searches: { title: 'Clear recent searches?', body: 'They stop showing when you open search.' },
 };
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -41,14 +41,14 @@ export default function RemembersScreen() {
           <Row icon="mic-outline" title={count(lectures.length, 'lecture')} onPress={() => router.push('/lectures' as Href)} />
           <Row icon="document-text-outline" title={count(materials.length, 'file')} onPress={() => router.push('/materials' as Href)} />
           <Row icon="flash-outline" title={count(answers, 'answer')} onPress={() => router.push('/study/mastery' as Href)} />
-          <Row icon="chatbubble-outline" title={count(chats.conversations.length, 'past question')} onPress={() => router.push('/ask-history' as Href)} />
+          <Row icon="chatbubble-outline" title={count(chats.conversations.length, 'chat')} onPress={() => router.push({ pathname: '/ask', params: { history: '1' } } as unknown as Href)} />
         </Rows>
         <TextLink label="Clear something" onPress={() => setSheet('clear')} />
       </Layer>
       <BottomSheet visible={sheet === 'clear'} onDismiss={() => setSheet(null)} title="Clear what?">
         <Rows>
           <Row icon="flash-outline" title="My answers and streak" onPress={() => setSheet('answers')} />
-          <Row icon="chatbubble-outline" title="Past questions" onPress={() => setSheet('chats')} />
+          <Row icon="chatbubble-outline" title="Chat history" onPress={() => setSheet('chats')} />
           <Row icon="search-outline" title="Recent searches" onPress={() => setSheet('searches')} />
         </Rows>
       </BottomSheet>

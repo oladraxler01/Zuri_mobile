@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useAcademic } from '@/context/academic-context';
 import { useConversations } from '@/context/conversations-context';
@@ -33,7 +33,7 @@ const SPEEDS = [
 
 /**
  * Talk to Zuri: a hands-free spoken conversation (behind the voice_chat_v1 flag).
- * The turns are saved in Ask history like typed ones.
+ * The turns are saved like typed ones, in the chat it was opened from (?conversationId) or a new one.
  */
 export default function VoiceScreen() {
   const on = useFlag('voice_chat_v1');
@@ -69,7 +69,10 @@ function VoiceConversationScreen() {
   useEffect(() => {
     data.current = { courses: academic.courses, timetable: academic.timetable, assessments, lectures, materials };
   }, [academic.courses, academic.timetable, assessments, lectures, materials]);
-  const convId = useRef<string | undefined>(undefined);
+  const { conversationId } = useLocalSearchParams<{ conversationId?: string }>();
+  /** Opened from the chat: ending, or typing instead, goes back to that same chat. */
+  const fromChat = !!conversationId && router.canGoBack();
+  const convId = useRef<string | undefined>(conversationId || undefined);
   const serverSaved = useRef(false);
 
   const voice = useVoiceConversation(() => ({
@@ -103,7 +106,8 @@ function VoiceConversationScreen() {
   const kept = useRef(0);
   useEffect(() => {
     const turns = voice.turns;
-    if (voice.state !== 'listening' && voice.state !== 'error') return;
+    // 'idle' too: ending while Zuri is still talking keeps that answer.
+    if (voice.state !== 'listening' && voice.state !== 'error' && voice.state !== 'idle') return;
     const pairs: { role: 'user' | 'zuri'; text: string; synced?: boolean }[] = [];
     const synced = serverSaved.current || undefined;
     let i = kept.current;
@@ -156,6 +160,7 @@ function VoiceConversationScreen() {
 
   const typeInstead = () => {
     convo.stop();
+    if (fromChat) return router.back();
     router.replace(
       (convId.current
         ? { pathname: '/ask', params: { conversationId: convId.current } }

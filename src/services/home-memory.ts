@@ -3,7 +3,7 @@ import { onReset } from '@/utils/reset';
 import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 
 /**
- * What Home remembers on this phone: what was opened last (History), and which three
+ * What Home remembers on this phone: what was opened last (History), and which
  * shortcuts the student picked for their card. Cleared with the rest of an account's data.
  */
 export type OpenedKind = 'lecture' | 'material' | 'course';
@@ -14,10 +14,11 @@ export interface Opened {
   at: string;
 }
 
-export const SHORTCUT_IDS = ['course', 'research', 'timetable', 'lectures', 'files', 'questions', 'deadline', 'progress'] as const;
+/** Never Record, Ask, Upload or Practise: those are the quick actions right above the card. */
+export const SHORTCUT_IDS = ['course', 'research', 'timetable', 'lectures', 'files', 'questions', 'talk', 'deadline', 'progress'] as const;
 export type ShortcutId = (typeof SHORTCUT_IDS)[number];
-/** As many as fit beside the +. */
-export const SHORTCUTS_SHOWN = 3;
+/** Two rows of four on the grid, with the + in the last place. */
+export const SHORTCUTS_SHOWN = 7;
 
 interface Memory {
   opened: Opened[];
@@ -80,7 +81,7 @@ export async function clearHistory(): Promise<void> {
   set({ ...memory, opened: [] });
 }
 
-/** Takes a shortcut off, or puts it on. With three already there, the oldest pick makes room. */
+/** Takes a shortcut off, or puts it on. With all seven there, the oldest pick makes room. */
 export async function toggleShortcut(id: ShortcutId): Promise<void> {
   await load();
   const on = memory.shortcuts;
