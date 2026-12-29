@@ -29,7 +29,10 @@ import { askZuriStream, searchMaterial, type ConversationSave } from '@/services
 import { chatWithCoursePartner } from '@/services/academic-api';
 import { MarkdownText } from '@/components/markdown-text';
 import { AIQuotaNote } from '@/components/ai-quota-note';
-import { AnswerBlock, QuestionBubble, type FollowUp } from '@/components/chat/answer';
+import { FileChips } from '@/components/chat/file-chips';
+import { ChatFileProblem, isPhoto, MAX_CHAT_FILES, pickFile, pickPhotos, readChatFiles, type ChatFile } from '@/services/chat-files';
+import { getDraft, loadDrafts, setDraft } from '@/services/chat-drafts';
+import { AnswerBlock, QuestionBubble } from '@/components/chat/answer';
 import { TypingDots } from '@/components/chat/typing-dots';
 import { ChatPanel } from '@/components/chat/chat-panel';
 import { leaveLayer, Row, Rows, Statement, TextLink } from '@/components/layers';
@@ -46,16 +49,17 @@ import { voiceAvailable } from '@/services/voice/native';
 
 type Msg = import('@/context/conversations-context').ChatMessage;
 
-/** One-tap follow-ups under the latest answer (study moves, not generic chat). */
-const FOLLOW_UPS: FollowUp[] = [
-  { label: 'Explain it more simply', icon: 'book-outline' },
-  { label: 'Give me an example', icon: 'flash-outline' },
-  { label: 'Quiz me on this', icon: 'checkmark-circle-outline' },
-];
-/** Typed but not sent, per chat: still there when the student comes back. */
-const drafts = new Map<string, string>();
-onReset(() => drafts.clear());
+/** When the answer came without its own (made on the phone, an older server, a chat from another phone). */
+const FOLLOW_UPS = ['Explain it more simply', 'Give me an example', 'Quiz me on this'];
+/** Answers being written, by chat. They carry on when the student leaves, and are in the chat when they come back. */
+const running = new Map<string, AbortController>();
+onReset(() => {
+  running.forEach((c) => c.abort());
+  running.clear();
+});
 const LONGEST = 4000;
+/** A long chat opens on its latest messages; the rest are one tap up. Drawing hundreds at once freezes older phones. */
+const SHOWN = 40;
 /** How close to the bottom (px) still counts as "following" the answer. */
 const PIN_SLACK = 96;
 
@@ -74,6 +78,9 @@ const PIN_SLACK = 96;
  * (?history=1 opens with it out), so changing chats never leaves this screen. The microphone
  * writes into the message box; Talk to Zuri, the hands-free conversation, is its own screen
  * and comes back to this same chat.
+ *
+ * Leaving never loses anything: the question is saved as it's asked, the answer is finished and
+ * waiting in the chat, and words or files not sent yet are still in the box (services/chat-drafts).
  *
  * Layout follows today's AI chat apps: answers full width, a composer that grows,
  * Stop while it writes, follow-up chips, and the thread only follows new text while
@@ -120,30 +127,51 @@ export default function AskScreen() {
   const [msgs, setMsgs] = useState<Msg[]>(existing?.messages ?? []);
   const [convId, setConvId] = useState<string | undefined>(existing?.id);
   const draftKey = convId ?? [materialId, lectureId, projectId, courseId].find(Boolean) ?? 'new';
-  const [input, setInputState] = useState(() => drafts.get(draftKey) ?? '');
-  const setInput = (text: string) => {
-    const t = text.slice(0, LONGEST);
-    setInputState(t);
-    if (t) drafts.set(draftKey, t);
-    else drafts.delete(draftKey);
+  /** Where what's in the box is kept. */
+  const storedAs = useRef(draftKey);
+  const [draft, setDraftState] = useState(() => getDraft(draftKey));
+  const input = draft.text;
+  const files = draft.files ?? [];
+  const change = (next: { text?: string; files?: ChatFile[] }) => {
+    const d = { text: (next.text ?? input).slice(0, LONGEST), files: next.files ?? files };
+    setDraftState(d);
+    if (storedAs.current !== draftKey) setDraft(storedAs.current, { text: '' }); // the chat got its id, or its course, since
+    storedAs.current = draftKey;
+    setDraft(draftKey, d);
   };
+  const setInput = (text: string) => change({ text });
+  // After the app was closed, the words come from storage a moment later.
+  const key = useRef(draftKey);
+  useEffect(() => {
+    key.current = draftKey;
+  });
+  useEffect(() => {
+    loadDrafts().then(() => setDraftState((d) => (d.text || d.files?.length ? d : getDraft(key.current))));
+  }, []);
+  const [attachOpen, setAttachOpen] = useState(false);
+  /** Getting a photo ready, or why it couldn't be used. */
+  const [attaching, setAttaching] = useState(false);
+  const [fileProblem, setFileProblem] = useState('');
   const inputRef = useRef<TextInputInstance>(null);
   const [canDictate] = useState(liveTranscriptionAvailable);
   const dictation = useDictation(setInput);
   const [panelOpen, setPanelOpen] = useState(params.history === '1');
   /** The chat Talk to Zuri is adding to. */
   const [talkId, setTalkId] = useState<string>();
+  const [earlier, setEarlier] = useState(0);
   const [scopeOpen, setScopeOpen] = useState(false);
 
   /** idle → searching (gathering passages) → writing (tokens arriving) */
   const [phase, setPhase] = useState<'idle' | 'searching' | 'writing'>('idle');
   const thinking = phase !== 'idle';
+  /** Asked, and still being answered: here, or from before the student left and came back. */
+  const waiting = thinking || !!msgs.at(-1)?.pending;
+  /** True from the tap itself: a second tap on Send comes before the screen has redrawn. */
+  const sending = useRef(false);
   /** The course study partner's session, so it remembers this conversation. */
   const partnerSession = useRef<string | undefined>(undefined);
   /** The answer so far while it streams in. */
   const [liveText, setLiveText] = useState('');
-  /** Stops the answer being written (Stop button, new chat, leaving the screen). */
-  const abortRef = useRef<AbortController | null>(null);
   /** Bumped by every new question and new chat: a finished answer only lands in the chat it belongs to. */
   const runRef = useRef(0);
   const mounted = useRef(true);
@@ -151,18 +179,20 @@ export default function AskScreen() {
   const pinned = useRef(true);
   const [atBottom, setAtBottom] = useState(true);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
       mounted.current = false;
-      abortRef.current?.abort();
-    },
-    []
-  );
+    };
+  }, []);
 
   /** Shows a saved chat here, with what it was about. An answer still being written lands in its own chat. */
   const openChat = (c: Conversation) => {
     dictation.stop();
     runRef.current++;
+    sending.current = false;
+    setFileProblem('');
+    setEarlier(0);
     setMsgs(c.messages);
     setConvId(c.id);
     setTalkId(undefined);
@@ -171,7 +201,8 @@ export default function AskScreen() {
     setMaterialId(c.scope.materialId);
     setLectureId(c.scope.lectureId);
     setMode(c.scope.mode ?? 'everything');
-    setInputState(drafts.get(c.id) ?? '');
+    storedAs.current = c.id;
+    setDraftState(getDraft(c.id));
     setPhase('idle');
     setLiveText('');
     partnerSession.current = undefined;
@@ -191,6 +222,7 @@ export default function AskScreen() {
   const stored = convs.get(convId ?? talkId ?? '');
   useEffect(() => {
     if (!stored || thinking || stored.messages.length <= msgs.length) return;
+    if (msgs.at(-1)?.pending) AccessibilityInfo.announceForAccessibility('Zuri has answered');
     setMsgs(stored.messages);
     setConvId(stored.id);
     scrollToEnd(false);
@@ -275,36 +307,51 @@ export default function AskScreen() {
 
   const scrollToEnd = (animated = true) => setTimeout(() => scrollRef.current?.scrollToEnd({ animated }), 50);
 
-  /** `base`: the messages to continue from (Try again passes the chat without the failed turn). */
-  const ask = async (text?: string, base: Msg[] = msgs, again = false) => {
-    const q = (text ?? input).trim();
-    if (!q || thinking) return;
+  /**
+   * `text`: a tapped question (what's in the box stays there); without it, the box is sent.
+   * `base`: the messages to continue from (Try again passes the chat without the failed turn, and its files).
+   */
+  const ask = async (text?: string, base: Msg[] = msgs, again = false, sent: ChatFile[] = []) => {
+    const typed = text === undefined;
+    const attached = typed ? files : sent;
+    const q = (text ?? input).trim() || (attached.length ? `Explain ${attached.length > 1 ? 'these' : isPhoto(attached[0]) ? 'this photo' : 'this file'}` : '');
+    if (!q || waiting || sending.current || (typed && attaching)) return;
+    sending.current = true;
     dictation.stop();
     haptics.light();
     const run = ++runRef.current;
     const live = () => mounted.current && run === runRef.current;
     const controller = new AbortController();
-    abortRef.current = controller;
 
-    const userMsg: Msg = { role: 'user', text: q };
+    const userMsg: Msg = { role: 'user', text: q, ...(attached.length ? { files: attached } : {}) };
+    // A follow-up about a photo needs the photo again: the server doesn't keep it.
+    const carried = attached.length ? [] : base.slice(-4).filter((m) => m.files?.length && !m.failed).at(-1)?.files ?? [];
     const history = base.filter((m) => !m.failed).map((m) => ({ role: m.role, content: m.text }));
     setMsgs([...base, userMsg]);
-    setInput('');
+    if (typed) change({ text: '', files: [] });
+    setFileProblem('');
     setPhase('searching');
     pinned.current = true;
     scrollToEnd();
 
+    // The chat's id is fixed before the AI call, so the server can save the turn under it.
+    const id = convId ?? convs.newId();
+    const scope = { courseId: courseId ?? undefined, materialId: material?.id, projectId: project?.id, ...(lecture ? { lectureId: lecture.id } : {}), mode };
+    // In the history from this moment, so going back or closing the app never loses the question.
+    convs.ask(id, scope, userMsg, again);
+    setConvId(id);
+    running.set(id, controller);
+
     let hits: SourceHit[] = [];
     let chunks: string[] = [];
     try {
-      ({ hits, chunks } = await gatherSources(q));
+      // A photo or file is what the question is about, not their notes.
+      if (!attached.length) ({ hits, chunks } = await gatherSources(q));
     } catch {
       // No passages: the AI still answers from general knowledge below.
     }
     let reply: Msg | null = null;
-    // The chat's id is fixed before the AI call, so the server can save the turn under it.
-    const id = convId ?? convs.newId();
-    const scope = { courseId: courseId ?? undefined, materialId: material?.id, projectId: project?.id, ...(lecture ? { lectureId: lecture.id } : {}), mode };
+    let followUps: string[] | undefined;
     let serverSaved = false;
     let retried = false;
     const { lectureId: _phoneOnly, ...serverScope } = scope as Conversation['scope'];
@@ -317,16 +364,16 @@ export default function AskScreen() {
     };
 
     // Everything: questions about their own day are answered on the phone, straight away.
-    if (everything && !hits.length) {
+    if (everything && !hits.length && !attached.length) {
       const local = answerLocally(q, scheduleData);
-      if (local) reply = { role: 'zuri', text: local };
+      if (local) reply = { role: 'zuri', text: local, followUps: [] };
     }
     // Nothing in their notes matches: answer from general knowledge, and say so (BUG-001).
     const notesLabel = `Your ${material ? 'document doesn’t' : lecture ? 'notes from this lecture don’t' : courseId ? 'notes for this course don’t' : 'notes don’t'} cover this, so here’s a general answer:\n\n`;
 
     // A catalogue course has a study partner on the server that knows its syllabus,
     // your weak topics and past chats, and can reply with flashcards, a quiz or a concept card.
-    const partnerCourse = !reply && !material && !project && !lecture && courseId ? state.courses.find((c) => c.id === courseId && c.catalogue && c.serverId) : undefined;
+    const partnerCourse = !reply && !attached.length && !material && !project && !lecture && courseId ? state.courses.find((c) => c.id === courseId && c.catalogue && c.serverId) : undefined;
     if (partnerCourse) {
       try {
         const stopped = new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('stopped'))));
@@ -350,7 +397,7 @@ export default function AskScreen() {
     }
 
     if (!reply && controller.signal.aborted) {
-      reply = { role: 'zuri', text: '', stopped: true };
+      reply = { role: 'zuri', text: '', stopped: true, failed: true };
     } else if (!reply) {
       try {
         const earlier = base.filter((m) => m.role === 'user' && !m.failed).map((m) => m.text);
@@ -361,25 +408,30 @@ export default function AskScreen() {
           setLiveText(soFar);
           if (pinned.current) scrollRef.current?.scrollToEnd({ animated: false });
         };
-        let answer = await askZuriStream(question, chunks, history, onText, convId, save, controller.signal);
-        let general = !project && mode === 'notes' && !chunks.length;
+        const read = attached.length ? await readChatFiles(attached) : await readChatFiles(carried).catch(() => []);
+        const extras = { files: read, onFollowUps: (next: string[]) => (followUps = next) };
+        let answer = await askZuriStream(question, chunks, history, onText, convId, save, controller.signal, extras);
+        let general = !project && !read.length && mode === 'notes' && !chunks.length;
         // The server refused because the passages don't cover it: ask again without them.
         if (!controller.signal.aborted && !project && chunks.length && looksLikeRefusal(answer)) {
           if (live()) setLiveText('');
           // Without the earlier turns too: an earlier answer built on the passages can
           // make the AI refuse again.
           // Not saved by the server: the turn above already holds the question; the answer is appended later.
-          answer = await askZuriStream(question, [], [], onText, undefined, undefined, controller.signal);
+          answer = await askZuriStream(question, [], [], onText, undefined, undefined, controller.signal, extras);
           general = true;
           retried = true;
         }
         const stopped = controller.signal.aborted;
+        if (!stopped && !answer.trim()) throw new Error('Zuri’s answer came back empty.');
         reply = general
           ? { role: 'zuri', text: `${hits.length || mode === 'notes' ? notesLabel : ''}${answer}`, stopped }
           : { role: 'zuri', text: answer, sources: hits.length ? hits : undefined, stopped };
+        if (stopped && !answer.trim()) reply = { role: 'zuri', text: '', stopped, failed: true };
+        else if (followUps) reply = { ...reply, followUps };
       } catch (e) {
         const why = e instanceof Error && e.message ? e.message : 'Zuri’s AI isn’t available right now.';
-        const offline = !isOnline ? 'You’re offline. ' : '';
+        const offline = !isOnline && !(e instanceof ChatFileProblem) ? 'You’re offline. ' : '';
         reply = hits.length
           ? { role: 'zuri', text: `${offline}${why}\n\nHere’s what your ${hits.length === 1 ? 'source says' : 'sources say'} meanwhile:`, sources: hits, failed: true }
           : { role: 'zuri', text: `${offline}${why}`, failed: true };
@@ -394,15 +446,12 @@ export default function AskScreen() {
       asked,
       serverSaved && !retried ? { ...final, synced: true } : final,
     ];
-    // Every chat is kept in history (even if they left or started a new chat meanwhile); star it to save it.
-    if (convId) convs.append(convId, turn, again);
-    else {
-      const newId = convs.start(scope, turn, id);
-      if (live()) setConvId(newId);
-    }
-    if (abortRef.current === controller) abortRef.current = null;
+    // It goes in the chat it belongs to, even if they left or opened another one meanwhile.
+    convs.append(id, turn);
+    if (running.get(id) === controller) running.delete(id);
     if (!live()) return;
-    setMsgs([...base, asked, final]);
+    sending.current = false;
+    setMsgs([...base, ...turn]);
     AccessibilityInfo.announceForAccessibility(final.failed ? 'That didn’t work' : 'Zuri has answered');
     setPhase('idle');
     setLiveText('');
@@ -411,16 +460,16 @@ export default function AskScreen() {
 
   const stop = () => {
     haptics.light();
-    abortRef.current?.abort();
+    if (convId) running.get(convId)?.abort();
   };
 
   /** "Try again" on a failed answer: drop it and ask the same question again. */
   const retry = (index: number) => {
     const q = index - 1;
-    if (thinking || q < 0 || msgs[q]?.role !== 'user') return;
+    if (waiting || q < 0 || msgs[q]?.role !== 'user') return;
     // An older failed turn is already on the server: it stays, and the question is asked under it.
-    if (msgs[q].failed) ask(msgs[q].text, msgs.slice(0, q), true);
-    else ask(msgs[q].text);
+    if (msgs[q].failed) ask(msgs[q].text, msgs.slice(0, q), true, msgs[q].files);
+    else ask(msgs[q].text, msgs, false, msgs[q].files);
   };
 
   // A question passed in (e.g. from an assignment) is asked straight away.
@@ -432,14 +481,19 @@ export default function AskScreen() {
     else ask(params.q);
   }, []);
 
-  const newChat = () => {
-    abortRef.current?.abort();
+  /** An answer still being written is finished in the chat it belongs to. */
+  const newChat = (keepWords = false) => {
     runRef.current++;
+    sending.current = false;
+    setFileProblem('');
     dictation.stop();
     setMsgs([]);
     setConvId(undefined);
     setTalkId(undefined);
-    setInputState('');
+    if (!keepWords) {
+      storedAs.current = 'new';
+      setDraftState(getDraft('new'));
+    }
     setPhase('idle');
     setLiveText('');
     partnerSession.current = undefined;
@@ -465,6 +519,24 @@ export default function AskScreen() {
     router.push({ pathname: '/voice', params: { conversationId: id } } as unknown as Href);
   };
 
+  const attach = async (pick: () => Promise<ChatFile[]>) => {
+    setAttachOpen(false);
+    setFileProblem('');
+    setAttaching(true);
+    const chat = key.current;
+    try {
+      const got = await pick();
+      const now = getDraft(chat);
+      const next = { text: now.text, files: [...(now.files ?? []), ...got].slice(0, MAX_CHAT_FILES) };
+      if (got.length) setDraft(chat, next);
+      if (got.length && mounted.current && chat === key.current) setDraftState(next);
+    } catch (e) {
+      if (mounted.current) setFileProblem(e instanceof ChatFileProblem ? e.message : 'That couldn’t be opened. Try another one.');
+    } finally {
+      if (mounted.current) setAttaching(false);
+    }
+  };
+
   /** What to try first, from what they have. */
   const starters = useMemo(() => {
     if (materialId || lectureId || projectId) return [];
@@ -477,7 +549,7 @@ export default function AskScreen() {
 
   /** Changing what Zuri uses mid-chat starts a new chat, so answers never mix scopes. */
   const changeScope = (next: { courseId?: string | null; mode?: ChatMode; whole?: boolean }) => {
-    if (msgs.length) newChat();
+    if (msgs.length) newChat(true);
     setLectureId(undefined);
     if (next.courseId !== undefined) setCourseId(next.courseId);
     if (next.mode) setMode(next.mode);
@@ -504,8 +576,9 @@ export default function AskScreen() {
     }
   };
 
-  const canSend = !!input.trim() && !thinking;
+  const canSend = (!!input.trim() || files.length > 0) && !waiting && !attaching;
   const lastIndex = msgs.length - 1;
+  const from = Math.max(0, msgs.length - SHOWN - earlier);
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
@@ -528,23 +601,25 @@ export default function AskScreen() {
             onScroll={onScroll}
             scrollEventThrottle={64}
           >
-            {msgs.length === 0 && !thinking && (
+            {msgs.length === 0 && !waiting && (
               <View style={styles.empty}>
                 <Statement>{project ? 'Ask your papers' : material ? 'Ask about this file' : lecture ? 'What wasn’t clear?' : 'What are you stuck on?'}</Statement>
                 <Rows>
                   {starters.map((q) => (
-                    <Row key={q} icon="chatbubble-outline" title={q} onPress={() => ask(q)} />
+                    <Row key={q} icon="chatbubble-outline" title={q} onPress={() => void ask(q)} />
                   ))}
                   {voiceOn && <Row icon="headset-outline" title="Talk to Zuri" hint="Hands-free, out loud" onPress={talk} />}
                 </Rows>
               </View>
             )}
 
+            {from > 0 && <TextLink center label="Show earlier messages" onPress={() => setEarlier(earlier + SHOWN)} />}
             {msgs.map((m, i) =>
-              m.role === 'user' ? (
+              i < from ? null : m.role === 'user' ? (
                 <QuestionBubble
                   key={`m${i}`}
                   text={m.text}
+                  files={m.files}
                   onEdit={() => {
                     dictation.stop();
                     setInput(m.text);
@@ -555,13 +630,13 @@ export default function AskScreen() {
                 <AnswerBlock
                   key={`m${i}`}
                   msg={m}
-                  onRetry={m.failed && i === lastIndex && !thinking ? () => retry(i) : undefined}
-                  followUps={i === lastIndex && !m.failed && !thinking ? { items: FOLLOW_UPS, onAsk: ask } : undefined}
+                  onRetry={(m.failed || m.stopped) && i === lastIndex && !waiting ? () => retry(i) : undefined}
+                  followUps={i === lastIndex && !m.failed && !m.stopped && !waiting ? { items: m.followUps ?? FOLLOW_UPS, onAsk: (q) => void ask(q) } : undefined}
                 />
               )
             )}
 
-            {thinking &&
+            {waiting &&
               (liveText ? (
                 <View>
                   <AnswerBlock msg={{ text: liveText }} streaming />
@@ -589,7 +664,28 @@ export default function AskScreen() {
 
         <View style={styles.composerWrap}>
           <View style={styles.composer}>
+            {files.length > 0 && (
+              <View style={styles.files}>
+                <FileChips files={files} onRemove={(i) => change({ files: files.filter((_, k) => k !== i) })} />
+              </View>
+            )}
             <View style={styles.inputRow}>
+              <Pressable
+                onPress={() => {
+                  haptics.light();
+                  dictation.stop();
+                  if (files.length >= MAX_CHAT_FILES) setFileProblem(`You can attach up to ${MAX_CHAT_FILES}. Remove one first.`);
+                  else setAttachOpen(true);
+                }}
+                disabled={attaching}
+                style={[styles.send, styles.mic]}
+                accessibilityRole="button"
+                accessibilityLabel="Attach a photo or file"
+                accessibilityState={{ disabled: attaching, busy: attaching }}
+                hitSlop={4}
+              >
+                <Ionicons name="add" size={size['icon-lg']} color={attaching ? colors['text-subtle'] : colors.text} />
+              </Pressable>
               <TextInput
                 ref={inputRef}
                 style={styles.input}
@@ -607,7 +703,7 @@ export default function AskScreen() {
                 maxLength={LONGEST}
                 accessibilityLabel="Your question"
               />
-              {canDictate && !thinking && (
+              {canDictate && !waiting && (
                 <Pressable
                   onPress={() => {
                     haptics.light();
@@ -622,13 +718,13 @@ export default function AskScreen() {
                   <Ionicons name={dictation.listening ? 'stop' : 'mic-outline'} size={size['icon-md']} color={dictation.listening ? colors['on-accent'] : colors.text} />
                 </Pressable>
               )}
-              {thinking ? (
+              {waiting ? (
                 <Pressable onPress={stop} style={[styles.send, styles.stop]} accessibilityRole="button" accessibilityLabel="Stop the answer" hitSlop={4}>
                   <Ionicons name="stop" size={size['icon-sm']} color={colors.text} />
                 </Pressable>
               ) : (
                 <Pressable
-                  onPress={() => ask()}
+                  onPress={() => void ask()}
                   disabled={!canSend}
                   style={[styles.send, !canSend && styles.sendOff]}
                   accessibilityRole="button"
@@ -642,7 +738,11 @@ export default function AskScreen() {
             </View>
           </View>
           <View style={styles.under}>
-            {dictation.listening || dictation.problem ? (
+            {attaching || fileProblem || input.length >= LONGEST ? (
+              <Text variant="footnote" color={fileProblem ? 'danger' : 'text-muted'} style={styles.center} accessibilityLiveRegion="polite">
+                {attaching ? 'Getting it ready…' : fileProblem || 'That’s the longest a question can be. Attach a file for more.'}
+              </Text>
+            ) : dictation.listening || dictation.problem ? (
               <Text variant="footnote" color={dictation.problem ? 'danger' : 'text-muted'} style={styles.center} accessibilityLiveRegion="polite">
                 {dictation.problem || 'Listening. Your phone may use Google or Apple to write it down.'}
               </Text>
@@ -657,6 +757,14 @@ export default function AskScreen() {
       </KeyboardAvoidingView>
 
       <ChatPanel visible={panelOpen} currentId={convId} onClose={() => setPanelOpen(false)} onNew={startOver} onOpen={openChat} onRemoved={startOver} />
+
+      <BottomSheet visible={attachOpen} onDismiss={() => setAttachOpen(false)} title="Ask about a photo or file">
+        <Rows>
+          {Platform.OS !== 'web' && <Row icon="camera-outline" title="Take a photo" onPress={() => attach(() => pickPhotos('camera', 1))} />}
+          <Row icon="images-outline" title="Choose photos" onPress={() => attach(() => pickPhotos('gallery', MAX_CHAT_FILES - files.length))} />
+          <Row icon="document-outline" title="Choose a file" hint="PDF, Word or text" onPress={() => attach(pickFile)} />
+        </Rows>
+      </BottomSheet>
 
       <BottomSheet visible={scopeOpen} onDismiss={() => setScopeOpen(false)} title="What should Zuri use?" primary={{ label: 'Done', onPress: () => setScopeOpen(false) }}>
         <Rows>
@@ -737,6 +845,7 @@ const useStyles = makeStyles((t) => ({
     borderWidth: 1,
     borderColor: t.colors['border-strong'],
   },
+  files: { paddingTop: t.space[2], paddingBottom: t.space[2] },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] },
   input: {
     flex: 1,

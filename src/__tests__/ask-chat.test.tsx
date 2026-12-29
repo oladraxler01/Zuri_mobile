@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import AskScreen from '@/app/ask';
 import { ConversationsProvider, useConversations } from '@/context/conversations-context';
 import { askZuriStream } from '@/services/ai-api';
+import { resetAllData } from '@/utils/reset';
 
 let mockParams: Record<string, string> = {};
 const mockPush = jest.fn();
@@ -13,6 +14,9 @@ const mockRec = { start: jest.fn(), abort: jest.fn() };
 const mockCopy = jest.fn(async (_: string) => true);
 let mockAllowed = true;
 jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a), canGoBack: () => true, back: jest.fn() }, useLocalSearchParams: () => mockParams }));
+jest.mock('expo-image-picker', () => ({}));
+jest.mock('expo-image-manipulator', () => ({ SaveFormat: {} }));
+jest.mock('expo-file-system', () => ({ Directory: class { exists = false; }, File: class {}, Paths: { document: '', cache: '' } }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: (t: string) => mockCopy(t) }));
 jest.mock('react-native-keyboard-controller', () => ({ KeyboardAvoidingView: jest.requireActual('react-native').View }));
 jest.mock('@/context/academic-context', () => {
@@ -69,7 +73,8 @@ const send = async (text: string) => {
 beforeEach(async () => {
   jest.clearAllMocks();
   mockAllowed = true;
-  await AsyncStorage.clear();
+  await resetAllData(); // the words in the box too
+  jest.clearAllMocks();
 });
 
 it('writes what you say into the box, on the same screen, after what you typed', async () => {

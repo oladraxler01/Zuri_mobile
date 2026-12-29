@@ -97,6 +97,7 @@ it('can be skipped or closed at any point', async () => {
   await render(<TutorialScreen />);
   expect(screen.getByLabelText(`1 of ${SCENES.length}`)).toBeTruthy();
   await fireEvent.press(screen.getByText('Skip the tour'));
+  await wait(450); // a second tap straight after is ignored
   await fireEvent.press(screen.getByLabelText('Close'));
   expect(mockRouter.back).toHaveBeenCalledTimes(2);
 });

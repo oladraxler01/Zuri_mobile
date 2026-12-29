@@ -1,3 +1,4 @@
+import type { SentFile } from '@/services/chat-files';
 import { ApiError, apiRequest, apiStream } from '@/services/api-client';
 
 /**
@@ -257,6 +258,25 @@ export interface ConversationSave {
   onSaved?: (serverId: string) => void;
 }
 
+/** What a typed question can add (backend docs/integration/CHAT_FILES_API.md). */
+export interface ChatExtras {
+  /** Photos and files to read with the question. */
+  files?: SentFile[];
+  /** Asks for questions to tap next, written for this answer. */
+  onFollowUps?: (questions: string[]) => void;
+}
+
+const extraInput = (x?: ChatExtras) => ({
+  ...(x?.files?.length ? { attachments: x.files } : {}),
+  ...(x?.onFollowUps ? { follow_ups: true } : {}),
+});
+
+function noteFollowUps(x: ChatExtras | undefined, got: unknown) {
+  if (!Array.isArray(got)) return;
+  const questions = got.filter((q): q is string => typeof q === 'string' && !!q.trim()).slice(0, 3);
+  if (questions.length) x?.onFollowUps?.(questions);
+}
+
 /** Report a saved turn from a `completed` event or an /ai/execute result. */
 function noteSaved(save: ConversationSave | undefined, saved: any, error: any) {
   const id = saved?.conversation_id;
@@ -271,7 +291,8 @@ export async function askZuriStream(
   sessionId?: string,
   save?: ConversationSave,
   /** Stops the answer (the Stop button). What arrived so far is returned as the answer. */
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  extras?: ChatExtras
 ): Promise<string> {
   const startedAt = Date.now();
   let text = '';
@@ -288,6 +309,7 @@ export async function askZuriStream(
           context_chunks: contextChunks.slice(0, 5),
           history: history.slice(-4).map((h) => ({ role: h.role === 'zuri' ? 'assistant' : 'user', content: h.content })),
           ...(save ? { conversation: save.conversation } : {}),
+          ...extraInput(extras),
         },
         client: { platform: 'mobile' },
       },
@@ -297,6 +319,7 @@ export async function askZuriStream(
           onText(text);
         } else if (event === 'completed') {
           usage = data?.usage ?? null;
+          noteFollowUps(extras, data?.follow_ups);
           noteSaved(save, data?.conversation ?? data?.result?.conversation, data?.conversation_error ?? data?.result?.conversation_error);
         } else if (event === 'error') {
           failure = String(data?.message || 'Zuri’s AI stopped part-way. Please try again.');
@@ -310,7 +333,7 @@ export async function askZuriStream(
     if (!text) {
       // Streaming unavailable (or failed before any text): use the normal request.
       if (e instanceof ApiError && e.kind !== 'network' && /quota|sign in|session/i.test(e.message)) throw e;
-      return askZuri(query, contextChunks, history, sessionId, save);
+      return askZuri(query, contextChunks, history, sessionId, save, extras);
     }
     failure = e instanceof Error ? e.message : 'The connection dropped.';
   }
@@ -318,7 +341,7 @@ export async function askZuriStream(
   if (signal?.aborted) return text.trim();
   if (!text.trim()) {
     if (failure) throw new ApiError('server', failure);
-    return askZuri(query, contextChunks, history, sessionId, save);
+    return askZuri(query, contextChunks, history, sessionId, save, extras);
   }
   if (failure) return `${text}\n\n*The answer was cut off: ${failure}*`;
   return text.trim();
@@ -341,9 +364,10 @@ export async function askZuri(
   contextChunks: string[],
   history: ChatTurn[],
   sessionId?: string,
-  save?: ConversationSave
+  save?: ConversationSave,
+  extras?: ChatExtras
 ): Promise<string> {
-  const env = await runAI<{ response?: string; conversation?: { conversation_id?: string }; conversation_error?: unknown }>(
+  const env = await runAI<{ response?: string; follow_ups?: string[]; conversation?: { conversation_id?: string }; conversation_error?: unknown }>(
     'chat.generate',
     {
       session_id: sessionId,
@@ -352,10 +376,12 @@ export async function askZuri(
         context_chunks: contextChunks.slice(0, 5),
         history: history.slice(-4).map((h) => ({ role: h.role === 'zuri' ? 'assistant' : 'user', content: h.content })),
         ...(save ? { conversation: save.conversation } : {}),
+        ...extraInput(extras),
       },
     },
     90_000
   );
+  noteFollowUps(extras, env.result?.follow_ups);
   noteSaved(save, env.result?.conversation, env.result?.conversation_error);
   const text = env.status === 'COMPLETED' ? env.result?.response?.trim() : '';
   if (!text) {

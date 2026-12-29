@@ -67,8 +67,20 @@ export function toImportShape(c: Conversation) {
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
     // The import takes the phone's roles (user | zuri).
-    messages: c.messages.filter((m) => m.text?.trim() && !m.failed).map((m) => ({ ...toServerMessage(m), role: m.role })),
+    messages: c.messages.filter((m) => m.text?.trim() && !m.failed && !m.pending).map((m) => ({ ...toServerMessage(m), role: m.role })),
   };
+}
+
+/** The server's messages, with what only this phone knows about them: files, follow-ups, a question still being answered. */
+function withPhoneParts(messages: ChatMessage[], mine: ChatMessage[]): ChatMessage[] {
+  const left = mine.filter((m) => m.files || m.followUps || m.stopped);
+  const merged = messages.map((m) => {
+    const at = left.findIndex((x) => x.role === m.role && x.text === m.text);
+    if (at < 0) return m;
+    const [{ files, followUps, stopped }] = left.splice(at, 1);
+    return { ...m, ...(files ? { files } : {}), ...(followUps ? { followUps } : {}), ...(stopped ? { stopped } : {}) };
+  });
+  return [...merged, ...mine.filter((m) => m.pending)];
 }
 
 function fromServer(row: ServerConversation, prev: Conversation | undefined, messages: ChatMessage[] | undefined): Conversation {
@@ -76,7 +88,7 @@ function fromServer(row: ServerConversation, prev: Conversation | undefined, mes
     id: row.client_id ?? row.id,
     title: row.title || prev?.title || 'Conversation',
     scope: { ...(row.scope ?? prev?.scope ?? {}), ...(prev?.scope.lectureId ? { lectureId: prev.scope.lectureId } : {}) },
-    messages: messages ?? prev?.messages ?? [],
+    messages: messages ? withPhoneParts(messages, prev?.messages ?? []) : prev?.messages ?? [],
     createdAt: row.created_at ?? prev?.createdAt,
     updatedAt: row.last_message_at ?? row.updated_at,
     saved: !!row.saved,
@@ -115,7 +127,7 @@ export function createConversationsAdapter(store: Store<Conversation[]>): AreaAd
       const needMessages = rows.filter((r) => {
         const id = r.client_id ?? r.id;
         if (r.deleted_at || pending.has(convKey(id))) return false;
-        return (r.message_count ?? 0) > (local.get(id)?.messages.length ?? 0);
+        return (r.message_count ?? 0) > (local.get(id)?.messages.filter((m) => !m.failed && !m.pending).length ?? 0);
       });
       const fetched = new Map<string, ChatMessage[]>();
       await pMap(needMessages, 4, async (r) => {
@@ -210,7 +222,7 @@ export function createConversationsAdapter(store: Store<Conversation[]>): AreaAd
       }
       c = find(id);
       if (!c) return;
-      const unsynced = c.messages.map((m, i) => ({ m, i })).filter(({ m }) => !m.synced && !m.failed); // an error message is not an answer
+      const unsynced = c.messages.map((m, i) => ({ m, i })).filter(({ m }) => !m.synced && !m.failed && !m.pending); // an error message is not an answer
       const empty = unsynced.filter(({ m }) => !m.text?.trim()).map(({ i }) => i);
       const toSend = unsynced.filter(({ m }) => m.text?.trim());
       for (let k = 0; k < toSend.length; k += 100) {

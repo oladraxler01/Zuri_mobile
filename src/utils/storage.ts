@@ -38,4 +38,6 @@ export const STORAGE_KEYS = {
   schoolWords: 'lexi.schoolWords.v1',
   /** What was opened last, and the shortcuts picked for Home. */
   homeMemory: 'lexi.homeMemory.v1',
+  /** Typed or attached in chat, not sent yet. */
+  chatDrafts: 'lexi.chatDrafts.v1',
 } as const;

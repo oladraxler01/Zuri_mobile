@@ -66,7 +66,11 @@ export function Layer(props: LayerProps) {
   );
 }
 
+let left = 0;
 export function leaveLayer(to = '/') {
+  // A second tap on Close while the screen is still sliding away would close the one under it too.
+  if (Date.now() - left < 400) return;
+  left = Date.now();
   if (router.canGoBack()) router.back();
   else router.replace(to as Href);
 }
