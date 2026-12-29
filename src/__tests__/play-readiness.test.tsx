@@ -5,6 +5,7 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import './helpers/unhurried';
 import WelcomeScreen from '@/app/onboarding/welcome';
 import ClassmatesLayout from '@/app/classmates/_layout';
 import MonthScreen from '@/app/month';

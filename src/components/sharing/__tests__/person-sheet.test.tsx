@@ -2,6 +2,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import '@/__tests__/helpers/unhurried';
 import SharedItemScreen from '@/app/shared/[id]';
 import { PersonSheet } from '@/components/sharing/person-sheet';
 import { apiRequest } from '@/services/api-client';

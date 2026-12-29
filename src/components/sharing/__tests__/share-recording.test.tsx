@@ -1,6 +1,7 @@
 /** Sharing the recording itself: only once it's on Zuri, and only with the consent tick. */
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import '@/__tests__/helpers/unhurried';
 import { ShareSheet, shareOptions } from '@/components/sharing/share-sheet';
 import { share } from '@/services/sharing-api';
 import { sendWithOtherApp } from '@/services/share-outside';

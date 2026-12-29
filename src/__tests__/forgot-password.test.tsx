@@ -2,6 +2,7 @@
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import './helpers/unhurried';
 import ForgotPasswordScreen from '@/app/onboarding/forgot-password';
 import { ApiError, apiRequest } from '@/services/api-client';
 
