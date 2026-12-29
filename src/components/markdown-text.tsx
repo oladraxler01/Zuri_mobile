@@ -1,11 +1,13 @@
 import React, { useMemo } from 'react';
 import { Linking, ScrollView, Text, View, StyleSheet, type TextStyle } from 'react-native';
 import { useTheme } from '@/theme';
+import { latexToText } from '@/utils/latex-to-text';
 
 /**
  * Markdown for Zuri's answers: headings (#), bullets (- * •), numbered lists,
  * > quotes, ``` code blocks, tables (shown as aligned rows), --- rules,
  * **bold**, *italic* / _italic_, `code` and [links](https://…).
+ * LaTeX maths is turned into plain text (CO₂, x², →).
  * `style` is the base text style (colour, size); headings use the `headline` type style.
  * Text is selectable, so students can copy part of an answer.
  */
@@ -58,7 +60,7 @@ export function MarkdownText({ text, style }: { text: string; style?: TextStyle 
       });
 
   // Group lines into blocks: code fences and tables span several lines.
-  const lines = text.replace(/\r/g, '').split('\n');
+  const lines = latexToText(text).replace(/\r/g, '').split('\n');
   const out: React.ReactNode[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trimEnd();
