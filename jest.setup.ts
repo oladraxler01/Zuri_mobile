@@ -19,3 +19,6 @@ jest.mock('react-native-reanimated', () => {
   for (const k of ['delay', 'duration', 'reduceMotion']) chain[k] = () => chain;
   return { __esModule: true, default: { View: jest.requireActual('react-native').View }, FadeInDown: chain, ReduceMotion: { System: 'system' } };
 });
+
+// Files live in memory. A test can look at them, or fill the phone, through src/__tests__/helpers/files.
+jest.mock('expo-file-system', () => require('./src/__tests__/helpers/files'));

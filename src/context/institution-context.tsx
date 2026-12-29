@@ -91,7 +91,9 @@ export function InstitutionProvider({ children }: { children: React.ReactNode })
 
   // Older builds kept a made-up school on the phone under this key; now it's which school was open last.
   useEffect(() => {
-    loadJSON<{ schoolId?: string }>(STORAGE_KEYS.institution).then((s) => s && !s.schoolId && removeKey(STORAGE_KEYS.institution));
+    loadJSON<{ schoolId?: string }>(STORAGE_KEYS.institution).then((s) => {
+      if (s && !s.schoolId) removeKey(STORAGE_KEYS.institution);
+    });
   }, []);
   useEffect(() => onReset(clear), [clear]);
 

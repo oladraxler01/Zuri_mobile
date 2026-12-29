@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { File, UploadType } from 'expo-file-system';
-import { ApiError, apiRequest } from '@/services/api-client';
+import { ApiError, apiRequest, sameStudent } from '@/services/api-client';
 
 /**
  * Sending a file (study material or lecture recording) to Zuri.
@@ -155,6 +155,7 @@ async function confirmUpload(id: string): Promise<boolean> {
 
 /** Upload a file and wait for Zuri to process it. Returns the finished server record. */
 export async function uploadToZuri(input: UploadInput): Promise<ServerMaterial> {
+  const check = sameStudent();
   let id = input.serverId;
   if (!id) {
     input.onProgress('uploading', 0);
@@ -170,7 +171,9 @@ export async function uploadToZuri(input: UploadInput): Promise<ServerMaterial> 
     input.onServerId?.(id);
   }
 
+  check();
   if (!input.uploaded) await sendFile(id, input);
+  check();
 
   // Start processing if it hasn't started yet (also covers retries after a lost connection).
   input.onProgress('processing', 0);
@@ -190,6 +193,7 @@ export async function uploadToZuri(input: UploadInput): Promise<ServerMaterial> 
   const deadline = Date.now() + (input.waitMs ?? 120_000);
   let delay = 2000;
   while (true) {
+    check();
     const { data } = await apiRequest<{ data: ServerMaterial }>(`/materials/${id}`);
     const status = String(data.processing_status ?? '').toLowerCase();
     if (DONE.has(status)) {

@@ -157,6 +157,11 @@ export default function LectureRecordingScreen() {
   // A problem the recognizer can't recover from (e.g. permission refused).
   useEffect(() => {
     if (live && lt.fatal && (phase === 'recording' || phase === 'paused')) {
+      // What was said until then is kept, as if they had finished.
+      if (lt.segments.length || lt.audioParts.length) {
+        stop();
+        return;
+      }
       setErrorMsg(lt.fatal);
       setPhase('error');
     }

@@ -63,7 +63,7 @@ jest.mock('@/services/api-client', () => ({
   requireAccessToken: jest.fn().mockResolvedValue('tok'),
 }));
 jest.mock('@/services/upload-api', () => ({ deleteServerMaterial: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('@/utils/storage', () => ({ loadJSON: jest.fn().mockResolvedValue(undefined), saveJSON: jest.fn() }));
+jest.mock('@/utils/storage', () => ({ ...jest.requireActual('@/utils/storage'), loadJSON: jest.fn().mockResolvedValue(undefined), saveJSON: jest.fn() }));
 const req = apiRequest as jest.Mock;
 
 /** A server that behaves like the real one: it only confirms a part that arrived whole. */

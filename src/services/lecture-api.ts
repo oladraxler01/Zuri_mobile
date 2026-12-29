@@ -1,6 +1,6 @@
 import type { IoniconName, LectureAnalysis, TranscriptSegment } from '@/types/lecture';
 import { API_BASE, isBackendConfigured } from '@/services/api-config';
-import { ApiError, errorForStatus, type ApiErrorKind } from '@/services/api-client';
+import { ApiError, errorForStatus, sameStudent, type ApiErrorKind } from '@/services/api-client';
 import { Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { uploadToZuri } from '@/services/upload-api';
@@ -87,6 +87,7 @@ export async function processTranscript(input: ProcessTranscriptInput, onProgres
     return { ...base, notesPending: 'The transcript is too short to make notes from. Record a little more of the lecture next time.' };
   }
 
+  const check = sameStudent();
   onProgress('uploading', 0);
   const date = new Date(input.createdAt).toLocaleDateString();
   const text =
@@ -100,6 +101,7 @@ export async function processTranscript(input: ProcessTranscriptInput, onProgres
     if (!(e instanceof ApiError) || (e.kind !== 'server' && e.kind !== 'still-processing')) throw e;
   }
 
+  check();
   onProgress('processing', 0.5);
   const [summary, quiz, cards] = await Promise.allSettled([
     summariseMaterial({ text }),
@@ -107,6 +109,8 @@ export async function processTranscript(input: ProcessTranscriptInput, onProgres
     generateMaterialFlashcards({ text }, 8),
   ]);
   if (summary.status === 'rejected') {
+    // The connection went: the whole thing goes again by itself, the text is already on Zuri.
+    if (summary.reason instanceof ApiError && summary.reason.kind !== 'server') throw summary.reason;
     const why = summary.reason instanceof Error ? summary.reason.message : 'Zuri’s AI couldn’t be reached.';
     return { ...base, notesPending: `Your transcript is saved. Notes aren’t ready yet: ${why}` };
   }
@@ -143,7 +147,7 @@ async function uploadTranscript(input: ProcessTranscriptInput, text: string, dat
   } else {
     const f = new File(Paths.cache, name);
     if (f.exists) f.delete();
-    f.write(text);
+    await f.write(text); // the upload below reads it
     uri = f.uri;
   }
   await uploadToZuri({

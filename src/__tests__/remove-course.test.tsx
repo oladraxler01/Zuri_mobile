@@ -5,9 +5,9 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AcademicProvider, useAcademic } from '@/context/academic-context';
 import * as api from '@/services/academic-api';
 import { STORAGE_KEYS } from '@/utils/storage';
+import { emptyDisk } from './helpers/files';
 
-// Not hydrated: the provider keeps to the phone, so only the removal talks to the server.
-jest.mock('@/context/session-context', () => ({ useSession: () => ({ hydrated: false, role: 'student', user: { id: 'me' } }) }));
+jest.mock('@/context/session-context', () => ({ useSession: () => ({ hydrated: true, role: 'student', user: { id: 'me' } }) }));
 jest.mock('@/services/api-config', () => ({ ...jest.requireActual('@/services/api-config'), isBackendConfigured: true }));
 jest.mock('@/services/api-client', () => ({ ...jest.requireActual('@/services/api-client'), currentUser: () => ({ id: 'me' }) }));
 jest.mock('@/services/feature-flags', () => ({ loadFlags: () => Promise.resolve({}), isOn: () => true, useFlag: () => false }));
@@ -23,6 +23,7 @@ it.each([
   const deleteSlot = jest.spyOn(api, 'deleteTimetableSlot').mockResolvedValue(undefined);
   const archive = jest.spyOn(api, 'archiveAcademicCourse').mockResolvedValue(undefined);
   deleteSlot.mockClear();
+  emptyDisk();
   archive.mockClear();
   await AsyncStorage.setItem(STORAGE_KEYS.academic, JSON.stringify({ courses: [course('cat', true), course('own', false)], timetable: [slot('s1', 'cat'), slot('s2', 'own')] }));
   const { result } = await renderHook(() => useAcademic(), { wrapper: ({ children }: { children: React.ReactNode }) => <AcademicProvider>{children}</AcademicProvider> });

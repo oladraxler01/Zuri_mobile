@@ -1,12 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
-import { router } from 'expo-router';
-import type { Href } from 'expo-router';
 import type { Material, MaterialCategory, MaterialVisibility } from '@/types/material';
 import { processMaterial } from '@/services/material-api';
 import { ApiError } from '@/services/lecture-api';
-import { currentUser, onAuthChange } from '@/services/api-client';
+import { currentUser, onAuthChange, sameStudent } from '@/services/api-client';
 import { announceChange, onRemoteChange } from '@/services/device-sync';
 import {
   deleteServerMaterial,
@@ -14,10 +12,13 @@ import {
   renameServerMaterial,
   type ServerMaterial,
 } from '@/services/upload-api';
-import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
+import { loadJSON, removeKey, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 import { useNetwork } from '@/context/network-context';
 import { onReset } from '@/utils/reset';
+import { useKeepTrying } from '@/hooks/use-keep-trying';
+import { shouldWait } from '@/services/background-problem';
 import { useAcademic } from '@/context/academic-context';
+import { useLectures } from '@/context/lectures-context';
 import { relinkToCourses } from '@/utils/course-links';
 
 export interface NewMaterial {
@@ -50,6 +51,9 @@ interface MaterialsContextType {
 /** Server material ids whose delete still has to reach the server (offline when deleted). */
 const PENDING_DELETES_KEY = 'zuri.materials.pending-deletes.v1';
 
+/** Announced to Zuri, but the file itself never arrived (yet): there is nothing to show or open. */
+const neverArrived = (s: ServerMaterial) => String(s.processing_status ?? '').toLowerCase() === 'pending';
+
 /** A material that exists on the server but not on this phone (e.g. uploaded from another device). */
 function fromServer(s: ServerMaterial): Material {
   const status = String(s.processing_status ?? '').toLowerCase();
@@ -66,12 +70,7 @@ function fromServer(s: ServerMaterial): Material {
     category: 'other',
     visibility: 'private',
     status: status === 'completed' ? 'ready' : status === 'failed' ? 'failed' : status === 'processing' ? 'processing' : 'failed',
-    error:
-      status === 'failed'
-        ? 'Zuri couldn’t read this file.'
-        : status === 'pending'
-          ? 'This upload didn’t finish on the other device. Upload the file again from there.'
-          : undefined,
+    error: status === 'failed' ? 'Zuri couldn’t read this file.' : undefined,
     analysis:
       status === 'completed'
         ? { source: 'server', title, summary: '', concepts: [], questions: [], passages: [] }
@@ -114,7 +113,16 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
 
   // "Delete all my data" empties this store.
-  useEffect(() => onReset(() => setMaterials([])), []);
+  useEffect(
+    () =>
+      onReset(() => {
+        ref.current = []; // at once: the next student's sign-in starts sending straight after this
+        setMaterials([]);
+        pendingDeletes.current = [];
+        removeKey(PENDING_DELETES_KEY);
+      }),
+    []
+  );
   const ref = useRef<Material[]>([]);
   ref.current = materials;
   const { isOnline } = useNetwork();
@@ -122,12 +130,24 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
   onlineRef.current = isOnline;
   const running = useRef(new Set<string>());
   const pendingDeletes = useRef<string[]>([]);
+  const [deletesWait, setDeletesWait] = useState(false);
+  const saveDeletes = useCallback(() => {
+    setDeletesWait(pendingDeletes.current.length > 0);
+    saveJSON(PENDING_DELETES_KEY, pendingDeletes.current);
+  }, []);
   const [syncing, setSyncing] = useState(false);
+  // A lecture's words are kept on Zuri as a file. Here it is the lecture already, not one more file.
+  const { lectures } = useLectures();
+  const lectureFiles = useMemo(() => new Set(lectures.flatMap((l) => (l.serverId ? [l.serverId] : []))), [lectures]);
+  const ofLecture = useRef(lectureFiles);
+  ofLecture.current = lectureFiles;
+  const shown = useMemo(() => materials.filter((m) => !m.serverId || !lectureFiles.has(m.serverId)), [materials, lectureFiles]);
   const titles = useRef(new Map<string, string>()); // material id → course title (for processing)
 
   useEffect(() => {
     loadJSON<string[]>(PENDING_DELETES_KEY).then((ids) => {
-      pendingDeletes.current = ids ?? [];
+      pendingDeletes.current = [...(ids ?? []), ...pendingDeletes.current];
+      setDeletesWait(pendingDeletes.current.length > 0);
     });
     loadJSON<Material[]>(STORAGE_KEYS.materials).then((saved) => {
       if (saved) {
@@ -176,7 +196,12 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
             sizeBytes: m.sizeBytes,
             serverId: m.serverId,
             uploaded: m.uploaded,
-            onServerId: (serverId) => updateMaterial(m.id, { serverId }),
+            onServerId: (serverId) => {
+              if (ref.current.some((x) => x.id === m.id)) return updateMaterial(m.id, { serverId });
+              // Deleted while its copy on Zuri was being made: that one goes too.
+              pendingDeletes.current = [...pendingDeletes.current, serverId];
+              saveDeletes();
+            },
             onUploaded: () => updateMaterial(m.id, { uploaded: true }),
           },
           (stage, progress) => updateMaterial(m.id, { status: stage, progress })
@@ -184,7 +209,12 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
         updateMaterial(m.id, { status: 'ready', progress: 1, analysis });
         announceChange('materials');
       } catch (e) {
-        if (e instanceof ApiError && e.kind === 'network') {
+        const now = ref.current.find((x) => x.id === m.id);
+        if (e instanceof ApiError && e.status === 404 && now?.serverId) {
+          // Zuri no longer has it. Read there before: deleted on another device. Never got there: send it as new.
+          if (now.uploaded) setMaterials((prev) => prev.filter((x) => x.id !== m.id));
+          else updateMaterial(m.id, { status: 'waiting', progress: 0, serverId: undefined, error: undefined });
+        } else if (shouldWait(e)) {
           updateMaterial(m.id, { status: 'waiting', progress: 0, error: e.message });
         } else if (e instanceof ApiError && e.kind === 'still-processing') {
           // Uploaded, but the server isn't done yet: keep showing "processing"
@@ -199,23 +229,20 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
             status: 'failed',
             error: e instanceof Error ? e.message : 'This file could not be processed.',
           });
-          if (e instanceof ApiError && e.kind !== 'server') router.push(`/status/${e.kind}` as Href);
         }
       } finally {
         running.current.delete(m.id);
       }
     },
-    [updateMaterial]
+    [updateMaterial, saveDeletes]
   );
 
-  useEffect(() => {
-    if (!loaded || !isOnline) return;
-    ref.current.filter((m) => m.status === 'waiting').forEach((m) => run(m));
-  }, [isOnline, loaded, run]);
+  const goAgain = () => ref.current.filter((m) => m.status === 'waiting').forEach((m) => run(m));
 
   const addMaterial = useCallback(
     (input: NewMaterial) => {
-      const id = `mat_${Date.now().toString(36)}`;
+      // The random part keeps files added at the same moment apart.
+      const id = `mat_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const m: Material = {
         id,
         courseId: input.courseId,
@@ -231,6 +258,7 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
         progress: 0,
       };
       if (input.courseTitle) titles.current.set(id, input.courseTitle);
+      ref.current = [m, ...ref.current];
       setMaterials((prev) => [m, ...prev]);
       run(m);
       return id;
@@ -248,16 +276,23 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
 
   const flushDeletes = useCallback(async () => {
     if (!currentUser() || !pendingDeletes.current.length) return;
+    const check = sameStudent();
     for (const serverId of [...pendingDeletes.current]) {
       try {
+        check();
         await deleteServerMaterial(serverId);
         pendingDeletes.current = pendingDeletes.current.filter((x) => x !== serverId);
-      } catch {
-        break; // offline or server trouble: try again later
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.kind !== 'server') break; // offline or signed out: later
+        // The server has a problem with this one: it is tried again next time, the others go on.
       }
     }
-    saveJSON(PENDING_DELETES_KEY, pendingDeletes.current);
-  }, []);
+    saveDeletes();
+  }, [saveDeletes]);
+  useKeepTrying(loaded, deletesWait || materials.some((m) => m.status === 'waiting'), () => {
+    goAgain();
+    flushDeletes();
+  });
 
   const deleteMaterial = useCallback(
     (id: string) => {
@@ -266,11 +301,11 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
       setMaterials((prev) => prev.filter((x) => x.id !== id));
       if (m?.serverId) {
         pendingDeletes.current = [...pendingDeletes.current.filter((x) => x !== m.serverId), m.serverId];
-        saveJSON(PENDING_DELETES_KEY, pendingDeletes.current);
+        saveDeletes();
         flushDeletes().then(() => announceChange('materials'));
       }
     },
-    [flushDeletes]
+    [flushDeletes, saveDeletes]
   );
 
   const renameMaterial = useCallback(async (id: string, title: string) => {
@@ -289,12 +324,16 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
   const syncFromServer = useCallback(async () => {
     if (!currentUser()) return;
     setSyncing(true);
+    const check = sameStudent();
     try {
       await flushDeletes();
+      // One that finished while the list was on its way isn't in it, and isn't gone either.
+      const asked = new Set(ref.current.filter((m) => m.uploaded).map((m) => m.serverId));
       const server = await listServerMaterials();
+      check();
       const known = new Set(ref.current.map((m) => m.serverId).filter(Boolean));
       const deleted = new Set(pendingDeletes.current);
-      const missing = server.filter((s) => s.id && !known.has(s.id) && !deleted.has(s.id)).map(fromServer);
+      const missing = server.filter((s) => s.id && !neverArrived(s) && !ofLecture.current.has(s.id) && !known.has(s.id) && !deleted.has(s.id)).map(fromServer);
 
       // Deleted or renamed on another device. Only trust "gone" when we have the full list.
       const byId = new Map(server.map((s) => [s.id, s]));
@@ -303,7 +342,11 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
         let changed = false;
         const next = prev
           .filter((m) => {
-            const gone = complete && m.serverId && m.uploaded && !byId.has(m.serverId) && (m.status === 'ready' || m.status === 'failed');
+            const s = m.serverId ? byId.get(m.serverId) : undefined;
+            const left = complete && asked.has(m.serverId) && !s && (m.status === 'ready' || m.status === 'failed');
+            // Older versions listed files that never arrived, and lectures.
+            const fromList = m.id === `srv_${m.serverId}`;
+            const gone = left || (fromList && ((s && neverArrived(s)) || ofLecture.current.has(m.serverId!)));
             if (gone) {
               changed = true;
               deleteFile(m.uri);
@@ -346,10 +389,6 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
     });
   }, [loaded, syncFromServer]);
 
-  useEffect(() => {
-    if (loaded && isOnline) flushDeletes();
-  }, [loaded, isOnline, flushDeletes]);
-
   // Another of the student's devices changed their materials: re-sync.
   useEffect(() => {
     if (!loaded) return;
@@ -358,12 +397,12 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
     });
   }, [loaded, syncFromServer]);
 
-  const getMaterial = useCallback((id: string) => materials.find((m) => m.id === id), [materials]);
+  const getMaterial = useCallback((id: string) => shown.find((m) => m.id === id), [shown]);
 
   return (
     <MaterialsContext.Provider
       value={{
-        materials,
+        materials: shown,
         loaded,
         getMaterial,
         addMaterial,

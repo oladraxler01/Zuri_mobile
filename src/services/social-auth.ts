@@ -4,7 +4,6 @@ import type * as CryptoModule from 'expo-crypto';
 import type * as GoogleSignInModule from '@react-native-google-signin/google-signin';
 import { ApiError, apiRequest, saveSession, type AuthUser } from '@/services/api-client';
 import { clerkToken, isClerkEnabled } from '@/services/clerk-auth';
-import { claimLocalData } from '@/utils/account-owner';
 import { reportError } from '@/services/monitoring';
 
 /**
@@ -196,8 +195,7 @@ export async function socialSignIn(provider: SocialProvider): Promise<SocialSign
   if (!cred) return { status: 'cancelled' };
   try {
     const json = await apiRequest<{ data: any }>('/auth/social', { method: 'POST', auth: false, body: cred, timeoutMs: 20000 });
-    const user = await saveSession(json.data);
-    const freshStart = await claimLocalData(user.id).catch(() => false);
+    const { user, freshStart } = await saveSession(json.data);
     return { status: 'signed-in', user, isNewUser: !!json.data?.is_new_user, freshStart };
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {

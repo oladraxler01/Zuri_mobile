@@ -145,6 +145,8 @@ async function connect() {
   try {
     const deviceId = await deviceIdReady;
     const token = await requireAccessToken();
+    // Signed out, left the app or connected already while that was on its way.
+    if (!wanted || socket || appState !== 'active') return;
     const url =
       `${API_BASE.replace(/^http/, 'ws')}/ws?` +
       `token=${encodeURIComponent(token)}&device_id=${encodeURIComponent(deviceId)}&device_type=${Platform.OS}`;

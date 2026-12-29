@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, Paths } from 'expo-file-system';
+import { removeSavedFiles } from '@/utils/storage';
 
 /**
  * "Delete all my data": every store subscribes with onReset() and puts its
@@ -42,6 +43,7 @@ export async function resetAllData(opts: { keepSignIn?: boolean } = {}): Promise
   await new Promise((r) => setTimeout(r, 50));
   const keys = (await AsyncStorage.getAllKeys()).filter(isPersonalKey);
   await AsyncStorage.multiRemove(keys);
+  await removeSavedFiles();
   if (Platform.OS !== 'web') {
     const folders = [
       ...['lectures', 'materials', 'Audio', 'ExpoAudio'].map((name) => [Paths.document, name] as const),

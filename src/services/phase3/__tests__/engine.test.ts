@@ -138,7 +138,7 @@ describe('AreaSync: one-time upload', () => {
     expect(store.get(uploadedKey('research', 'u3'))).toBe('1');
   });
 
-  it('does nothing signed out', async () => {
+  it('signed out: sends nothing, keeps what they did through a restart, and sends it once they are back', async () => {
     const { deps, state } = fakeDeps();
     state.user = '';
     const { adapter } = fakeAdapter();
@@ -147,7 +147,14 @@ describe('AreaSync: one-time upload', () => {
     sync.enqueue({ key: 'as:a_1' });
     await sync.sync();
     expect(adapter.catchUp).not.toHaveBeenCalled();
-    expect(sync.pendingKeys().size).toBe(0);
+    expect([...sync.pendingKeys()]).toEqual(['as:a_1']);
+
+    const { adapter: later, pushed } = fakeAdapter();
+    const reopened = track(new RealAreaSync('planner', deps));
+    state.user = 'u1';
+    reopened.attach(later);
+    await reopened.sync();
+    expect(pushed.map((p) => p.key)).toEqual(['as:a_1']);
   });
 });
 

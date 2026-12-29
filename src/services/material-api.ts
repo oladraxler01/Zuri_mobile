@@ -4,7 +4,7 @@ import type { MaterialAnalysis, MaterialCategory, MaterialPassage } from '@/type
 import { isBackendConfigured } from '@/services/api-config';
 import { uploadToZuri } from '@/services/upload-api';
 import { summariseMaterial } from '@/services/ai-api';
-import { ApiError } from '@/services/api-client';
+import { ApiError, sameStudent } from '@/services/api-client';
 
 /**
  * Material upload + processing.
@@ -48,6 +48,7 @@ export async function processMaterial(input: ProcessMaterialInput, onProgress: P
 // ─── Real backend ─────────────────────────────────────────────────
 
 async function uploadToBackend(input: ProcessMaterialInput, onProgress: Progress): Promise<MaterialAnalysis> {
+  const check = sameStudent();
   const record = await uploadToZuri({
     uri: input.uri,
     name: input.name,
@@ -65,6 +66,7 @@ async function uploadToBackend(input: ProcessMaterialInput, onProgress: Progress
   let summary = '';
   let concepts: MaterialAnalysis['concepts'] = [];
   try {
+    check();
     const ai = await summariseMaterial(record.id);
     const takeaways = (ai.key_takeaways ?? []).filter(Boolean);
     summary = [ai.summary, ...takeaways.map((k) => `• ${k}`)].filter(Boolean).join('\n\n');
@@ -73,9 +75,8 @@ async function uploadToBackend(input: ProcessMaterialInput, onProgress: Progress
       .slice(0, 8)
       .map((v, i) => ({ id: `c${i}`, title: v.term, summary: v.definition ?? '', icon: 'bulb-outline' }));
   } catch (e) {
-    summary = `Zuri has read this file, but the summary isn’t available right now (${
-      e instanceof Error ? e.message : 'unknown error'
-    }). Open it again later.`;
+    if (e instanceof ApiError && e.kind !== 'server') throw e; // goes again by itself; the file is already on Zuri
+    // Left empty: the file's screen then offers "Get the short version and key ideas".
   }
 
   return {

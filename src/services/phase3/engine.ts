@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
-import { ApiError, currentUser, onAuthChange } from '@/services/api-client';
+import { ApiError, currentUser, isRefused, onAuthChange } from '@/services/api-client';
 import { onRemoteChange, type ServerArea, type SyncEventData } from '@/services/device-sync';
 import { claimLocalData, localDataOwner, onOwnerClaimed } from '@/utils/account-owner';
 import { onReset } from '@/utils/reset';
@@ -107,10 +107,11 @@ export const isConflict = (e: unknown) => e instanceof ApiError && e.status === 
 
 /** Offline, signed out, server busy or broken: keep the write and try later. */
 function isRetryable(e: unknown): boolean {
-  if (!(e instanceof ApiError)) return false; // a bug, not the network: counted and dropped after MAX_TRIES
-  if (e.kind !== 'server') return true; // network, session-expired, maintenance, update-required
-  return !e.status || e.status === 429 || e.status >= 500;
+  return e instanceof ApiError && !isRefused(e); // anything else is a bug, not the network: dropped after MAX_TRIES
 }
+
+/** Zuri being down doesn't end the live connection or change "online", so nothing else would start it again. */
+const TRY_AGAIN_MS = 60_000;
 
 /** A write that keeps failing for a reason retrying can't fix is dropped after this many tries. */
 const MAX_TRIES = 8;
@@ -186,7 +187,6 @@ export class AreaSync {
 
   /** Record a local write; it's pushed on the next run (soon, or when back online). */
   enqueue(op: SyncOp, opts: { supersedes?: string[] } = {}): void {
-    if (!this.deps.userId()) return; // signed out: the phone copy is all there is
     if (opts.supersedes?.length) this.drop(opts.supersedes);
     if (!this.userId || this.loading) {
       this.early.push(op);
@@ -248,6 +248,7 @@ export class AreaSync {
       } while (this.again);
     })().finally(() => {
       this.running = undefined;
+      if (this.status === 'error' && !this.timer && this.deps.userId()) this.schedule(TRY_AGAIN_MS);
     });
     return this.running;
   }
@@ -319,7 +320,13 @@ export class AreaSync {
   private async once() {
     const adapter = this.adapter;
     const userId = this.deps.userId();
-    if (!adapter || !userId) return;
+    if (!adapter) return;
+    if (!userId) {
+      // Signed out (often without knowing: the sign-in ran out). Keep what they do for when they are back.
+      const last = await this.deps.owner();
+      if (last && this.early.length) await this.load(last);
+      return;
+    }
 
     // Only the account that owns the phone's data may send it.
     const owner = await this.deps.owner();

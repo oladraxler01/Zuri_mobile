@@ -6,7 +6,7 @@ jest.mock('@/services/api-client', () => {
   const actual = jest.requireActual('@/services/api-client');
   return { ...actual, apiRequest: jest.fn() };
 });
-jest.mock('@/utils/storage', () => ({ loadJSON: jest.fn().mockResolvedValue(undefined), saveJSON: jest.fn() }));
+jest.mock('@/utils/storage', () => ({ ...jest.requireActual('@/utils/storage'), loadJSON: jest.fn().mockResolvedValue(undefined), saveJSON: jest.fn() }));
 const req = apiRequest as jest.Mock;
 
 const body: ShareBody = { course_id: 'lc_1', kind: 'notes', ref_type: 'inline', payload: { sections: [] }, title: 'Week 1' };
