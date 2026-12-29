@@ -80,7 +80,7 @@ jest.mock('@/hooks/use-zuri-fonts', () => ({ useZuriFonts: () => [true] }));
 // Contexts hand back the same objects on every render, as the real ones do;
 // fresh ones would restart each screen's effects for ever.
 jest.mock('@/hooks/use-live-transcript', () => {
-  const live = { segments: [], interim: '', warning: '', missedSeconds: 0, level: 0, start: jest.fn(), stop: jest.fn() };
+  const live = { segments: [], audioParts: [], audioUris: [], interim: '', warning: '', missedSeconds: 0, level: 0, start: jest.fn(), stop: jest.fn() };
   return { liveTranscriptionAvailable: () => false, useLiveTranscript: () => live };
 });
 jest.mock('@/hooks/use-class-signals', () => {

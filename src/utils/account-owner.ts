@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { resetAllData } from '@/utils/reset';
+import { isPersonalKey, resetAllData } from '@/utils/reset';
 import { STORAGE_KEYS } from '@/utils/storage';
 
 /**
@@ -41,7 +41,7 @@ export async function localDataOwner(): Promise<string | null> {
 
 async function hasLocalData(): Promise<boolean> {
   const keys = await AsyncStorage.getAllKeys();
-  return keys.some((k) => k.startsWith('lexi.') && !IGNORED.has(k));
+  return keys.some((k) => isPersonalKey(k) && !IGNORED.has(k));
 }
 
 /**

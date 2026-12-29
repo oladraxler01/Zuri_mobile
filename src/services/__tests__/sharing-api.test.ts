@@ -1,5 +1,6 @@
+import { resetAllData } from '@/utils/reset';
 import { ApiError, apiRequest } from '@/services/api-client';
-import { flushQueue, onQueueChange, payloadTooLarge, retryable, share, type QueuedShare, type ShareBody } from '@/services/sharing-api';
+import { flushQueue, onQueueChange, payloadTooLarge, retryable, joinedSegments, share, type QueuedShare, type ShareBody } from '@/services/sharing-api';
 
 jest.mock('@/services/api-client', () => {
   const actual = jest.requireActual('@/services/api-client');
@@ -50,5 +51,23 @@ describe('sharing-api', () => {
   it('flags payloads that are too large', () => {
     expect(payloadTooLarge({ t: 'x'.repeat(10) })).toBe(false);
     expect(payloadTooLarge({ t: 'x'.repeat(300_000) })).toBe(true);
+  });
+
+  it('measures size the way the server does', () => {
+    expect(payloadTooLarge({ t: '’'.repeat(40_000) })).toBe(true); // 6 characters each once the server writes them
+  });
+
+  it('joins a long transcript into paragraphs without losing a word', () => {
+    const segments = Array.from({ length: 2000 }, (_, i) => ({ start: i * 4.37, text: `word${i}` }));
+    const joined = joinedSegments(segments);
+    expect(joined.length).toBeLessThan(80);
+    expect(joined.map((s) => s.text).join(' ')).toBe(segments.map((s) => s.text).join(' '));
+  });
+
+  it('never sends what another account left waiting', async () => {
+    await share(body, false);
+    await resetAllData();
+    expect(await flushQueue()).toBe(0);
+    expect(req).not.toHaveBeenCalled();
   });
 });

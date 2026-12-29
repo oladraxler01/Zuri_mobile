@@ -4,7 +4,6 @@ import { Layer } from '@/components/layers';
 import { GroupFeed } from '@/components/sharing/group-feed';
 import { ShareSheet } from '@/components/sharing/share-sheet';
 import { useNetwork } from '@/context/network-context';
-import { askFirst } from '@/services/ask-first';
 import { listGroups, type GroupCardDTO } from '@/services/groups-api';
 import { Button, Text } from '@/theme';
 import { loadJSON } from '@/utils/storage';
@@ -18,6 +17,7 @@ export default function GroupScreen() {
   const { isOnline } = useNetwork();
   const [group, setGroup] = useState<GroupCardDTO | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [posted, setPosted] = useState(0);
 
   useEffect(() => {
     loadJSON<GroupCardDTO[]>(CACHE_KEY).then((list) => {
@@ -38,13 +38,14 @@ export default function GroupScreen() {
     <>
       <Layer leave="back" leaveTo="/groups" label={group?.code} title="Posts" actions={[{ icon: 'people-outline', label: 'Members', onPress: () => router.push(`/groups/${id}/members` as Href) }]} footer={<Button label="Share something" onPress={() => setSharing(true)} block />}>
         {!isOnline && <Text color="text-muted">You’re offline. These are the last saved posts.</Text>}
-        <GroupFeed courseId={id} lecturer={group?.my_role === 'lecturer'} />
+        <GroupFeed courseId={id} lecturer={group?.my_role === 'lecturer'} posted={posted} />
       </Layer>
       <ShareSheet
         visible={sharing}
         onDismiss={() => setSharing(false)}
         courseId={id}
-        onShared={(queued) => queued && askFirst('Saved to share', 'It’ll be shared when you’re back online.')}
+        courseName={group?.code}
+        onShared={() => setPosted((n) => n + 1)}
       />
     </>
   );

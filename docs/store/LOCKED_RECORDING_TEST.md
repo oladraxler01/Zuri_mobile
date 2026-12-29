@@ -24,7 +24,7 @@ Allow about 2.5 hours. Run the phones side by side.
 
 1. Charge to at least 80%, then unplug it. Have 500 MB free.
 2. Keep the phone's battery settings as they came. Students won't change them, so don't either.
-3. In Zuri: **Settings → Recording → Record with the phone locked → on**. Leave "Keep audio on my phone" on.
+3. In Zuri, open a class to record and choose **Lock my phone** (also in Settings → Recording). Leave "Keep audio on my phone" on.
 4. Allow the microphone, and notifications if asked.
 5. Write down the phone, its system version, the battery % and the time.
 
@@ -53,7 +53,7 @@ Go to 0:30, 1:00, 1:20 and 1:59 in the recording. You should hear yourself say e
 
 1. **Stop from the notification (Android).** Record locked for 3 minutes, then tap Stop in the notification. Open Zuri: the 3-minute recording is saved already.
 2. **Another app takes the microphone.** While recording, record a 20-second WhatsApp voice note, then go back to Zuri. Note what the recording has for those 20 seconds.
-3. **Zuri is closed.** Record for 3 minutes, then swipe Zuri away from the recent apps. Open it again and note whether the recording is there. **Expect it to be lost:** a lecture is one file that is only finished on Stop. This tells us how much that matters.
+3. **Zuri is closed.** Record for 3 minutes, then swipe Zuri away from the recent apps. Open it again and note whether the recording is there. **Android: it should be there**, with a message that your recording is safe. **iPhone: expect it to be lost,** with a message that says so: an iPhone recording is one file that is only finished on Stop.
 
 ## Pass or fail
 
@@ -69,7 +69,7 @@ A phone **passes** when all of these are true:
 
 **All three pass:** ship it. **Phone A fails but B and C pass:** don't switch this on for everyone; send the table below and we decide. **Any phone loses audio without saying so:** don't ship it.
 
-The setting is off until a student turns it on, so a failure doesn't affect anyone who uses live text.
+Students choose between live text and locking the phone before their first recording, so a failure doesn't affect anyone who uses live text.
 
 ## Write down
 

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, Platform } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { askFirst } from '@/services/ask-first';
@@ -8,7 +8,9 @@ import { useSheet } from '@/components/layers/use-sheet';
 import { CardRunner } from '@/components/study/card-runner';
 import { NoteLayer } from '@/components/study/note-layer';
 import { QuizRunner } from '@/components/study/quiz-runner';
-import { BottomSheet, Button, makeStyles, Text, TextField } from '@/theme';
+import { AudioPlayerBar } from '@/components/lecture/audio-player-bar';
+import { openSharedFile, sharedFile } from '@/services/share-outside';
+import { BottomSheet, Button, Text, TextField } from '@/theme';
 import type { NoteSection } from '@/types/lecture';
 import { useNetwork } from '@/context/network-context';
 import { requireAccessToken } from '@/services/api-client';
@@ -84,7 +86,8 @@ export default function SharedItemScreen() {
   const openFile = () =>
     item?.material_id &&
     run('file', async () => {
-      await Linking.openURL(await sharedFileUrl(item.material_id!));
+      if (Platform.OS === 'web') await Linking.openURL(await sharedFileUrl(item.material_id!));
+      else await openSharedFile(item.id, item.title, () => sharedFileUrl(item.material_id!));
     });
 
   const confirmRemove = () =>
@@ -126,6 +129,7 @@ export default function SharedItemScreen() {
   if (opened) return <SharedContent item={item} online={isOnline} onLeave={() => setOpened(false)} />;
 
   const file = item.ref_type === 'material';
+  const away = file && !isOnline && !sharedFile(item.id);
   return (
     <>
       <Layer
@@ -135,7 +139,7 @@ export default function SharedItemScreen() {
         label={item.official ? `From your ${words.teacher}` : `From ${item.mine ? 'you' : personLabel(item.from)}`}
         footer={
           <>
-            <Button label={file && !isOnline ? 'Open when online' : 'Open'} disabled={file && !isOnline} loading={busy === 'file'} onPress={file ? openFile : () => setOpened(true)} block />
+            <Button label={away ? 'Open when online' : 'Open'} disabled={away} loading={busy === 'file'} onPress={file ? openFile : () => setOpened(true)} block />
             {isOnline && <TextLink center label="More" onPress={() => setSheet('more')} />}
           </>
         }
@@ -237,8 +241,13 @@ function SharedNotes({ title, notes, onLeave }: { title: string; notes: NoteSect
 
 /** Plays a shared recording's audio files one after another. API-served parts need the sign-in token. */
 function SharedAudio({ chunks }: { chunks: AudioChunk[] }) {
-  const styles = useStyles();
   const [idx, setIdx] = useState(0);
+  /** Moved to another part, by itself or by tapping: carry on playing there. */
+  const moved = useRef(false);
+  const go = (to: number) => {
+    moved.current = true;
+    setIdx(to);
+  };
   const [token, setToken] = useState<string | null>(null);
   useEffect(() => {
     requireAccessToken()
@@ -250,26 +259,11 @@ function SharedAudio({ chunks }: { chunks: AudioChunk[] }) {
   const player = useAudioPlayer(source);
   const status = useAudioPlayerStatus(player);
   useEffect(() => {
-    if (status.didJustFinish && idx < chunks.length - 1) setIdx(idx + 1);
+    if (status.didJustFinish && idx < chunks.length - 1) go(idx + 1);
   }, [status.didJustFinish, idx, chunks.length]);
   useEffect(() => {
-    if (idx > 0) player.play();
+    if (moved.current) player.play();
   }, [idx, player]);
-  return (
-      <View style={styles.row}>
-        <Button
-          label={status.playing ? 'Pause' : 'Play'}
-          icon={status.playing ? 'pause' : 'play'}
-          onPress={() => (status.playing ? player.pause() : player.play())}
-          disabled={!status.isLoaded}
-        />
-        <Text variant="footnote" color="text-muted">
-          {chunks.length > 1 ? `Part ${idx + 1} of ${chunks.length}` : status.isLoaded ? `${Math.round((status.duration || 0) / 60)} min` : 'Loading…'}
-        </Text>
-      </View>
-  );
+  if (!status.isLoaded) return <Text color="text-muted">Loading the recording…</Text>;
+  return <AudioPlayerBar player={player} status={status} fallbackDuration={0} part={chunks.length > 1 ? { index: idx, count: chunks.length, go } : undefined} />;
 }
-
-const useStyles = makeStyles(({ space }) => ({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-}));

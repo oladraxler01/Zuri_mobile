@@ -20,7 +20,7 @@ const ME: PersonCard = { user_id: 'me', username: null, name: 'You' };
  * posts marked official. Kept on the phone to read offline; shares made
  * offline show as "Not synced yet" until they're sent.
  */
-export function GroupFeed({ courseId, lecturer }: { courseId: string; lecturer: boolean }) {
+export function GroupFeed({ courseId, lecturer, posted = 0 }: { courseId: string; lecturer: boolean; /** Goes up when something was just posted, so it shows at once. */ posted?: number }) {
   const words = useSchoolWords();
   const { isOnline } = useNetwork();
   const queue = useShareQueue();
@@ -59,6 +59,10 @@ export function GroupFeed({ courseId, lecturer }: { courseId: string; lecturer: 
       load();
     }, [load]),
   );
+
+  useEffect(() => {
+    if (posted) load();
+  }, [posted]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reload when a queued share for this course has been sent.
   const waiting = queue.filter((q) => q.body.course_id === courseId);
