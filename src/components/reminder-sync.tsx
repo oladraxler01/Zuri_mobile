@@ -10,7 +10,7 @@ import { usePlanner } from '@/context/planner-context';
 import { useLectures } from '@/context/lectures-context';
 import { useProgress } from '@/context/progress-context';
 import { loadCompanion, markSchoolAsked, useCompanion } from '@/services/companion';
-import { notificationsSupported, syncCompanionNotes, syncLectureReminders } from '@/services/notifications';
+import { getNotificationPermission, notificationsSupported, onNotificationsAllowed, syncCompanionNotes, syncLectureReminders } from '@/services/notifications';
 import { useFlag } from '@/services/feature-flags';
 import { usePushReady } from '@/services/notification-api';
 import { saveAcademicProfile } from '@/services/academic-api';
@@ -52,9 +52,18 @@ export function ReminderSync() {
   useEffect(() => {
     loadCompanion();
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') setVisit((n) => n + 1);
+      if (s !== 'active') return;
+      setVisit((n) => n + 1);
+      getNotificationPermission(); // turned on in the phone's settings while away?
     });
     return () => sub.remove();
+  }, []);
+
+  // Nothing can be scheduled before the student allows it. The moment they do, schedule everything.
+  const [allowed, setAllowed] = useState(0);
+  useEffect(() => {
+    getNotificationPermission();
+    return onNotificationsAllowed(() => setAllowed((n) => n + 1));
   }, []);
 
   const planned = useRef('');
@@ -74,7 +83,7 @@ export function ReminderSync() {
         .catch((e) => console.warn('Companion sync failed', e));
     }, 1500);
     return () => clearTimeout(timer);
-  }, [visit, hydrated, companion, lecturesReady, eventsReady, role, level, classChecks, state.timetable, state.courses, lectures, events]);
+  }, [visit, allowed, hydrated, companion, lecturesReady, eventsReady, role, level, classChecks, state.timetable, state.courses, lectures, events]);
 
   // On a break, strike or exams, weekly class reminders stop too.
   const onBreak = !!companion && classesPaused(companion, localDateKey(new Date()));
@@ -103,7 +112,7 @@ export function ReminderSync() {
     }).catch((e) => console.warn('Reminder sync failed', e));
     }, 800);
     return () => clearTimeout(timer);
-  }, [hydrated, plannerReady, role, lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, studyReminders, studyHour, weeklyStudyHours, state.timetable, state.courses, assessments, serverReminders, pushReady, onBreak]);
+  }, [allowed, hydrated, plannerReady, role, lectureReminders, reminderLeadMinutes, assignmentAlerts, examCountdown, studyReminders, studyHour, weeklyStudyHours, state.timetable, state.courses, assessments, serverReminders, pushReady, onBreak]);
 
   useEffect(() => {
     if (!notificationsSupported) return;

@@ -98,10 +98,29 @@ if (notificationsSupported) {
   });
 }
 
+let wasAllowed: boolean | null = null;
+const allowedListeners = new Set<() => void>();
+/** Runs when notifications go from off to on, here or in the phone's settings: reminders can be scheduled now. */
+export function onNotificationsAllowed(fn: () => void): () => void {
+  allowedListeners.add(fn);
+  return () => {
+    allowedListeners.delete(fn);
+  };
+}
+function noteAllowed(allowed: boolean) {
+  const turnedOn = allowed && wasAllowed === false;
+  wasAllowed = allowed;
+  if (!turnedOn) return;
+  // Also let Zuri's server reach this phone (no-op when signed out).
+  registerThisDevice();
+  allowedListeners.forEach((fn) => fn());
+}
+
 export async function getNotificationPermission(): Promise<NotificationPermission> {
   if (!notificationsSupported) return "unsupported";
   try {
     const perm = await Notifications.getPermissionsAsync();
+    noteAllowed(perm.granted);
     if (perm.granted) return "granted";
     return perm.canAskAgain ? "undetermined" : "denied";
   } catch {
@@ -113,11 +132,9 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   if (!notificationsSupported) return "unsupported";
   try {
     const perm = await Notifications.requestPermissionsAsync();
-    if (perm.granted) {
-      // Also let Zuri's server reach this phone (no-op when signed out).
-      registerThisDevice();
-      return "granted";
-    }
+    wasAllowed ??= false;
+    noteAllowed(perm.granted);
+    if (perm.granted) return "granted";
     return perm.canAskAgain ? "undetermined" : "denied";
   } catch {
     return "unsupported";

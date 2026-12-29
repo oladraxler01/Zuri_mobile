@@ -10,6 +10,7 @@ import { saveAcademicProfile } from '@/services/academic-api';
 import { syncLectureReminders } from '@/services/notifications';
 
 let mockFlag = true;
+let mockAllowed = () => {};
 let mockOnBreak = false;
 const mockAcademic = { state: { preferences: { lectureReminders: true, reminderLeadMinutes: 15 }, timetable: [], courses: [] }, hydrated: true };
 const mockCompanion = {};
@@ -24,7 +25,7 @@ jest.mock('@/services/companion', () => ({ loadCompanion: jest.fn(), useCompanio
 jest.mock('@/utils/companion', () => ({ classesPaused: () => mockOnBreak, planCompanion: () => [] }));
 jest.mock('@/services/academic-api', () => ({ saveAcademicProfile: jest.fn(async () => undefined) }));
 jest.mock('@/services/feature-flags', () => ({ useFlag: () => mockFlag }));
-jest.mock('@/services/notifications', () => ({ notificationsSupported: true, syncLectureReminders: jest.fn(async () => 0), syncCompanionNotes: jest.fn(async () => 0) }));
+jest.mock('@/services/notifications', () => ({ notificationsSupported: true, getNotificationPermission: jest.fn(async () => 'granted'), onNotificationsAllowed: (fn: () => void) => ((mockAllowed = fn), () => {}), syncLectureReminders: jest.fn(async () => 0), syncCompanionNotes: jest.fn(async () => 0) }));
 jest.mock('expo-notifications', () => ({
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   getLastNotificationResponseAsync: jest.fn(async () => null),
@@ -99,6 +100,15 @@ it('with the flag off, the phone always does its own', async () => {
   await render(<ReminderSync />);
   await register();
   expect(await phoneRemindersOn()).toBe(true);
+});
+
+it('schedules class reminders the moment notifications are allowed, not at the next change', async () => {
+  await render(<ReminderSync />);
+  await phoneRemindersOn();
+  sync.mockClear();
+  await act(async () => mockAllowed());
+  await phoneRemindersOn();
+  expect(sync).toHaveBeenCalledTimes(1);
 });
 
 it('on a break, the server is told to stop class reminders, and to start again after', async () => {
