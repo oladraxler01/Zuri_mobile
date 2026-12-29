@@ -24,6 +24,7 @@ import { OfflineBanner } from '@/components/states/offline-banner';
 import { AIPermission } from '@/components/ai-permission';
 import { ReminderSync } from '@/components/reminder-sync';
 import { RecordingSync } from '@/components/recording-sync';
+import { RecordingRecovery } from '@/components/recording/recording-recovery';
 import { OnlineClassSync } from '@/components/online-class-sync';
 import { OnboardingStatusSync } from '@/components/onboarding-status-sync';
 import { SyncBanner } from '@/components/states/sync-banner';
@@ -176,6 +177,7 @@ function AppShell() {
       <ReminderSync />
       <OnlineClassSync />
       <RecordingSync />
+      <RecordingRecovery />
       <OnboardingStatusSync />
       <UpdateBanner />
       <StoreUpdateSheet />

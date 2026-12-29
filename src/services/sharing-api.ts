@@ -1,6 +1,7 @@
 import { ApiError, apiRequest } from '@/services/api-client';
 import { API_BASE } from '@/services/api-config';
 import { loadJSON, saveJSON } from '@/utils/storage';
+import { onReset } from '@/utils/reset';
 import type { PersonCard } from '@/services/people-api';
 import type { Flashcard, LectureQuestion, NoteSection, TranscriptSegment } from '@/types/lecture';
 
@@ -104,8 +105,27 @@ export interface Page<T> {
 /** Inline content is capped by the server at about 200 KB. */
 export const MAX_INLINE_BYTES = 190_000;
 
+/** Measured the way the server does: it spaces out its JSON, and writes ’ or é as six characters. */
 export function payloadTooLarge(p: unknown): boolean {
-  return JSON.stringify(p ?? null).length > MAX_INLINE_BYTES;
+  const json = JSON.stringify(p ?? null);
+  let size = json.length;
+  for (let i = 0; i < json.length && size <= MAX_INLINE_BYTES; i++) {
+    const c = json.charCodeAt(i);
+    if (c > 126) size += 5;
+    else if (c === 44 || c === 58) size += 1; // , and :
+  }
+  return size > MAX_INLINE_BYTES;
+}
+
+/** A long transcript has thousands of short lines, each with its own time. Joined into paragraphs it takes far less room. */
+export function joinedSegments(segments: TranscriptPayload['segments']): TranscriptPayload['segments'] {
+  const out: TranscriptPayload['segments'] = [];
+  for (const s of segments) {
+    const last = out[out.length - 1];
+    if (last && last.text.length + s.text.length < 500) last.text += ` ${s.text}`;
+    else out.push({ start: Math.round(s.start), text: s.text });
+  }
+  return out;
 }
 
 export function shareNow(body: ShareBody): Promise<SharedItemDTO> {
@@ -184,6 +204,8 @@ export interface QueuedShare {
 }
 
 let queue: QueuedShare[] | null = null;
+// Another account on this phone must never send what this one left waiting.
+onReset(() => setQueue([]));
 const listeners = new Set<(q: QueuedShare[]) => void>();
 
 async function getQueue(): Promise<QueuedShare[]> {

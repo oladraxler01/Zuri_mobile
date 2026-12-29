@@ -1,15 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { BottomSheet, Chip, Text, TextField, makeStyles, useTheme } from '@/theme';
+import { Row, Rows, TextLink } from '@/components/layers';
+import { BottomSheet, Chip, haptics, Text, TextField, makeStyles, useTheme } from '@/theme';
 import { useNetwork } from '@/context/network-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { listGroups } from '@/services/groups-api';
 import { listContacts, personLabel } from '@/services/people-api';
-import type { Lecture } from '@/types/lecture';
+import type { IoniconName, Lecture } from '@/types/lecture';
 import type { Material } from '@/types/material';
-import { KIND_LABEL, payloadTooLarge, share, type ShareBody, type ShareKind } from '@/services/sharing-api';
+import { joinedSegments, KIND_ICON, KIND_LABEL, payloadTooLarge, share, type ShareBody, type ShareKind, type TranscriptPayload } from '@/services/sharing-api';
+import { canSendWithOtherApp, sendWithOtherApp } from '@/services/share-outside';
+import { loadJSON, saveJSON } from '@/utils/storage';
 import { lectureTitle } from '@/components/lecture/lecture-card';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital, reword, type SchoolWords } from '@/utils/school-words';
@@ -92,16 +95,31 @@ function sourceTitle(src: Source, words: SchoolWords): string {
     : src.material.analysis?.title || src.material.name;
 }
 
+/** The people and courses you can send to, kept so the list is there at once and offline. */
+const TARGETS_KEY = 'zuri.people.share-targets.v1';
+
+async function loadTargets(): Promise<Target[]> {
+  const [groups, contacts] = await Promise.all([listGroups(), listContacts()]);
+  return [
+    ...groups.filter((g) => g.my_status === 'active').map((g) => ({ kind: 'course' as const, id: g.id, label: g.code })),
+    ...contacts.filter((c) => c.status === 'accepted').map((c) => ({ kind: 'contact' as const, id: c.user_id, label: personLabel(c) })),
+  ];
+}
+
+const targetKey = (t: Target) => `${t.kind}:${t.id}`;
+const names = (list: Target[]) => (list.length > 2 ? `${list[0].label} and ${list.length - 1} others` : list.map((t) => t.label).join(' and '));
+
 /**
- * Share a lecture's recording, notes, flashcards, quiz or transcript, or an uploaded file,
- * with a course group or a contact. Without a source it first lists yours.
- * Offline, the share waits on the phone and is sent later.
+ * Share a lecture's recording, notes, flashcards, quiz or transcript, or an uploaded file: to courses and
+ * contacts on Zuri (several at once), or with any other app on the phone. Without a source it first lists yours.
+ * Offline, what's sent on Zuri waits on the phone and goes out later.
  */
 export function ShareSheet({
   visible,
   onDismiss,
   source,
   courseId,
+  courseName,
   onShared,
 }: {
   visible: boolean;
@@ -109,10 +127,11 @@ export function ShareSheet({
   source?: Source;
   /** Fixed target course (sharing from a course's feed). */
   courseId?: string;
+  courseName?: string;
   onShared?: (queued: boolean) => void;
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, size } = useTheme();
   const { isOnline } = useNetwork();
   const { lectures } = useLectures();
   const words = useSchoolWords();
@@ -120,40 +139,44 @@ export function ShareSheet({
   const [picked, setPicked] = useState<Source | undefined>(source);
   const [kind, setKind] = useState<ShareKind | null>(null);
   const [targets, setTargets] = useState<Target[] | null>(null);
-  const [target, setTarget] = useState<Target | null>(null);
+  const [noList, setNoList] = useState(false);
+  const [chosen, setChosen] = useState<Target[]>([]);
+  const [find, setFind] = useState('');
   const [note, setNote] = useState('');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ to: Target[]; queued: boolean } | null>(null);
 
+  // Only when the sheet opens: going offline half-way must not wipe what was filled in.
   useEffect(() => {
     if (!visible) return;
     setPicked(source);
     setKind(null);
     setNote('');
+    setFind('');
     setConsent(false);
     setError('');
-    setTarget(courseId ? { kind: 'course', id: courseId, label: '' } : null);
-    if (courseId || !isOnline) {
-      setTargets([]);
-      return;
+    setDone(null);
+    setChosen(courseId ? [{ kind: 'course', id: courseId, label: courseName ?? '' }] : []);
+  }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const refresh = useCallback(async () => {
+    setNoList(false);
+    const saved = await loadJSON<Target[]>(TARGETS_KEY);
+    if (saved) setTargets((now) => now ?? saved);
+    if (!isOnline) return;
+    try {
+      const fresh = await loadTargets();
+      setTargets(fresh);
+      saveJSON(TARGETS_KEY, fresh);
+    } catch {
+      if (!saved) setNoList(true);
     }
-    setTargets(null);
-    Promise.all([listGroups(), listContacts()])
-      .then(([gs, cs]) => {
-        setTargets([
-          ...gs.filter((g) => g.my_status === 'active').map((g) => ({ kind: 'course' as const, id: g.id, label: g.code })),
-          ...cs
-            .filter((c) => c.status === 'accepted')
-            .map((c) => ({
-              kind: 'contact' as const,
-              id: c.user_id,
-              label: personLabel(c),
-            })),
-        ]);
-      })
-      .catch(() => setTargets([]));
-  }, [visible, source, courseId, isOnline]);
+  }, [isOnline]);
+  useEffect(() => {
+    if (visible && !courseId) refresh();
+  }, [visible, courseId, refresh]);
 
   const sources = useMemo<Source[]>(
     () => [
@@ -174,34 +197,89 @@ export function ShareSheet({
     if (options.length === 1) setKind(options[0].kind);
   }, [options.length, picked]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const change = (k: ShareKind) => {
+    setKind(k);
+    setError('');
+  };
+  const toggle = (t: Target) => {
+    setError('');
+    setChosen((now) => (now.some((x) => targetKey(x) === targetKey(t)) ? now.filter((x) => targetKey(x) !== targetKey(t)) : [...now, t]));
+  };
+
   const send = async () => {
-    if (!picked || !kind || !target) return;
     const opt = options.find((o) => o.kind === kind);
-    if (!opt) return;
+    if (busy || !picked || !kind || !chosen.length || !opt) return;
     const built = opt.build();
+    if (kind === 'transcript' && payloadTooLarge(built.payload)) built.payload = { segments: joinedSegments((built.payload as TranscriptPayload).segments) };
     if (built.payload && payloadTooLarge(built.payload)) {
-      setError('This is too large to share inline. Share the file instead.');
+      setError('This is too long to send on Zuri. Send it with another app instead.');
       return;
     }
     setBusy(true);
     setError('');
+    const sent: Target[] = [];
+    const failed: { to: Target; why: string }[] = [];
+    let queued = false;
+    for (const to of chosen) {
+      try {
+        const item = await share(
+          {
+            ...built,
+            ...(kind === 'recording' ? { consent: true } : {}),
+            title: `${sourceTitle(picked, words)}${kind === 'file' ? '' : ` · ${KIND_LABEL[kind]}`}`.slice(0, 300),
+            note: note.trim() || undefined,
+            ...(to.kind === 'course' ? { course_id: to.id } : { contact_id: to.id }),
+          },
+          isOnline,
+        );
+        queued ||= item === null;
+        sent.push(to);
+      } catch (e) {
+        failed.push({ to, why: e instanceof Error ? e.message : 'Couldn’t share this.' });
+      }
+    }
+    setBusy(false);
+    if (sent.length) {
+      onShared?.(queued);
+    }
+    if (failed.length) {
+      // Only the ones that didn't go stay ticked, so trying again never sends twice.
+      setChosen(failed.map((f) => f.to));
+      setError(sent.length ? `Sent to ${names(sent)}, but not to ${names(failed.map((f) => f.to))}: ${failed[0].why}` : failed[0].why);
+      return;
+    }
+    haptics.success();
+    setDone({ to: sent, queued });
+  };
+
+  const otherApp = async () => {
+    if (!picked || !kind || busy) return;
+    setError('');
     try {
-      const body: ShareBody = {
-        ...built,
-        ...(kind === 'recording' ? { consent: true } : {}),
-        title: `${sourceTitle(picked, words)}${kind === 'file' ? '' : ` · ${KIND_LABEL[kind]}`}`.slice(0, 300),
-        note: note.trim() || undefined,
-        ...(target.kind === 'course' ? { course_id: target.id } : { contact_id: target.id }),
-      };
-      const item = await share(body, isOnline);
-      onShared?.(item === null);
-      onDismiss();
+      await sendWithOtherApp(picked, kind, sourceTitle(picked, words));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t share this.');
-    } finally {
-      setBusy(false);
+      setError(e instanceof Error ? e.message : 'That didn’t open. Please try again.');
     }
   };
+
+  const allowed = !!kind && (kind !== 'recording' || consent);
+  const search = find.trim().toLowerCase();
+  const shown = (targets ?? []).filter((t) => !search || t.label.toLowerCase().includes(search));
+  const tick = (on: boolean, round: boolean) => (
+    <Ionicons name={on ? (round ? 'checkmark-circle' : 'checkbox') : round ? 'ellipse-outline' : 'square-outline'} size={size['icon-lg']} color={on ? colors.primary : colors['text-subtle']} />
+  );
+
+  if (done) {
+    const to = names(done.to.filter((t) => t.label)) || `your ${words.course}`;
+    return (
+      <BottomSheet visible={visible} onDismiss={onDismiss} title={done.queued ? 'Ready to go' : 'Sent'} primary={{ label: 'Done', onPress: onDismiss }}>
+        <View style={styles.done} accessibilityLiveRegion="polite">
+          <Ionicons name={done.queued ? 'time-outline' : 'checkmark-circle'} size={48} color={colors.primary} />
+          <Text style={styles.center}>{done.queued ? `It goes to ${to} by itself when you’re back online.` : `Shared with ${to}.`}</Text>
+        </View>
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet
@@ -209,123 +287,117 @@ export function ShareSheet({
       onDismiss={onDismiss}
       title="Share"
       primary={
-        picked
+        picked && options.length
           ? {
-              label: isOnline ? 'Share' : 'Share when online',
+              label: `${isOnline ? 'Send' : 'Send when online'}${chosen.length > 1 ? ` to ${chosen.length}` : ''}`,
               onPress: send,
               loading: busy,
-              disabled: !kind || !target || (kind === 'recording' && !consent),
+              disabled: !allowed || !chosen.length,
             }
           : undefined
       }
-      secondary={
-        picked && !source
-          ? {
-              label: 'Back',
-              variant: 'secondary',
-              onPress: () => setPicked(undefined),
-            }
-          : undefined
-      }
+      secondary={picked && !source ? { label: 'Back', variant: 'secondary', onPress: () => setPicked(undefined) } : undefined}
     >
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.stack}>
+      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={styles.stack} keyboardShouldPersistTaps="handled">
         {!picked ? (
           sources.length ? (
-            <>
-              <Text variant="footnote" color="text-muted">
-                Pick a {words.lecture} or file of yours.
-              </Text>
-              <View style={styles.chips}>
-                {sources.map((s) => (
-                  <Chip
-                    key={s.type === 'lecture' ? s.lecture.id : s.material.id}
-                    icon={s.type === 'lecture' ? 'mic-outline' : 'document-attach-outline'}
-                    label={sourceTitle(s, words).slice(0, 48)}
-                    onPress={() => setPicked(s)}
-                  />
-                ))}
-              </View>
-            </>
+            <Rows>
+              {sources.map((s) => (
+                <Row
+                  key={s.type === 'lecture' ? s.lecture.id : s.material.id}
+                  icon={s.type === 'lecture' ? 'mic-outline' : 'document-attach-outline'}
+                  title={sourceTitle(s, words)}
+                  onPress={() => setPicked(s)}
+                />
+              ))}
+            </Rows>
           ) : (
-            <Text variant="footnote" color="text-muted">
-              Record a {words.lecture} or upload a file first; then you can share its recording, notes, flashcards, quiz or the file itself.
-            </Text>
+            <Text color="text-muted">{`Record a ${words.lecture} or upload a file first. Then you can share it here.`}</Text>
           )
         ) : (
           <>
-            <Text variant="subhead">{sourceTitle(picked, words)}</Text>
+            <Text variant="headline">{sourceTitle(picked, words)}</Text>
             {options.length === 0 ? (
-              <Text variant="footnote" color="text-muted">
-                Nothing to share from this yet. Wait for Zuri to finish its notes, or for the file to upload.
-              </Text>
+              <Text color="text-muted">Nothing to share from this yet. Wait for Zuri to finish its notes, or for the file to upload.</Text>
             ) : (
-              <View style={styles.chips} accessibilityRole="radiogroup">
-                {options.map((o) => (
-                  <Chip key={o.kind} label={KIND_LABEL[o.kind]} role="radio" selected={kind === o.kind} onPress={() => setKind(o.kind)} />
-                ))}
-              </View>
-            )}
-
-            {picked.type === 'lecture' && !options.some((o) => o.kind === 'recording') && (picked.lecture.audioUri || picked.lecture.extraAudioUris?.length) ? (
-              <Text variant="footnote" color="text-muted">
-                The recording can be shared once it’s synced to Zuri.
-              </Text>
-            ) : null}
-
-            {kind === 'recording' && (
-              <Pressable
-                onPress={() => setConsent((v) => !v)}
-                style={styles.consent}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: consent }}
-                accessibilityLabel="The people recorded agreed to this being shared"
-              >
-                <Ionicons name={consent ? 'checkbox' : 'square-outline'} size={22} color={colors.text} />
-                <Text variant="footnote" style={styles.consentText}>
-                  The people recorded, including the {words.teacher}, agreed to this being shared.
-                </Text>
-              </Pressable>
-            )}
-
-            {!courseId && (
               <>
-                <Text variant="caption" color="text-subtle">
-                  SEND TO
-                </Text>
-                {!isOnline ? (
-                  <Text variant="footnote" color="text-muted">
-                    You’re offline. Share from a {words.course}’s page to queue it until you’re back online.
-                  </Text>
-                ) : targets === null ? (
-                  <Text variant="footnote" color="text-muted">
-                    Loading your {words.courses} and contacts…
-                  </Text>
-                ) : targets.length === 0 ? (
-                  <Text variant="footnote" color="text-muted">
-                    Join a {words.course} or add a contact first.
-                  </Text>
-                ) : (
+                {options.length > 1 && (
                   <View style={styles.chips} accessibilityRole="radiogroup">
-                    {targets.map((t) => (
-                      <Chip
-                        key={`${t.kind}:${t.id}`}
-                        icon={t.kind === 'course' ? 'school-outline' : 'person-outline'}
-                        label={t.label}
-                        role="radio"
-                        selected={target?.id === t.id && target.kind === t.kind}
-                        onPress={() => setTarget(t)}
-                      />
+                    {options.map((o) => (
+                      <Chip key={o.kind} icon={KIND_ICON[o.kind] as IoniconName} label={KIND_LABEL[o.kind]} role="radio" selected={kind === o.kind} onPress={() => change(o.kind)} />
                     ))}
                   </View>
                 )}
-              </>
-            )}
+                {picked.type === 'lecture' && !options.some((o) => o.kind === 'recording') && (picked.lecture.audioUri || picked.lecture.extraAudioUris?.length) ? (
+                  <Text variant="footnote" color="text-muted">
+                    The recording can be shared once it has uploaded.
+                  </Text>
+                ) : null}
 
-            <TextField label="Add a note (optional)" value={note} onChangeText={setNote} maxLength={2000} placeholder="e.g. For Thursday’s test" />
-            {!!error && (
-              <Text variant="footnote" color="danger">
-                {reword(error, words)}
-              </Text>
+                {kind === 'recording' && (
+                  <Pressable
+                    onPress={() => setConsent((v) => !v)}
+                    style={styles.line}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: consent }}
+                    accessibilityLabel="The people recorded agreed to this being shared"
+                  >
+                    {tick(consent, false)}
+                    <Text variant="footnote" style={styles.grow}>
+                      The people recorded, including the {words.teacher}, agreed to this being shared.
+                    </Text>
+                  </Pressable>
+                )}
+
+                {!courseId && (
+                  <View>
+                    <Text variant="footnote" color="text-muted">
+                      Send to
+                    </Text>
+                    {(targets?.length ?? 0) > 7 && <TextField label="Find a person or course" value={find} onChangeText={setFind} autoCorrect={false} />}
+                    {targets === null ? (
+                      noList ? (
+                        <>
+                          <Text color="danger">{`Your ${words.courses} and contacts didn’t load.`}</Text>
+                          <TextLink label="Try again" onPress={refresh} />
+                        </>
+                      ) : (
+                        <Text color="text-muted">{isOnline ? 'Loading…' : `Your ${words.courses} and contacts show here once you’ve been online.`}</Text>
+                      )
+                    ) : targets.length === 0 ? (
+                      <Text color="text-muted">{`Nobody on Zuri yet. Join a ${words.course} or add a contact, or use another app.`}</Text>
+                    ) : shown.length === 0 ? (
+                      <Text color="text-muted">No match.</Text>
+                    ) : (
+                      shown.map((t) => {
+                        const on = chosen.some((x) => targetKey(x) === targetKey(t));
+                        return (
+                          <Pressable
+                            key={targetKey(t)}
+                            onPress={() => toggle(t)}
+                            style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: on }}
+                            accessibilityLabel={t.label}
+                          >
+                            <Ionicons name={t.kind === 'course' ? 'school-outline' : 'person-outline'} size={size['icon-lg']} color={colors.text} />
+                            <Text style={styles.grow}>{t.label}</Text>
+                            {tick(on, true)}
+                          </Pressable>
+                        );
+                      })
+                    )}
+                  </View>
+                )}
+
+                <TextField label="Add a note (optional)" value={note} onChangeText={setNote} maxLength={2000} placeholder="e.g. For Thursday’s test" />
+                {!!error && (
+                  <Text variant="footnote" color="danger" accessibilityLiveRegion="polite">
+                    {reword(error, words)}
+                  </Text>
+                )}
+                {!courseId && allowed && canSendWithOtherApp(picked, kind) && <Row icon="share-outline" title="Send with another app" hint="WhatsApp, email and more" onPress={otherApp} />}
+              </>
             )}
           </>
         )}
@@ -339,7 +411,10 @@ export type { Source as ShareSource };
 const useStyles = makeStyles(({ space }) => ({
   scroll: { maxHeight: 460 },
   stack: { gap: space[3] },
-  consent: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 44 },
-  consentText: { flex: 1 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 52 },
+  grow: { flex: 1 },
+  pressed: { opacity: 0.7 },
+  done: { alignItems: 'center', gap: space[3], paddingVertical: space[4] },
+  center: { textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 }));

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { prepareRecorder, releaseMicrophone } from '@/services/recording/background';
 import { setRecordingBusy } from '@/services/recording/busy';
+import { clearDraft, freeMegabytes, saveDraft } from '@/services/recording/draft';
+import { finishAudio } from '@/services/recording/finish-audio';
 import { noteRecordingStarted } from '@/services/companion';
 import { useRouter, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
 import type { Href } from 'expo-router';
@@ -29,7 +31,7 @@ import { liveTranscriptionAvailable, useLiveTranscript } from '@/hooks/use-live-
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSchoolWords } from '@/context/school-words-context';
 import { capital } from '@/utils/school-words';
-import { BottomSheet, makeStyles, Text } from '@/theme';
+import { BottomSheet, haptics, makeStyles, Text } from '@/theme';
 
 /** Voice-optimised settings from AUDIO_PROCESSING_SPEC.md: 16 kHz mono AAC, 64 kbps. */
 const LECTURE_RECORDING: RecordingOptions = {
@@ -38,10 +40,18 @@ const LECTURE_RECORDING: RecordingOptions = {
   sampleRate: 16000,
   numberOfChannels: 1,
   bitRate: 64000,
+  // Not the cache: the phone may empty that when it runs low on space.
+  directory: 'document',
+  // Readable up to the last second even if the phone kills Zuri (utils/adts). iPhone keeps its usual file.
+  android: { extension: '.aac', outputFormat: 'aac_adts', audioEncoder: 'aac' },
   web: { mimeType: 'audio/webm', bitsPerSecond: 64000 },
 };
 
 const BAR_COUNT = 28;
+/** Below this a lecture may not fit on the phone (about 30 MB an hour, and room to finish the file). */
+const MIN_FREE_MB = 80;
+/** This long without a sound at all means the microphone is being kept from Zuri: a quiet room is never that quiet. */
+const UNHEARD_MS = 10_000;
 
 type Phase = 'checking' | 'needs-permission' | 'denied' | 'ready' | 'recording' | 'paused' | 'completed' | 'saving' | 'discarding' | 'error';
 
@@ -53,7 +63,7 @@ export default function LectureRecordingScreen() {
   // quick=1: the Record button. Starts at once; the course can be chosen now or later.
   const params = useLocalSearchParams<{ courseId?: string; courseCode?: string; courseTitle?: string; quick?: string }>();
   const quick = params.quick === '1';
-  const { state } = useAcademic();
+  const { state, updatePreferences } = useAcademic();
   const { role } = useSession();
   const lecturer = useLecturer();
   const isLecturer = role === 'lecturer';
@@ -63,10 +73,9 @@ export default function LectureRecordingScreen() {
   const timetable = isLecturer ? teachingTimetable(lecturer.courses) : state.timetable;
   const { saveRecording } = useLectures();
 
-  const { state: academicState } = useAcademic();
   const recordingOptions = useMemo<RecordingOptions>(
     () =>
-      academicState.preferences.recordingQuality === 'high'
+      state.preferences.recordingQuality === 'high'
         ? { ...LECTURE_RECORDING, sampleRate: 44100, bitRate: 128000, web: { mimeType: 'audio/webm', bitsPerSecond: 128000 } }
         : LECTURE_RECORDING,
     []
@@ -79,7 +88,9 @@ export default function LectureRecordingScreen() {
   // appears as the lecturer speaks); otherwise the plain audio recorder above. Speech recognition
   // stops when the phone locks, so "Record with the phone locked" (Settings) picks the recorder.
   const [canGoLive] = useState(() => liveTranscriptionAvailable());
-  const live = canGoLive && !academicState.preferences.recordLocked;
+  const live = canGoLive && !state.preferences.recordLocked;
+  // The Record button starts at once, except the very first time: then the student picks how to record.
+  const [asking, setAsking] = useState(() => canGoLive && state.preferences.recordLocked === undefined);
   /** The recorder is running in a way that survives a locked phone. */
   const [background, setBackground] = useState(false);
 
@@ -165,10 +176,16 @@ export default function LectureRecordingScreen() {
     })();
   }, []);
 
+  /** The microphone runs but only gives silence, e.g. during a phone call on Android. */
+  const [unheard, setUnheard] = useState(false);
+  const heardAt = useRef(0);
+
   // ── Meter → waveform ──
   useEffect(() => {
     if (phase !== 'recording' || live) return;
     const db = recState.metering;
+    if (typeof db !== 'number' || db > -115) heardAt.current = Date.now();
+    setUnheard(Date.now() - heardAt.current > UNHEARD_MS);
     // dB is roughly -60 (silence) … 0 (loud). Fall back to gentle motion if unavailable.
     const level =
       typeof db === 'number' ? Math.max(0.06, Math.min(1, (db + 60) / 60)) : 0.25 + Math.random() * 0.5;
@@ -230,7 +247,20 @@ export default function LectureRecordingScreen() {
     return () => clearTimeout(t);
   }, [silent, recorder]);
 
+  // Buzz when the microphone goes quiet on us: the student may be looking at the board.
+  const trouble = interrupted || unheard;
+  useEffect(() => {
+    if (trouble) haptics.warning();
+  }, [trouble]);
+
   const start = async () => {
+    setAsking(false);
+    const free = freeMegabytes();
+    if (free !== null && free < MIN_FREE_MB) {
+      setErrorMsg(`Your phone is almost full (${free} MB left), so the recording may not fit. Free up some space, then try again.`);
+      setPhase('error');
+      return;
+    }
     if (live) {
       try {
         const ok = await lt.start();
@@ -250,6 +280,7 @@ export default function LectureRecordingScreen() {
     try {
       setBackground(await prepareRecorder(recorder));
       recorder.record();
+      heardAt.current = Date.now();
       clock.current = { since: Date.now(), before: 0 };
       setPhase('recording');
     } catch (e) {
@@ -257,6 +288,17 @@ export default function LectureRecordingScreen() {
       setPhase('error');
     }
   };
+
+  // Write the recording down as it goes, so nothing is lost if the phone closes Zuri.
+  const partCount = lt.audioParts.length;
+  const wordCount = lt.segments.length;
+  useEffect(() => {
+    if (Platform.OS === 'web' || (phase !== 'recording' && phase !== 'paused' && phase !== 'completed')) return;
+    const about = { courseId: course?.id, courseCode, courseTitle };
+    if (live) saveDraft({ ...about, live: { segments: lt.segments, parts: lt.audioParts, seconds: lt.elapsed() } });
+    else if (phase === 'completed') saveDraft({ ...about, uri: recordingUri ?? undefined, seconds: finalSeconds });
+    else saveDraft({ ...about, uri: recorder.uri ?? undefined });
+  }, [phase, live, course?.id, wordCount, partCount, recordingUri]);
 
   // Recording a class answers "is it holding?".
   useEffect(() => {
@@ -266,7 +308,7 @@ export default function LectureRecordingScreen() {
   // Quick record: start as soon as the microphone is allowed.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (!quick || phase !== 'ready' || autoStarted.current) return;
+    if (!quick || asking || phase !== 'ready' || autoStarted.current) return;
     autoStarted.current = true;
     start();
   }, [quick, phase]);
@@ -312,6 +354,15 @@ export default function LectureRecordingScreen() {
       setRecordingUri(recorder.uri);
       setPhase('completed');
     } catch (e) {
+      if (recorder.uri?.endsWith('.aac')) {
+        // The recorder didn't close cleanly, but this kind of file is good up to the last moment.
+        console.warn('[recording] stopped with an error, keeping the file', e);
+        releaseMicrophone();
+        setFinalSeconds(seconds);
+        setRecordingUri(recorder.uri);
+        setPhase('completed');
+        return;
+      }
       setErrorMsg(e instanceof Error ? e.message : 'The recording could not be saved.');
       setPhase('error');
     } finally {
@@ -366,6 +417,7 @@ export default function LectureRecordingScreen() {
       console.warn('[recording] discard: could not stop cleanly', e);
     }
     deleteFiles(files);
+    await clearDraft();
     leave();
   };
 
@@ -384,7 +436,9 @@ export default function LectureRecordingScreen() {
     // Let the saving screen draw before the file work starts.
     await new Promise((r) => setTimeout(r, 60));
     try {
-      const segments = live && lt.interim ? [...lt.segments, { start: finalSeconds, end: finalSeconds, text: lt.interim }] : lt.segments;
+      const words = live && lt.interim ? [...lt.segments, { start: finalSeconds, end: finalSeconds, text: lt.interim }] : lt.segments;
+      const audio = live ? null : await finishAudio(recordingUri!);
+      if (audio && audio.uri !== recordingUri) setRecordingUri(audio.uri);
       const id = await saveRecording(
         live
           ? {
@@ -395,10 +449,12 @@ export default function LectureRecordingScreen() {
               recordingUri: lt.audioUris[0],
               extraAudioUris: lt.audioUris.slice(1),
               partStarts: lt.audioParts.map((p) => p.start),
-              liveTranscript: segments,
+              // Nothing heard live, but there is sound: Zuri writes it out from that.
+              liveTranscript: words.length || !lt.audioUris.length ? words : undefined,
             }
-          : { courseId: course?.id, courseCode, courseTitle, durationSeconds: finalSeconds, recordingUri: recordingUri! }
+          : { courseId: course?.id, courseCode, courseTitle, durationSeconds: finalSeconds, recordingUri: audio!.uri }
       );
+      await clearDraft();
       setSavedId(id);
     } catch (e) {
       console.warn('[recording] save failed', e);
@@ -435,13 +491,14 @@ export default function LectureRecordingScreen() {
     <View style={styles.container}>
       {(phase === 'needs-permission' || phase === 'denied') && <MicOff denied={phase === 'denied'} onAllow={requestPermission} onClose={close} />}
       {phase === 'error' && <RecordingFailed message={errorMsg} onRetry={() => (quick ? start() : setPhase('ready'))} onClose={close} />}
-      {phase === 'ready' && !quick && <ReadyToRecord code={courseCode} title={courseTitle} live={live} onStart={start} onClose={close} onCourse={pickCourse} />}
+      {phase === 'ready' && (!quick || asking) && <ReadyToRecord code={courseCode} title={courseTitle} live={live} onLive={canGoLive ? (on) => updatePreferences({ recordLocked: !on }) : undefined} onStart={start} onClose={close} onCourse={pickCourse} />}
       {(phase === 'recording' || phase === 'paused') && (
         <RecordingNow
           code={courseName}
           seconds={live ? liveSeconds : recState.durationMillis / 1000}
           paused={phase === 'paused' || interrupted}
           interrupted={interrupted}
+          unheard={unheard}
           background={background}
           levels={levels}
           live={live ? { text: lt.segments.slice(-40).map((x) => x.text).join(' '), interim: lt.interim, warning: lt.warning, missedSeconds: lt.missedSeconds } : undefined}

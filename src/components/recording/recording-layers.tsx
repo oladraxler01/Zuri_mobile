@@ -5,6 +5,7 @@ import { Layer, Mark, OneNumber, Row, Rows, Statement, TextLink } from '@/compon
 import type { CourseItem } from '@/context/academic-context';
 import { useSchoolWords } from '@/context/school-words-context';
 import { BottomSheet, Button, makeStyles, Text, useTheme } from '@/theme';
+import { Choices } from '@/components/ui/choices';
 import { formatClock, formatDuration } from '@/utils/time';
 
 /**
@@ -30,7 +31,24 @@ export function CourseSheet({ visible, courses, current, onPick, onClose }: { vi
   );
 }
 
-export function ReadyToRecord({ code, title, onStart, onClose, onCourse, live }: { code: string; title: string; onStart: () => void; onClose: () => void; onCourse?: () => void; live: boolean }) {
+export function ReadyToRecord({
+  code,
+  title,
+  onStart,
+  onClose,
+  onCourse,
+  live,
+  onLive,
+}: {
+  code: string;
+  title: string;
+  onStart: () => void;
+  onClose: () => void;
+  onCourse?: () => void;
+  live: boolean;
+  /** Missing when this phone can't write live text, so there is nothing to choose. */
+  onLive?: (on: boolean) => void;
+}) {
   const styles = useStyles();
   const { colors } = useTheme();
   const words = useSchoolWords();
@@ -58,6 +76,22 @@ export function ReadyToRecord({ code, title, onStart, onClose, onCourse, live }:
           </Text>
         )}
         {onCourse && <TextLink label={`Change ${words.course}`} onPress={onCourse} />}
+        {onLive && (
+          <>
+            <Choices
+              label="While it records, I want to"
+              options={[
+                { key: 'live', label: 'See live text' },
+                { key: 'locked', label: 'Lock my phone' },
+              ]}
+              value={live ? 'live' : 'locked'}
+              onChange={(k) => onLive(k === 'live')}
+            />
+            <Text variant="footnote" color="text-muted">
+              {live ? 'Keep Zuri open on your screen.' : 'You can lock it or use other apps. Zuri writes out the words after you finish.'}
+            </Text>
+          </>
+        )}
       </Layer>
       <BottomSheet visible={learn} onDismiss={() => setLearn(false)} title="How recording works" primary={{ label: 'Got it', onPress: () => setLearn(false) }}>
         <Text>{`Put your phone face up, near the ${words.teacher}${live ? ', and keep Zuri open. It keeps the screen on while it records' : ''}.`}</Text>
@@ -112,6 +146,8 @@ interface RecordingNowProps {
   paused: boolean;
   /** A call or another app took the microphone: shown as paused until the student resumes. */
   interrupted?: boolean;
+  /** The microphone only gives silence. */
+  unheard?: boolean;
   /** Recording carries on with the phone locked. */
   background?: boolean;
   levels: number[];
@@ -123,7 +159,7 @@ interface RecordingNowProps {
 }
 
 /** Recording: the time, the sound, and two buttons. Live text is one layer down. */
-export function RecordingNow({ code, seconds, paused, interrupted, background, levels, live, onPause, onFinish, onCourse }: RecordingNowProps) {
+export function RecordingNow({ code, seconds, paused, interrupted, unheard, background, levels, live, onPause, onFinish, onCourse }: RecordingNowProps) {
   const styles = useStyles();
   const words = useSchoolWords();
   const [reading, setReading] = useState(false);
@@ -132,6 +168,8 @@ export function RecordingNow({ code, seconds, paused, interrupted, background, l
     ? 'A call or another app stopped the microphone'
     : paused
       ? 'Nothing is being recorded'
+      : unheard
+        ? 'Zuri can’t hear anything. A call or another app may be using the microphone'
       : live?.missedSeconds
         ? `Zuri missed ${formatDuration(live.missedSeconds)} while it was in the background`
         : background

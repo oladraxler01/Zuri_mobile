@@ -9,6 +9,12 @@ import { Directory, Paths } from 'expo-file-system';
  * state straight back after the storage was cleared.
  */
 
+/** Saved lists of people, groups and shared things. (Other `zuri.` keys belong to the phone, or carry their own user id.) */
+const SHARED_KEYS = ['library', 'groups', 'shared', 'sharing', 'people', 'class-packs', 'ai-quota'].map((k) => `zuri.${k}.`);
+
+/** Saved data that belongs to the person using the app, not to the phone. */
+export const isPersonalKey = (key: string) => key.startsWith('lexi.') || SHARED_KEYS.some((k) => key.startsWith(k));
+
 type Listener = () => void;
 const listeners = new Set<Listener>();
 
@@ -34,12 +40,16 @@ export async function resetAllData(opts: { keepSignIn?: boolean } = {}): Promise
   }
   // Let stores re-render with empty state before wiping storage.
   await new Promise((r) => setTimeout(r, 50));
-  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('lexi.'));
+  const keys = (await AsyncStorage.getAllKeys()).filter(isPersonalKey);
   await AsyncStorage.multiRemove(keys);
   if (Platform.OS !== 'web') {
-    for (const name of ['lectures', 'materials']) {
+    const folders = [
+      ...['lectures', 'materials', 'Audio', 'ExpoAudio'].map((name) => [Paths.document, name] as const),
+      ...['shared', 'sending'].map((name) => [Paths.cache, name] as const),
+    ];
+    for (const [place, name] of folders) {
       try {
-        const dir = new Directory(Paths.document, name);
+        const dir = new Directory(place, name);
         if (dir.exists) dir.delete();
       } catch {
         // already gone
