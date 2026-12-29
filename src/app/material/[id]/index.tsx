@@ -17,6 +17,7 @@ import { useAcademic } from '@/context/academic-context';
 import { useMaterials } from '@/context/materials-context';
 import { useSchoolWords } from '@/context/school-words-context';
 import { summariseMaterial } from '@/services/ai-api';
+import { useOpened } from '@/services/home-memory';
 import { BottomSheet, Button, Text, TextField, useTheme } from '@/theme';
 import { MATERIAL_CATEGORIES, type Material } from '@/types/material';
 import { capital } from '@/utils/school-words';
@@ -36,6 +37,7 @@ export default function MaterialScreen() {
   const [busy, setBusy] = useState(false);
   const close = () => setSheet(null);
   const leave = () => leaveLayer('/materials');
+  useOpened('material', m?.id);
 
   if (!loaded) return <Layer leave="back" />;
   if (!m) return <MaterialGone />;

@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { Layer, leaveLayer, Statement } from '@/components/layers';
 import { useMaterials } from '@/context/materials-context';
+import { useOpened } from '@/services/home-memory';
 import { Button } from '@/theme';
 import type { Material, MaterialAnalysis } from '@/types/material';
 
@@ -13,6 +14,7 @@ export function withMaterial(Screen: React.ComponentType<{ material: ReadMateria
     const { id } = useLocalSearchParams<{ id: string }>();
     const { getMaterial, loaded } = useMaterials();
     const material = getMaterial(id);
+    useOpened('material', material?.id);
     if (!loaded) return <Layer leave="back" />;
     if (!material?.analysis) return <MaterialGone />;
     return <Screen material={material as ReadMaterial} />;

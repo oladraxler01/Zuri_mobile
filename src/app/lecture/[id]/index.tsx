@@ -14,6 +14,7 @@ import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { useSchoolWords } from '@/context/school-words-context';
 import { useSession } from '@/context/session-context';
+import { useOpened } from '@/services/home-memory';
 import { BottomSheet, Button, Text } from '@/theme';
 import { formatDueDate } from '@/utils/daily-recap';
 import { reword } from '@/utils/school-words';
@@ -34,6 +35,7 @@ export default function LectureScreen() {
   const lecture = getLecture(id);
   const [sheet, setSheet] = useSheet<'more' | 'summary' | 'todos' | 'course' | 'share' | 'delete'>();
   const close = () => setSheet(null);
+  useOpened('lecture', lecture?.id);
 
   if (!loaded) return <Layer leave="back" />;
   if (!lecture) return <LectureGone />;
