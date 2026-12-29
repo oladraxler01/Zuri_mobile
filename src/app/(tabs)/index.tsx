@@ -7,6 +7,7 @@ import { useFeed } from '@/context/feed-context';
 import { useHistory } from '@/hooks/use-history';
 import { useHomeData } from '@/hooks/use-home-data';
 import { useFlag } from '@/services/feature-flags';
+import { voiceAvailable } from '@/services/voice/native';
 import { toggleShortcut, useHomeMemory } from '@/services/home-memory';
 import { greetingFor } from '@/utils/home-bento';
 import { openMeeting } from '@/utils/meeting-link';
@@ -17,6 +18,7 @@ export default function HomeScreen() {
   const { state } = useAcademic();
   const { unread } = useFeed();
   const classPacks = useFlag('class_packs');
+  const voiceOn = useFlag('voice_chat_v1') && voiceAvailable();
   const { data, now, firstName, lectureCount, ready } = useHomeData();
   const { shortcuts: picked } = useHomeMemory();
   const history = useHistory();
@@ -42,7 +44,8 @@ export default function HomeScreen() {
           { id: 'timetable', icon: 'calendar-outline', label: 'Timetable', name: 'Your timetable', onPress: () => go('/timetable') },
           { id: 'lectures', icon: 'mic-outline', label: 'Lectures', name: 'Your lectures', onPress: () => go('/lectures') },
           { id: 'files', icon: 'document-text-outline', label: 'Files', name: 'Your files', onPress: () => go('/materials') },
-          { id: 'questions', icon: 'chatbubbles-outline', label: 'Questions', name: 'Past questions to Zuri', onPress: () => go('/ask-history') },
+          { id: 'questions', icon: 'chatbubbles-outline', label: 'Chats', name: 'Chat history', onPress: () => go('/ask', { history: '1' }) },
+          ...(voiceOn ? [{ id: 'talk' as const, icon: 'headset-outline' as const, label: 'Talk', name: 'Talk to Zuri, hands-free', onPress: () => go('/voice') }] : []),
           { id: 'deadline', icon: 'alarm-outline', label: 'Deadline', name: 'Add a deadline', onPress: () => go('/assessment/edit') },
           { id: 'progress', icon: 'stats-chart-outline', label: 'Progress', name: 'Your progress', onPress: () => go('/you/progress') },
         ],

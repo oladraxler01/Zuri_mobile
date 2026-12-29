@@ -1,3 +1,50 @@
+# Chat checklist: 30 things a chat app should do (29 Dec 2026)
+
+Scores: 2 works well, 1 partly, 0 missing. Checked in the code, by automated tests and in a browser preview; dictation and hands-free still need a try on a real phone.
+
+**Before: 27 of 60. Now: 56 of 60.**
+
+| # | Check | Before | Now | Notes |
+|---|---|---|---|---|
+| 1 | Opens on a new chat, ready to type | 2 | 2 |  |
+| 2 | New chat is one tap away | 1 | 2 | In the side panel and at the top of a chat |
+| 3 | Old chats without leaving the chat | 0 | 2 | Side panel; it was a separate screen |
+| 4 | Chat history has a clear name | 0 | 2 | Was "Past questions", which means exam papers to students |
+| 5 | Chats grouped by date | 0 | 2 | Today, Yesterday, Last 7 days, Older |
+| 6 | Search old chats | 2 | 2 | Titles and messages |
+| 7 | Rename a chat | 0 | 2 |  |
+| 8 | Delete a chat, with a check first | 1 | 2 | Deleted at once before |
+| 9 | Save important chats | 2 | 2 |  |
+| 10 | Going back returns to the same chat | 0 | 2 | Voice used to leave you in a new chat |
+| 11 | Speak instead of typing, in the message box | 0 | 2 | Was a separate screen; nothing is sent until Send |
+| 12 | Hands-free talking kept separate | 0 | 2 | Its own row on a new chat, and a Home shortcut |
+| 13 | No repeated chats | 0 | 2 | Tapping the same "Explain" again opens the answer you have; old repeats can be cleared |
+| 14 | Try again doesn't double the question | 0 | 2 |  |
+| 15 | Unsent text is kept | 0 | 1 | Kept until the app is fully closed |
+| 16 | Answers appear as they're written | 2 | 2 | Course study partner answers still arrive whole |
+| 17 | Stop an answer | 1 | 2 | Now also works with the course study partner |
+| 18 | Clear errors with Try again | 2 | 2 |  |
+| 19 | Works out you're offline, and keeps your question | 2 | 2 |  |
+| 20 | Copy in one tap | 1 | 2 | Was inside the share sheet |
+| 21 | Share an answer | 2 | 2 | Plain text now, without formatting marks |
+| 22 | Edit a question and ask again | 0 | 2 | Tap the question. Adds a new turn; the old one stays |
+| 23 | Follow-up suggestions | 1 | 1 | Three fixed ones, not written for the answer |
+| 24 | Ideas on an empty chat | 0 | 2 | From their latest lecture and timetable |
+| 25 | Shows and changes what Zuri is using | 1 | 2 | Files and projects can be switched off now |
+| 26 | Sources you can open | 2 | 2 |  |
+| 27 | Maths, tables and code read well | 2 | 2 |  |
+| 28 | Report a bad answer | 2 | 2 |  |
+| 29 | Screen readers, large text, dark mode | 1 | 2 | The answer was read out again on every word |
+| 30 | Attach a photo or file to a question | 0 | 0 | Not built. Files are uploaded first, then asked about |
+
+## Next
+
+1. Attach a photo or file to a question (needs server work).
+2. Follow-ups written for the answer.
+3. Keep unsent text after the app is closed.
+
+---
+
 # Ask Zuri chat: audit and redesign (11 Dec 2026)
 
 Ask Zuri (`src/app/ask.tsx`) is the one chat in the app: every "Ask" button, the round Zuri button and `/assistant` open it. It felt dated next to today's leading AI chat apps. This file lists what was wrong, what the best apps do, and what changed.

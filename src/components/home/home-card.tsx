@@ -30,7 +30,7 @@ export interface HomeCardProps {
 
 const BAR = 28;
 
-/** The week at a glance, three shortcuts the student chose, and what they opened last. */
+/** The week at a glance, up to seven shortcuts the student chose, and what they opened last. */
 export function HomeCard({ week, shortcuts, picked, onPick, lastOpened, onWeek, onHistory }: HomeCardProps) {
   const styles = useStyles();
   const { colors, size } = useTheme();
@@ -42,9 +42,12 @@ export function HomeCard({ week, shortcuts, picked, onPick, lastOpened, onWeek, 
   return (
     <>
       <View style={styles.card}>
-        <Pressable onPress={onWeek} accessibilityRole="button" accessibilityLabel={`Your week, ${studied}`} style={({ pressed }) => [styles.line, pressed && styles.pressed]}>
+        <Pressable onPress={onWeek} accessibilityRole="button" accessibilityLabel={`Your week, ${studied}`} accessibilityHint="Opens your whole week" style={({ pressed }) => [styles.line, pressed && styles.pressed]}>
           <View style={styles.words}>
-            <Text variant="headline">Your week</Text>
+            <View style={styles.title}>
+              <Text variant="headline">Your week</Text>
+              <Ionicons name="chevron-forward" size={size['icon-sm']} color={colors['text-muted']} />
+            </View>
             <Text variant="footnote" color="text-muted">
               {studied}
             </Text>
@@ -129,13 +132,15 @@ function Tile({ icon, label, accessibilityLabel, onPress, quiet }: { icon: IconN
 const useStyles = makeStyles((t) => ({
   card: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingHorizontal: t.space[4], paddingVertical: t.space[2] },
   line: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size['touch-target'], paddingVertical: t.space[2] },
+  title: { flexDirection: 'row', alignItems: 'center', gap: t.space[1] },
   words: { flex: 1, minWidth: 0 },
   days: { flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2] },
   day: { alignItems: 'center', gap: 2, minWidth: 12 },
   bar: { width: 6, borderRadius: t.radius.full, backgroundColor: t.colors.border },
   barOn: { backgroundColor: t.colors.accent },
-  shortcuts: { flexDirection: 'row', gap: t.space[2], paddingVertical: t.space[2] },
-  tile: { flex: 1, minWidth: 0, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: t.space[1] },
+  // Four across, like the quick actions and the phone grid; a second row starts under the first.
+  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space[2], paddingVertical: t.space[2] },
+  tile: { width: '25%', minWidth: 0, minHeight: 60, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: t.space[1] },
   last: { flex: 1, minWidth: 0, textAlign: 'right' },
   pressed: { opacity: 0.6 },
 }));

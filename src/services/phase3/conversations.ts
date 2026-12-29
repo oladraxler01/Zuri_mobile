@@ -67,7 +67,7 @@ export function toImportShape(c: Conversation) {
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
     // The import takes the phone's roles (user | zuri).
-    messages: c.messages.filter((m) => m.text?.trim()).map((m) => ({ ...toServerMessage(m), role: m.role })),
+    messages: c.messages.filter((m) => m.text?.trim() && !m.failed).map((m) => ({ ...toServerMessage(m), role: m.role })),
   };
 }
 
@@ -75,7 +75,7 @@ function fromServer(row: ServerConversation, prev: Conversation | undefined, mes
   return {
     id: row.client_id ?? row.id,
     title: row.title || prev?.title || 'Conversation',
-    scope: row.scope ?? prev?.scope ?? {},
+    scope: { ...(row.scope ?? prev?.scope ?? {}), ...(prev?.scope.lectureId ? { lectureId: prev.scope.lectureId } : {}) },
     messages: messages ?? prev?.messages ?? [],
     createdAt: row.created_at ?? prev?.createdAt,
     updatedAt: row.last_message_at ?? row.updated_at,
@@ -210,7 +210,7 @@ export function createConversationsAdapter(store: Store<Conversation[]>): AreaAd
       }
       c = find(id);
       if (!c) return;
-      const unsynced = c.messages.map((m, i) => ({ m, i })).filter(({ m }) => !m.synced);
+      const unsynced = c.messages.map((m, i) => ({ m, i })).filter(({ m }) => !m.synced && !m.failed); // an error message is not an answer
       const empty = unsynced.filter(({ m }) => !m.text?.trim()).map(({ i }) => i);
       const toSend = unsynced.filter(({ m }) => m.text?.trim());
       for (let k = 0; k < toSend.length; k += 100) {

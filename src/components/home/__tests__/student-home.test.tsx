@@ -89,7 +89,7 @@ it('has a small way in to the class, only where class packs are on', async () =>
   expect(myClass).toHaveBeenCalled();
 });
 
-it('has one card: the week, three shortcuts with the latest course, and History', async () => {
+it('has one card: the week, the chosen shortcuts with the latest course, and History', async () => {
   const a = actions();
   const c = card();
   await render(<StudentHome card={c} data={data} greeting="Morning, Ada" unread={0} actions={a} />);

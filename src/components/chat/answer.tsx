@@ -1,14 +1,16 @@
-import React from 'react';
-import { Share, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, Share, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import { Row, Rows, TextLink, type IconName } from '@/components/layers';
 import { useSheet } from '@/components/layers/use-sheet';
-import { BottomSheet, Text, makeStyles, useTheme } from '@/theme';
+import { BottomSheet, haptics, Text, makeStyles, useTheme } from '@/theme';
 import { MarkdownText } from '@/components/markdown-text';
 import { PartnerWidget } from '@/components/partner-widget';
 import { ReportAnswer } from '@/components/report-answer';
 import type { ChatMessage } from '@/context/conversations-context';
+import { answerAsText } from '@/utils/chat-history';
 import type { SourceHit } from '@/utils/source-search';
 
 /** Opens a cited source at the right spot (lecture second, material passages, paper). */
@@ -22,14 +24,51 @@ export function openSource(hit: SourceHit) {
   }
 }
 
-/** The student's question: a bubble on the right. */
-export function QuestionBubble({ text }: { text: string }) {
+/** Copies, and says so for two seconds. */
+function CopyLink({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = () =>
+    Clipboard.setStringAsync(text).then(
+      () => {
+        haptics.light();
+        setCopied(true);
+      },
+      () => {},
+    );
+  return <TextLink tone="text-muted" label={copied ? 'Copied' : label} onPress={copy} />;
+}
+
+/** The student's question: a bubble on the right. Tapping it offers to copy it, or to change it and ask again. */
+export function QuestionBubble({ text, onEdit }: { text: string; onEdit?: () => void }) {
   const styles = useStyles();
+  const [open, setOpen] = useState(false);
   return (
-    <View style={styles.question}>
-      <Text variant="body" color="on-primary" selectable>
-        {text}
-      </Text>
+    <View style={styles.asked}>
+      <Pressable style={styles.question} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel={`You asked: ${text}`} accessibilityHint="Copy or edit it" accessibilityState={{ expanded: open }}>
+        <Text variant="body" color="on-primary">
+          {text}
+        </Text>
+      </Pressable>
+      {open && (
+        <View style={styles.actions}>
+          <CopyLink text={text} />
+          {onEdit && (
+            <TextLink
+              tone="text-muted"
+              label="Edit and ask again"
+              onPress={() => {
+                setOpen(false);
+                onEdit();
+              }}
+            />
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -94,6 +133,7 @@ export function AnswerBlock({
           {sources.length > 0 && <TextLink label="Where this came from" onPress={() => setSheet('sources')} />}
           {msg.failed && /sign in/i.test(msg.text) && <TextLink label="Sign in" onPress={() => router.push('/onboarding/sign-in' as Href)} />}
           {onRetry && <TextLink label="Try again" onPress={onRetry} />}
+          {!msg.failed && !!msg.text && <CopyLink text={answerAsText(msg.text)} />}
           {!msg.failed && <TextLink tone="text-muted" label="More" onPress={() => setSheet('more')} />}
         </View>
       )}
@@ -128,7 +168,7 @@ export function AnswerBlock({
               }}
             />
           ))}
-          <Row icon="share-outline" title="Share" accessibilityLabel="Share or copy this answer" onPress={() => Share.share({ message: msg.text }).catch(() => {})} />
+          <Row icon="share-outline" title="Share" accessibilityLabel="Share this answer" onPress={() => Share.share({ message: answerAsText(msg.text) }).catch(() => {})} />
         </Rows>
         <ReportAnswer text={msg.text} surface="chat" />
         <Text variant="footnote" color="text-muted">
@@ -140,8 +180,8 @@ export function AnswerBlock({
 }
 
 const useStyles = makeStyles((t) => ({
+  asked: { alignItems: 'flex-end' },
   question: {
-    alignSelf: 'flex-end',
     maxWidth: '85%',
     backgroundColor: t.colors.primary,
     borderRadius: t.radius.lg,

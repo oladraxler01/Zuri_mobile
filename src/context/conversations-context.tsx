@@ -17,7 +17,7 @@ export interface ChatMessage {
   citations?: string[];
   /** true once the server has this message (Phase 3 sync) */
   synced?: boolean;
-  /** Phone only: the answer failed (shows "Try again"). Not sent to the server. */
+  /** Phone only: the answer failed (shows "Try again"), or it's the question it failed on. Not sent to the server. */
   failed?: boolean;
   /** Phone only: the student stopped this answer part-way. */
   stopped?: boolean;
@@ -30,7 +30,7 @@ export interface Conversation {
    * mode 'notes': only the student's lectures and documents. 'everything' (or unset, older chats):
    * notes plus their classes, tests, recordings and research projects, and general knowledge.
    */
-  scope: { courseId?: string; materialId?: string; projectId?: string; mode?: 'notes' | 'everything' };
+  scope: { courseId?: string; materialId?: string; projectId?: string; /** Phone only: the server doesn't keep it. */ lectureId?: string; mode?: 'notes' | 'everything' };
   messages: ChatMessage[];
   createdAt: string;
   updatedAt: string;
@@ -48,7 +48,8 @@ interface ConversationsContextType {
   newId: () => string;
   /** create a conversation with its first messages; returns its id */
   start: (scope: Conversation['scope'], messages: ChatMessage[], id?: string) => string;
-  append: (id: string, messages: ChatMessage[]) => void;
+  /** Adds messages. A question that failed just before (never sent) makes room: it was asked again. */
+  append: (id: string, messages: ChatMessage[], again?: boolean) => void;
   /** The AI chat saved this conversation on the server: remember its server id. */
   noteServerId: (id: string, serverId: string) => void;
   toggleSaved: (id: string) => void;
@@ -113,8 +114,9 @@ export function ConversationsProvider({ children }: { children: React.ReactNode 
       queue(id);
       return id;
     },
-    append: (id, messages) => {
-      setList((x) => x.map((c) => (c.id === id ? { ...c, messages: [...c.messages, ...messages], updatedAt: now() } : c)));
+    append: (id, messages, again) => {
+      const kept = (old: ChatMessage[]) => (again && old.at(-1)?.failed && old.at(-2)?.failed && old.at(-2)?.role === 'user' ? old.slice(0, -2) : old);
+      setList((x) => x.map((c) => (c.id === id ? { ...c, messages: [...kept(c.messages), ...messages], updatedAt: now() } : c)));
       queue(id);
     },
     noteServerId: (id, serverId) => setList((x) => x.map((c) => (c.id === id && !c.serverId ? { ...c, serverId } : c))),

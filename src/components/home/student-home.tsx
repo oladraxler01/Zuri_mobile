@@ -102,7 +102,9 @@ export function StudentHome({
               <Row icon={due.icon} title={due.title} hint={due.when} hintTone={due.days < 0 ? 'danger' : 'text-muted'} onPress={() => a.openDue(due.id)} />
             </Rows>
           )}
-          <HomeCard {...card} week={data.week} onWeek={a.openWeek} onHistory={a.openHistory} />
+          <View style={(!wide || due) && styles.apart}>
+            <HomeCard {...card} week={data.week} onWeek={a.openWeek} onHistory={a.openHistory} />
+          </View>
         </View>
       </View>
       {notice}
@@ -145,6 +147,8 @@ export function StudentHomeSkeleton() {
 
 const useStyles = makeStyles((t) => ({
   stack: { gap: t.space[4] },
+  /** Room above the card, so it reads as its own block. */
+  apart: { marginTop: t.space[4] },
   columns: { flexDirection: 'row', gap: t.space[8], alignItems: 'flex-start' },
   column: { flex: 1, minWidth: 0 },
   panel: { backgroundColor: t.colors['surface-inverse'], borderRadius: t.radius.lg, padding: t.space[5], gap: t.space[1] },
