@@ -111,10 +111,11 @@ describe('a link', () => {
     expect(await screen.findByText('Added')).toBeTruthy();
   });
 
-  it('opens the bubble they already have', async () => {
-    link = { ...link, joined: true };
+  it('opens the bubble they made, with nothing to report', async () => {
+    link = { ...link, joined: true, owner_id: 'u1' };
     await render(<BubbleLinkScreen />);
     await fireEvent.press(await screen.findByText('See it'));
+    expect(screen.queryByText('Report this bubble')).toBeNull();
     expect(router.replace).toHaveBeenCalledWith({ pathname: '/class/[id]', params: { id: 'cp1' } });
   });
 

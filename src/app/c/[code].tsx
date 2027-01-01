@@ -116,7 +116,7 @@ export default function BubbleLinkScreen() {
           })}
         </Rows>
         {!!error && <Text color="danger">{error}</Text>}
-        {signedIn && <TextLink tone="text-muted" label="Report this bubble" onPress={() => setReporting(true)} />}
+        {signedIn && !(pack && 'owner_id' in pack && pack.owner_id === user.id) && <TextLink tone="text-muted" label="Report this bubble" onPress={() => setReporting(true)} />}
       </Layer>
       <ReportSheet visible={reporting} title="Report this bubble" onClose={() => setReporting(false)} send={(why) => reportBubble(code, why)} />
     </>
