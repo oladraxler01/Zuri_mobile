@@ -18,10 +18,10 @@ const go = (href: string, params?: Record<string, string>) => router.push((param
 export default function HomeScreen() {
   const { state } = useAcademic();
   const { unread } = useFeed();
-  const classPacks = useFlag('class_packs');
+  const bubbles = useFlag('class_packs');
   const voiceOn = useFlag('voice_chat_v1') && voiceAvailable();
   const { data, now, firstName, lectureCount, ready } = useHomeData();
-  const { shortcuts: picked } = useHomeMemory();
+  const { actions: picked } = useHomeMemory();
   const history = useHistory();
   useHomeOffer(ready, !!lectureCount || !!state.timetable.length || !!data.due.length);
   if (!ready) return <StudentHomeSkeleton />;
@@ -39,27 +39,28 @@ export default function HomeScreen() {
       card={{
         picked,
         onPick: toggleShortcut,
-        lastOpened: history[0]?.title,
         shortcuts: [
+          { id: 'ask', icon: 'sparkles-outline', label: 'Ask', name: 'Ask Zuri', onPress: () => go('/ask') },
+          { id: 'upload', icon: 'cloud-upload-outline', label: 'Upload', name: 'Upload a file', onPress: () => go('/material/new') },
+          { id: 'practise', icon: 'flash-outline', label: 'Practise', name: 'Practise', onPress: () => go('/study') },
+          ...(bubbles ? [{ id: 'bubbles' as const, icon: 'color-filter-outline' as const, label: 'Bubbles', name: 'Your bubbles', onPress: () => go('/class') }] : []),
+          { id: 'timetable', icon: 'calendar-outline', label: 'Timetable', name: 'Your timetable', onPress: () => go('/timetable') },
           { id: 'course', icon: 'school-outline', label: course?.code ?? 'Courses', name: 'Your latest course', onPress: () => go(course ? `/course/${course.id}` : '/(tabs)/explore') },
           { id: 'research', icon: 'book-outline', label: 'Research', name: 'Research', onPress: () => go('/research') },
-          { id: 'timetable', icon: 'calendar-outline', label: 'Timetable', name: 'Your timetable', onPress: () => go('/timetable') },
           { id: 'lectures', icon: 'mic-outline', label: 'Lectures', name: 'Your lectures', onPress: () => go('/lectures') },
           { id: 'files', icon: 'document-text-outline', label: 'Files', name: 'Your files', onPress: () => go('/materials') },
           { id: 'questions', icon: 'chatbubbles-outline', label: 'Chats', name: 'Chat history', onPress: () => go('/ask', { history: '1' }) },
           ...(voiceOn ? [{ id: 'talk' as const, icon: 'headset-outline' as const, label: 'Talk', name: 'Talk to Zuri, hands-free', onPress: () => go('/voice') }] : []),
           { id: 'deadline', icon: 'alarm-outline', label: 'Deadline', name: 'Add a deadline', onPress: () => go('/assessment/edit') },
           { id: 'progress', icon: 'stats-chart-outline', label: 'Progress', name: 'Your progress', onPress: () => go('/you/progress') },
+          { id: 'history', icon: 'time-outline', label: 'History', name: 'What you opened last', onPress: () => go('/history') },
         ],
       }}
       notice={<PlanMessageCard />}
       actions={{
         record: () => go('/lecture-recording', { quick: '1' }),
-        ask: () => go('/ask'),
-        upload: () => go('/material/new'),
-        practise: () => go('/study'),
         search: () => go('/search'),
-        myClass: classPacks ? () => go('/class') : undefined,
+        links: bubbles ? { open: (href) => go(href), make: () => go('/class') } : undefined,
         notifications: () => go('/notifications'),
         startClass: (courseId) => {
           const c = state.courses.find((x) => x.id === courseId);
@@ -70,7 +71,6 @@ export default function HomeScreen() {
         addTimetable: () => go('/onboarding/student-timetable'),
         openDue: (id) => go(`/assessment/${id}`),
         openWeek: () => go('/week'),
-        openHistory: () => go('/history'),
       }}
     />
   );

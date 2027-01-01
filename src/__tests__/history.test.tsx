@@ -49,17 +49,15 @@ it('says what will be here, and can be cleared', async () => {
   expect(screen.getByText('The lectures, files and courses you open will be here.')).toBeTruthy();
 });
 
-it('keeps seven shortcuts, the newest pick replacing the oldest, and forgets them with the account', async () => {
+it('keeps four quick actions, the newest pick replacing the oldest, and forgets them with the account', async () => {
   const { result } = await renderHook(() => useHomeMemory());
-  expect(result.current.shortcuts).toEqual(['research', 'timetable', 'course']);
-  for (const id of ['files', 'lectures', 'questions', 'deadline'] as const) await act(() => toggleShortcut(id));
-  expect(result.current.shortcuts).toHaveLength(7);
-  await act(() => toggleShortcut('progress'));
-  expect(result.current.shortcuts).toEqual(['timetable', 'course', 'files', 'lectures', 'questions', 'deadline', 'progress']);
-  await act(() => toggleShortcut('course'));
-  expect(result.current.shortcuts).toHaveLength(6);
+  expect(result.current.actions).toEqual(['ask', 'upload', 'practise', 'bubbles']);
+  await act(() => toggleShortcut('files'));
+  expect(result.current.actions).toEqual(['upload', 'practise', 'bubbles', 'files']);
+  await act(() => toggleShortcut('practise'));
+  expect(result.current.actions).toEqual(['upload', 'bubbles', 'files']);
   await act(() => noteOpened('lecture', 'l1'));
   await act(() => resetAllData());
-  expect(result.current).toEqual({ opened: [], shortcuts: ['research', 'timetable', 'course'] });
+  expect(result.current).toEqual({ opened: [], actions: ['ask', 'upload', 'practise', 'bubbles'] });
   expect(await saved()).toBeNull();
 });

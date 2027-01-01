@@ -4,7 +4,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import { ForestLayer, haptics, makeStyles, Text, useTheme } from '@/theme';
+import { ForestLayer, makeStyles, Text, useTheme } from '@/theme';
 import { LAYER_WIDTH, useGrid } from './use-grid';
 
 /**
@@ -130,7 +130,7 @@ function LayerBody({
           {children}
         </View>
       </KeyboardAwareScrollView>
-      {footer ? <View style={[styles.footer, column]}>{footer}</View> : null}
+      {footer ? <View style={[styles.footer, !bottomEdge && styles.aboveNav, column]}>{footer}</View> : null}
     </SafeAreaView>
   );
 }
@@ -235,35 +235,6 @@ export function Row({ icon, title, hint, hintTone = 'text-muted', onPress, trail
   );
 }
 
-/** Four at most, always the first thing on Home. */
-export function QuickActions({ items }: { items: { icon: IconName; label: string; onPress: () => void }[] }) {
-  const styles = useStyles();
-  const { colors, size } = useTheme();
-  return (
-    <View style={styles.quick}>
-      {items.map((q) => (
-        <Pressable
-          key={q.label}
-          onPress={() => {
-            haptics.light();
-            q.onPress();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={q.label}
-          style={({ pressed }) => [styles.quickItem, pressed && styles.pressed]}
-        >
-          <View style={styles.quickIcon}>
-            <Ionicons name={q.icon} size={size['icon-lg']} color={colors['on-tint']} />
-          </View>
-          <Text variant="caption" oneLine>
-            {q.label}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 /** A quiet way to the next layer: "Learn more", "See your week". */
 export function TextLink({ label, onPress, tone = 'accent-text', center }: { label: string; onPress: () => void; tone?: 'accent-text' | 'text-muted' | 'danger'; center?: boolean }) {
   const styles = useStyles();
@@ -342,6 +313,8 @@ const useStyles = makeStyles((t) => ({
   scrollFocus: { justifyContent: 'center' },
   body: { gap: t.space[4], paddingTop: t.space[4], paddingBottom: t.space[8] },
   footer: { gap: t.space[2], paddingTop: t.space[2], paddingBottom: t.space[4] },
+  // Clear of the fade above the navigation.
+  aboveNav: { paddingBottom: t.space[6] },
   titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: t.size['touch-target'] },
   row: {
     flexDirection: 'row',
@@ -354,9 +327,6 @@ const useStyles = makeStyles((t) => ({
   },
   rowWords: { flex: 1, minWidth: 0, gap: 2 },
   pressed: { opacity: 0.6 },
-  quick: { flexDirection: 'row', gap: t.space[2], maxWidth: 480 },
-  quickItem: { flex: 1, minWidth: 0, alignItems: 'center', gap: t.space[2] },
-  quickIcon: { width: 60, height: 60, borderRadius: t.radius.full, backgroundColor: t.colors.tint, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
   link: { minHeight: t.size['touch-target'], justifyContent: 'center', alignSelf: 'flex-start' },
   linkCenter: { alignSelf: 'center', paddingHorizontal: t.space[4] },

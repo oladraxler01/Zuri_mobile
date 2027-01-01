@@ -1,7 +1,7 @@
 /** "Courses" dropped its last letter onto a second line on narrow phones. Tab and icon labels must stay on one. */
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
-import { QuickActions } from '@/components/layers';
+import { HomeCard } from '@/components/home/home-card';
 import { StudentNav } from '@/components/student-nav';
 import { ZuriBottomTabBar } from '@/components/zuri-bottom-tab-bar';
 
@@ -29,6 +29,6 @@ it.each([['student bar', StudentNav], ['other bar', ZuriBottomTabBar]] as const)
 });
 
 it('quick actions', async () => {
-  await render(<QuickActions items={[{ icon: 'flash-outline', label: 'Practise', onPress: jest.fn() }]} />);
+  await render(<HomeCard week={{ minutes: 0, streak: 0, goalMinutes: 0, days: [] }} shortcuts={[{ id: 'practise', icon: 'flash-outline', label: 'Practise', name: 'Practise', onPress: jest.fn() }]} picked={['practise']} onPick={jest.fn()} onWeek={jest.fn()} />);
   staysOnOneLine('Practise');
 });
