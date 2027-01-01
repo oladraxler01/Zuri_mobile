@@ -225,10 +225,10 @@ describe('a new student goes straight in', () => {
     return opened;
   };
 
-  it('to Home, set up on the server, with the tutorial waiting', async () => {
+  it('to Home, set up on the server, and no tutorial opens by itself', async () => {
     expect(await after(user({ onboarded_at: null }))).toBe(true);
     expect(mockSession.completeOnboarding).toHaveBeenCalledWith('student');
-    expect(mockTutorial).toHaveBeenCalledWith('u1');
+    expect(mockTutorial).not.toHaveBeenCalled(); // the guide on Home does this now
     expect(mockRouter.replace.mock.calls).toEqual([['/(tabs)']]);
   });
 

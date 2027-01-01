@@ -10,6 +10,7 @@ import { sameParams } from '@/utils/same-params';
 import { SessionProvider, useSession } from '@/context/session-context';
 import { LecturesProvider } from '@/context/lectures-context';
 import { NetworkProvider } from '@/context/network-context';
+import { BubbleSendSync } from '@/components/bubbles/bubble-send-sync';
 import { ShareQueueSync } from '@/components/sharing/share-queue-sync';
 import { MaterialsProvider } from '@/context/materials-context';
 import { PlannerProvider } from '@/context/planner-context';
@@ -121,6 +122,7 @@ function AppShell() {
   return (
     <View style={[styles.root, { backgroundColor: colors.surface }]}>
       <ShareQueueSync />
+      <BubbleSendSync />
       <Stack
         screenLayout={({ children }) => (mustUpdate ? <UpdateRequiredScreen /> : studentOnly === 'open' ? <>{children}</> : <StudentOnlyScreen checking={studentOnly === 'checking'} />)}
         screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.surface } }}

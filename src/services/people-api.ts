@@ -1,5 +1,6 @@
 import { apiRequest } from '@/services/api-client';
 import { schoolWords } from '@/utils/school-words';
+import { loadJSON, removeKey, saveJSON } from '@/utils/storage';
 
 /**
  * People and contacts (backend course groups part 1, migration 055).
@@ -121,4 +122,19 @@ export function inviteMessage(code: string, kind: 'contact' | 'course' = 'contac
   return kind === 'course'
     ? `Join ${courseCode ?? `my ${words.course}`} on Zuri Learn: open leximobile://i/${code} or enter code ${code} in Join a ${words.course}.`
     : `Add me on Zuri Learn: open leximobile://i/${code} or enter code ${code} in People.`;
+}
+
+// ─── An invite opened before signing in ────────────────────────────
+
+const INVITE_KEY = 'zuri.invite-link.v1';
+const KEEP_MS = 7 * 24 * 60 * 60_000;
+
+export const rememberInviteLink = (code: string) => saveJSON(INVITE_KEY, { code, at: Date.now() });
+
+/** The invite to answer now that they're signed in, once. */
+export async function takeInviteLink(): Promise<string | null> {
+  const kept = await loadJSON<{ code: string; at: number }>(INVITE_KEY).catch(() => null);
+  if (!kept?.code) return null;
+  removeKey(INVITE_KEY);
+  return Date.now() - kept.at < KEEP_MS ? kept.code : null;
 }

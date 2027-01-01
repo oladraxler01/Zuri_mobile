@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { guideTarget, type Measurable } from '@/components/guide/guide-store';
 import type { IconName } from '@/components/layers';
 import { SHORTCUTS_SHOWN, type ShortcutId } from '@/services/home-memory';
 import { BottomSheet, haptics, makeStyles, Text, useTheme } from '@/theme';
@@ -63,7 +64,7 @@ export function HomeCard({ week, shortcuts, picked, onPick, onWeek }: HomeCardPr
 
         <View style={styles.shortcuts}>
           {shown.map((s) => (
-            <Tile key={s.id} icon={s.icon} label={s.label} onPress={s.onPress} />
+            <Tile key={s.id} id={s.id} icon={s.icon} label={s.label} onPress={s.onPress} />
           ))}
         </View>
 
@@ -86,11 +87,22 @@ export function HomeCard({ week, shortcuts, picked, onPick, onWeek }: HomeCardPr
   );
 }
 
-function Tile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function Tile({ id, icon, label, onPress }: { id: string; icon: IconName; label: string; onPress: () => void }) {
   const styles = useStyles();
   const { colors, size } = useTheme();
+  const ref = useRef<Measurable>(null);
+  const latest = useRef(onPress);
+  useEffect(() => {
+    latest.current = onPress;
+  });
+  // Where the guide finds it.
+  useEffect(() => {
+    if (ref.current) guideTarget(id, { view: ref.current, press: () => latest.current() });
+    return () => guideTarget(id, null);
+  }, [id]);
   return (
     <Pressable
+      ref={ref}
       onPress={() => {
         haptics.light();
         onPress();

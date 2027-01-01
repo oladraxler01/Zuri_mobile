@@ -14,13 +14,16 @@ import { bubbleMessage, takeClassLink, type ClassPack } from '@/services/class-p
 
 let mockUser: { id: string } | null = { id: 'u1' };
 let mockOnline = true;
+let mockParams: Record<string, string> = {};
+const mockPermission = jest.fn(async () => 'granted');
+jest.mock('@/services/notifications', () => ({ getNotificationPermission: () => mockPermission() }));
 let mockCourses: object[] = [];
 const mockSync = jest.fn(async () => {});
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   return {
     router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
-    useLocalSearchParams: () => ({ code: 'AB23CD45', id: 'cp1' }),
+    useLocalSearchParams: () => mockParams,
     useFocusEffect: (fn: () => void) => useEffect(fn, [fn]),
   };
 });
@@ -65,6 +68,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   mockUser = { id: 'u1' };
   mockOnline = true;
+  mockParams = { code: 'AB23CD45', id: 'cp1' };
   mockCourses = [
     { id: 'l1', serverId: 'sc1', code: 'CSC 201', title: 'Programming' },
     { id: 'l3', serverId: 'sc3', code: 'PHY 201', title: 'Optics' },
@@ -101,6 +105,16 @@ describe('a link', () => {
     expect(screen.getByText(/You don’t need this link again/)).toBeTruthy();
     expect(api).toHaveBeenCalledWith('/academic/class-packs/join/AB23CD45', { method: 'POST', body: { skip: ['p2'] } });
     expect(mockSync).toHaveBeenCalled();
+  });
+
+  it('goes in by itself when they asked before signing up, once', async () => {
+    mockParams = { ...mockParams, add: '1' };
+    mockPermission.mockResolvedValueOnce('undetermined');
+    await render(<BubbleLinkScreen />);
+    expect(await screen.findByText('Added: 2 courses, timetable, 34 files')).toBeTruthy();
+    expect(calls().filter((c) => c.includes('/join/'))).toHaveLength(1);
+    await fireEvent.press(await screen.findByText('Turn on notifications'));
+    expect(router.push).toHaveBeenCalledWith('/permissions/notifications');
   });
 
   it('an empty bubble can be added too', async () => {
@@ -215,7 +229,7 @@ describe('a bubble of mine', () => {
   it('takes one of my files with no course, never past questions', async () => {
     packs = [{ ...mine, courses: [] }];
     await render(<BubbleScreen />);
-    await fireEvent.press(await screen.findByText('Add a file'));
+    await fireEvent.press(await screen.findByText('Add from your Zuri files'));
     expect(screen.queryByText('Old exam')).toBeNull();
     expect(screen.queryByText('Still uploading')).toBeNull();
     await fireEvent.press(screen.getByText('Week 1'));

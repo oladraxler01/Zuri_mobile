@@ -107,7 +107,19 @@ export const addMyCourses = (id: string, serverIds: string[]) => apiRequest<Clas
 export const addTypedCourse = (id: string, body: { code: string; title: string }) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/courses`, { method: 'POST', body });
 export const reportBubble = (code: string, reason: string) => apiRequest(`${BASE}/report/${enc(code)}`, { method: 'POST', body: { reason } });
 export const removeClassCourse = (id: string, course: string) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/courses/${enc(course)}`, { method: 'DELETE' });
-export const addClassFile = (id: string, body: { pack_course_id?: string; material_id: string }) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/files`, { method: 'POST', body });
+/** The same file again changes nothing. Screens showing the bubble catch up by themselves. */
+export const addClassFile = async (id: string, body: { pack_course_id?: string; material_id: string; title?: string }) => {
+  const pack = await apiRequest<ClassPack>(`${BASE}/${enc(id)}/files`, { method: 'POST', body });
+  listeners.forEach((fn) => fn(pack));
+  return pack;
+};
+const listeners = new Set<(p: ClassPack) => void>();
+export function onBubbleChanged(fn: (p: ClassPack) => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
 export const removeClassFile = (id: string, file: string) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/files/${enc(file)}`, { method: 'DELETE' });
 export const reportClassFile = (id: string, file: string, reason: string) => apiRequest(`${BASE}/${enc(id)}/files/${enc(file)}/report`, { method: 'POST', body: { reason } });
 export const classMembers = async (id: string) => (await apiRequest<{ members: ClassMember[] }>(`${BASE}/${enc(id)}/members`)).members ?? [];
@@ -115,6 +127,10 @@ export const setClassRole = (id: string, user: string, role: 'rep' | 'student') 
 export const leaveClass = (id: string) => apiRequest(`${BASE}/${enc(id)}/leave`, { method: 'POST' });
 export const classesToReview = async () => (await apiRequest<{ packs: ReviewPack[] }>(`${BASE}/review`)).packs ?? [];
 export const decideClass = (id: string, approve: boolean) => apiRequest<PackHead>(`${BASE}/${enc(id)}/decide`, { method: 'POST', body: { approve } });
+
+/** The server refuses these too; said before anything is uploaded. */
+export const PAST_PAPERS = 'Past questions can’t go in a bubble. Zuri keeps them in its question bank.';
+export const isPastPaper = (title: string) => /\bpast[\s_-]*(exam\w*[\s_-]*)?(questions?|papers?)\b|\bexam(ination)?[\s_-]*(questions?|papers?)\b|\bpqs?\b/i.test(title);
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

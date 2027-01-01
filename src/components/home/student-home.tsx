@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { Layer, Row, Rows } from '@/components/layers';
+import { Layer, Row, Rows, type LayerProps } from '@/components/layers';
 import { useGrid } from '@/components/layers/use-grid';
 import { HomeCard, type HomeCardProps } from './home-card';
 import { LinkCard } from './link-card';
@@ -34,6 +34,7 @@ export function StudentHome({
   actions: a,
   onRefresh,
   notice,
+  scroller,
 }: {
   data: BentoHomeData;
   greeting: string;
@@ -45,6 +46,7 @@ export function StudentHome({
   onRefresh?: () => Promise<unknown>;
   /** Rare, server-sent: the plan message. */
   notice?: React.ReactNode;
+  scroller?: LayerProps['scroller'];
 }) {
   const styles = useStyles();
   const { wide } = useGrid();
@@ -56,6 +58,7 @@ export function StudentHome({
       bottomEdge={false}
       title={greeting}
       onRefresh={onRefresh}
+      scroller={scroller}
       actions={[
         { icon: 'search-outline', label: 'Search', onPress: a.search },
         { icon: 'notifications-outline', label: unread ? `Notifications, ${unread} unread` : 'Notifications', onPress: a.notifications, dot: unread > 0 },

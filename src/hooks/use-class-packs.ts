@@ -4,7 +4,7 @@ import { useAcademic } from '@/context/academic-context';
 import { useNetwork } from '@/context/network-context';
 import { useSession } from '@/context/session-context';
 import { askFirst } from '@/services/ask-first';
-import { myClasses, type ClassPack } from '@/services/class-pack-api';
+import { myClasses, onBubbleChanged, type ClassPack } from '@/services/class-pack-api';
 import { loadJSON, saveJSON } from '@/utils/storage';
 
 const CACHE_KEY = 'zuri.class-packs.v2';
@@ -24,6 +24,9 @@ export function useClassPacks() {
   useEffect(() => {
     loadJSON<Kept>(CACHE_KEY).then((c) => c && c.userId === userId && setData((now) => now ?? c));
   }, [userId]);
+
+  // A file that finished uploading shows at once.
+  useEffect(() => onBubbleChanged((p) => setData((d) => d && { ...d, packs: d.packs.map((x) => (x.id === p.id ? p : x)) })), []);
 
   const load = useCallback(async () => {
     if (!userId || !isOnline) return;
