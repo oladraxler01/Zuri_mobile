@@ -82,10 +82,10 @@ it('starts someone brand new with a lecture, and the timetable second', async ()
 
 it('has a small way in to the class, only where class packs are on', async () => {
   const a = await show();
-  expect(screen.queryByLabelText('Your class and course rep')).toBeNull();
+  expect(screen.queryByLabelText('Bubbles')).toBeNull();
   const myClass = jest.fn();
   await render(<StudentHome card={card()} data={data} greeting="Morning, Ada" unread={0} actions={{ ...a, myClass }} />);
-  await fireEvent.press(screen.getByLabelText('Your class and course rep'));
+  await fireEvent.press(screen.getByLabelText('Bubbles'));
   expect(myClass).toHaveBeenCalled();
 });
 

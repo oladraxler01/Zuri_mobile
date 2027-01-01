@@ -7,10 +7,10 @@ import { askFirst } from '@/services/ask-first';
 import { myClasses, type ClassPack } from '@/services/class-pack-api';
 import { loadJSON, saveJSON } from '@/utils/storage';
 
-const CACHE_KEY = 'zuri.class-packs.v1';
+const CACHE_KEY = 'zuri.class-packs.v2';
 type Kept = { userId: string; packs: ClassPack[]; canApprove: boolean };
 
-/** The classes this student is in or looks after. The last answer is kept to show offline. */
+/** The bubbles this student is in or looks after. The last answer is kept to show offline. */
 export function useClassPacks() {
   const { user } = useSession();
   const { isOnline } = useNetwork();
@@ -18,6 +18,7 @@ export function useClassPacks() {
   const userId = user?.id;
   const [data, setData] = useState<Kept | null>(null);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,6 +32,7 @@ export function useClassPacks() {
       const next = { userId, packs: r.packs ?? [], canApprove: !!r.can_approve };
       setData(next);
       setFailed(false);
+      setLoaded(true);
       saveJSON(CACHE_KEY, next);
       // Asking also brings this phone up to date with anything a rep changed.
       if (next.packs.length) syncFromServer().catch(() => {});
@@ -60,5 +62,9 @@ export function useClassPacks() {
   };
 
   const mine = data?.userId === userId ? data : null;
-  return { packs: mine?.packs ?? [], canApprove: !!mine?.canApprove, loading: !!userId && !mine && !failed && isOnline, failed: failed && !mine, isOnline, busy, load, act };
+  return { packs: mine?.packs ?? [], canApprove: !!mine?.canApprove, loading: !!userId && !mine && !failed && isOnline, failed: failed && !mine,
+    /** Zuri has answered since this screen opened: what isn't in the list is gone. */
+    loaded,
+    asking: isOnline && !loaded && !failed,
+    isOnline, busy, load, act };
 }

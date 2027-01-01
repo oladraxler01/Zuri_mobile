@@ -1,47 +1,49 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { ReportSheet } from '@/components/bubbles/report-sheet';
 import { Layer, leaveLayer, Mark, Row, Rows, Statement, TextLink } from '@/components/layers';
 import { useAcademic } from '@/context/academic-context';
 import { useNetwork } from '@/context/network-context';
 import { useSession } from '@/context/session-context';
-import { joinClass, previewClass, rememberClassLink, whatsInside, type ClassPreview } from '@/services/class-pack-api';
+import { EMPTY_BUBBLE, joinClass, openLink, previewClass, rememberClassLink, reportBubble, whatsInside, type ClassPreview, type OpenedLink } from '@/services/class-pack-api';
 import { Button, Text } from '@/theme';
 
-/** A class link (https://app.zurilearn.com/c/CODE): what's inside, and one button that sets it all up. */
-export default function ClassLinkScreen() {
-  const { code = '' } = useLocalSearchParams<{ code: string }>();
+/** A bubble's link (https://app.zurilearn.com/c/CODE): whose it is, what's inside, and one button that adds it. */
+export default function BubbleLinkScreen() {
+  const { code: raw = '' } = useLocalSearchParams<{ code: string }>();
+  const code = String(raw);
   const { user } = useSession();
   const { isOnline } = useNetwork();
   const { syncFromServer } = useAcademic();
-  const [pack, setPack] = useState<ClassPreview | null>(null);
+  const [pack, setPack] = useState<ClassPreview | OpenedLink | null>(null);
   const [skip, setSkip] = useState<string[]>([]);
-  const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
   const leave = () => leaveLayer('/');
+  const signedIn = !!user;
 
   const load = useCallback(() => {
     if (!isOnline || !code) return;
     setError('');
-    previewClass(String(code))
-      .then(setPack)
-      .catch((e) => setError(e instanceof Error ? e.message : 'This link didn’t open.'));
-  }, [isOnline, code]);
+    (signedIn ? openLink(code) : previewClass(code)).then(setPack).catch((e) => setError(e instanceof Error ? e.message : 'This link didn’t open.'));
+  }, [isOnline, code, signedIn]);
   useEffect(load, [load]);
+  const see = (id: string) => router.replace({ pathname: '/class/[id]', params: { id } } as unknown as Href);
 
-  const setUp = async () => {
-    if (!user) {
-      await rememberClassLink(String(code));
+  const add = async () => {
+    if (!signedIn) {
+      await rememberClassLink(code);
       router.push('/onboarding/welcome' as Href);
       return;
     }
     setBusy(true);
     setError('');
     try {
-      await joinClass(String(code), skip);
+      const mine = await joinClass(code, skip);
       await syncFromServer().catch(() => {}); // the phone catches up by itself later
-      setDone(true);
+      setDone(mine.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That didn’t work. Try again.');
     } finally {
@@ -52,11 +54,13 @@ export default function ClassLinkScreen() {
   if (!pack) {
     return (
       <Layer focus leave="close" onLeave={leave} footer={error ? <Button label="Try again" onPress={load} block /> : undefined}>
-        <Statement>{!isOnline ? 'You’re offline' : error ? 'That link didn’t open' : 'Opening your class…'}</Statement>
-        {(!isOnline || !!error) && <Text color="text-muted">{isOnline ? error : 'Your class link needs a connection.'}</Text>}
+        <Statement>{!isOnline ? 'You’re offline' : error ? 'That link didn’t open' : 'Opening…'}</Statement>
+        {(!isOnline || !!error) && <Text color="text-muted">{isOnline ? error : 'This link needs a connection.'}</Text>}
       </Layer>
     );
   }
+  const kept = pack.courses.filter((c) => !skip.includes(c.id));
+  const inside = whatsInside({ courses: kept, files: pack.files });
   if (done) {
     return (
       <Layer
@@ -65,58 +69,56 @@ export default function ClassLinkScreen() {
         onLeave={leave}
         footer={
           <>
-            <Button label="Go to Home" onPress={leave} block />
-            <TextLink center label="See your class" onPress={() => router.replace('/class' as Href)} />
+            <Button label="See it" onPress={() => see(done)} block />
+            <TextLink center label="Go to Home" onPress={leave} />
           </>
         }
       >
         <Mark icon="checkmark" />
-        <Statement>Your class is set up</Statement>
-        <Text color="text-muted">When your course rep changes something, it changes here too.</Text>
+        <Statement>{inside ? `Added: ${inside}` : 'Added'}</Statement>
+        <Text color="text-muted">When something new comes, your phone tells you. You don’t need this link again.</Text>
       </Layer>
     );
   }
-  const kept = pack.courses.filter((c) => !skip.includes(c.id));
-  if (choosing) {
-    return (
-      <Layer leave="back" onLeave={() => setChoosing(false)} title="Your courses" footer={<Button label="Done" onPress={() => setChoosing(false)} disabled={!kept.length} block />}>
-        <Text color="text-muted">Tap a course you don’t take to leave it out.</Text>
+  const had = 'joined' in pack && pack.joined ? pack.id : null;
+  const many = pack.courses.length > 1;
+  return (
+    <>
+      <Layer
+        leave="close"
+        onLeave={leave}
+        label={pack.school}
+        title={pack.name}
+        footer={<Button label={had ? 'See it' : signedIn ? 'Add this bubble' : 'Sign up to add it'} onPress={had ? () => see(had) : add} loading={busy} block />}
+      >
+        <Text color="text-muted">{`Made by ${pack.owner}`}</Text>
+        <Text>{inside || EMPTY_BUBBLE}</Text>
+        {had ? (
+          <Text color="text-muted">You already have this one. New things come to you by themselves.</Text>
+        ) : (
+          !!inside && <Text color="text-muted">{`Added to what you already have. Nothing of yours is replaced.${many && signedIn ? ' Tap a course you don’t take to leave it out.' : ''}`}</Text>
+        )}
         <Rows>
           {pack.courses.map((c) => {
             const on = !skip.includes(c.id);
+            const choose = many && signedIn && !had;
             return (
               <Row
                 key={c.id}
-                icon={on ? 'checkbox-outline' : 'square-outline'}
+                icon={!choose ? 'book-outline' : on ? 'checkbox-outline' : 'square-outline'}
                 title={c.code ?? c.title}
-                hint={c.code ? c.title : undefined}
-                trailing={<Text variant="footnote" color="text-muted">{on ? 'Added' : 'Left out'}</Text>}
-                accessibilityLabel={`${c.code ?? c.title}, ${on ? 'added' : 'left out'}`}
-                onPress={() => setSkip((s) => (on ? [...s, c.id] : s.filter((x) => x !== c.id)))}
+                hint={c.code && c.title !== c.code ? c.title : undefined}
+                trailing={choose ? <Text variant="footnote" color="text-muted">{on ? 'On' : 'Left out'}</Text> : undefined}
+                accessibilityLabel={choose ? `${c.code ?? c.title}, ${on ? 'on' : 'left out'}` : undefined}
+                onPress={choose ? () => setSkip((s) => (on ? [...s, c.id] : s.filter((x) => x !== c.id))) : undefined}
               />
             );
           })}
         </Rows>
+        {!!error && <Text color="danger">{error}</Text>}
+        {signedIn && <TextLink tone="text-muted" label="Report this bubble" onPress={() => setReporting(true)} />}
       </Layer>
-    );
-  }
-  return (
-    <Layer
-      focus
-      leave="close"
-      onLeave={leave}
-      label={pack.school}
-      footer={
-        <>
-          <Button label={user ? 'Set up my class' : 'Sign up to set it up'} onPress={setUp} loading={busy} block />
-          {user ? <TextLink center label="Choose courses" onPress={() => setChoosing(true)} /> : null}
-        </>
-      }
-    >
-      <Statement>{pack.name}</Statement>
-      <Text>{whatsInside({ courses: kept, files: pack.files })}</Text>
-      <Text color="text-muted">{user ? 'Added to what you already have. Nothing of yours is replaced.' : 'One tap adds it all once you’ve signed up.'}</Text>
-      {!!error && <Text color="danger">{error}</Text>}
-    </Layer>
+      <ReportSheet visible={reporting} title="Report this bubble" onClose={() => setReporting(false)} send={(why) => reportBubble(code, why)} />
+    </>
   );
 }
