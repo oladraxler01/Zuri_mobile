@@ -53,6 +53,7 @@ export default function WeekScreen() {
                 onPress={() => router.push({ pathname: '/course/[id]', params: { id: readiness.courseId, tab: 'topics' } } as unknown as Href)}
               />
             )}
+            <Row icon="time-outline" title="History" hint="What you opened last" onPress={() => router.push('/history' as Href)} />
           </Rows>
         </>
       )}

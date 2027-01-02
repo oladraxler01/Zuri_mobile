@@ -16,6 +16,9 @@ const ICONS: Record<string, { on: IconName; off: IconName }> = {
   you: { on: 'person', off: 'person-outline' },
 };
 
+/** From see-through to solid, a few pixels at a time. */
+const FADE = Array.from({ length: 12 }, (_, i) => (i + 1) / 13);
+
 /** One tap and the lecture is being recorded; the class on now is picked from the timetable. */
 const record = () => {
   haptics.light();
@@ -25,6 +28,8 @@ const record = () => {
 /**
  * The student app's navigation: Home, Courses, Record, Plan, You.
  * A bar along the bottom on phones and tablets, a rail on the left on wide screens.
+ * It is the same colour as the screen with no line, and what scrolls fades out above it,
+ * so it reads as part of the screen. It is solid: nothing shows through.
  */
 export function StudentNav({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const styles = useStyles();
@@ -72,6 +77,11 @@ export function StudentNav({ state, descriptors, emitter, navigateToTab }: Botto
   const half = Math.ceil(tabs.length / 2);
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
+      <View style={styles.fade} pointerEvents="none">
+        {FADE.map((opacity) => (
+          <View key={opacity} style={[styles.fadeStep, { opacity }]} />
+        ))}
+      </View>
       {tabs.slice(0, half)}
       <Pressable
         onPress={record}
@@ -90,10 +100,12 @@ export function StudentNav({ state, descriptors, emitter, navigateToTab }: Botto
 }
 
 const useStyles = makeStyles((t) => ({
-  bar: { flexDirection: 'row', alignItems: 'center', paddingTop: t.space[2], paddingHorizontal: t.space[2], backgroundColor: t.colors.surface, borderTopWidth: 1, borderTopColor: t.colors.border },
+  bar: { flexDirection: 'row', alignItems: 'center', paddingTop: t.space[2], paddingHorizontal: t.space[2], backgroundColor: t.colors.surface },
+  fade: { position: 'absolute', left: 0, right: 0, bottom: '100%' },
+  fadeStep: { height: 2, backgroundColor: t.colors.surface },
   barItem: { flex: 1, minWidth: 0, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
   record: { width: 56, height: 56, borderRadius: t.radius.full, backgroundColor: t.colors['surface-inverse'], alignItems: 'center', justifyContent: 'center' },
-  rail: { width: 220, paddingHorizontal: t.space[4], backgroundColor: t.colors.surface, borderRightWidth: 1, borderRightColor: t.colors.border },
+  rail: { width: 220, paddingHorizontal: t.space[4], backgroundColor: t.colors.surface },
   brand: { paddingHorizontal: t.space[3], marginBottom: t.space[5] },
   railItems: { marginTop: t.space[4], gap: t.space[1] },
   railItem: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size['control-height'], paddingHorizontal: t.space[3], borderRadius: t.radius.md },

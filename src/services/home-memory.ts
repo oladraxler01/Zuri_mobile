@@ -4,7 +4,7 @@ import { loadJSON, saveJSON, STORAGE_KEYS } from '@/utils/storage';
 
 /**
  * What Home remembers on this phone: what was opened last (History), and which
- * shortcuts the student picked for their card. Cleared with the rest of an account's data.
+ * quick actions the student picked for their card. Cleared with the rest of an account's data.
  */
 export type OpenedKind = 'lecture' | 'material' | 'course';
 export interface Opened {
@@ -14,19 +14,20 @@ export interface Opened {
   at: string;
 }
 
-/** Never Record, Ask, Upload or Practise: those are the quick actions right above the card. */
-export const SHORTCUT_IDS = ['course', 'research', 'timetable', 'lectures', 'files', 'questions', 'talk', 'deadline', 'progress'] as const;
+/** Never Record: that is the big button in the bar at the bottom. */
+export const SHORTCUT_IDS = ['ask', 'upload', 'practise', 'bubbles', 'timetable', 'course', 'research', 'lectures', 'files', 'questions', 'talk', 'deadline', 'progress', 'history'] as const;
 export type ShortcutId = (typeof SHORTCUT_IDS)[number];
-/** Two rows of four on the grid, with the + in the last place. */
-export const SHORTCUTS_SHOWN = 7;
+/** One row. */
+export const SHORTCUTS_SHOWN = 4;
 
 interface Memory {
   opened: Opened[];
-  shortcuts: ShortcutId[];
+  /** Oldest pick first. Up to 1.3 a list of seven was kept as "shortcuts"; it is left behind. */
+  actions: ShortcutId[];
 }
 
 const KEPT = 50;
-const EMPTY: Memory = { opened: [], shortcuts: ['research', 'timetable', 'course'] };
+const EMPTY: Memory = { opened: [], actions: ['ask', 'upload', 'practise', 'bubbles'] };
 
 let memory = EMPTY;
 let loading: Promise<void> | null = null;
@@ -56,9 +57,9 @@ function load(): Promise<void> {
   const mine = turn;
   loading ??= loadJSON<Partial<Memory>>(STORAGE_KEYS.homeMemory).then((saved) => {
     if (!saved || mine !== turn) return;
-    const shortcuts = Array.isArray(saved.shortcuts) ? saved.shortcuts.filter((s) => SHORTCUT_IDS.includes(s)).slice(0, SHORTCUTS_SHOWN) : EMPTY.shortcuts;
+    const actions = Array.isArray(saved.actions) ? saved.actions.filter((s) => SHORTCUT_IDS.includes(s)).slice(0, SHORTCUTS_SHOWN) : EMPTY.actions;
     // Something may have been opened while this was being read.
-    set({ opened: newest([...memory.opened, ...(Array.isArray(saved.opened) ? saved.opened : [])]), shortcuts }, false);
+    set({ opened: newest([...memory.opened, ...(Array.isArray(saved.opened) ? saved.opened : [])]), actions }, false);
   });
   return loading;
 }
@@ -81,11 +82,11 @@ export async function clearHistory(): Promise<void> {
   set({ ...memory, opened: [] });
 }
 
-/** Takes a shortcut off, or puts it on. With all seven there, the oldest pick makes room. */
+/** Takes a quick action off, or puts it on. With all four there, the oldest pick makes room. */
 export async function toggleShortcut(id: ShortcutId): Promise<void> {
   await load();
-  const on = memory.shortcuts;
-  set({ ...memory, shortcuts: on.includes(id) ? on.filter((s) => s !== id) : [...on, id].slice(-SHORTCUTS_SHOWN) });
+  const on = memory.actions;
+  set({ ...memory, actions: on.includes(id) ? on.filter((s) => s !== id) : [...on, id].slice(-SHORTCUTS_SHOWN) });
 }
 
 export function useHomeMemory(): Memory {

@@ -3,8 +3,8 @@ import type { PersonCard } from '@/services/people-api';
 import { loadJSON, removeKey, saveJSON } from '@/utils/storage';
 
 /**
- * Class packs (backend migration 079): a course rep sets up a class once, and classmates
- * get the same courses, timetable and notes from one link.
+ * Bubbles (class packs on the server, migrations 079 and 081): any student puts courses, class
+ * times and files behind one link. It works straight away; new things reach everyone in it.
  */
 
 const BASE = '/academic/class-packs';
@@ -24,24 +24,32 @@ export interface PackCourse {
 export interface ClassPreview {
   code: string;
   name: string;
+  /** The name of whoever made it. */
+  owner: string;
   school: string;
   department: string;
-  level: number;
+  level: number | null;
   courses: PackCourse[];
   files: number;
   members: number;
 }
 
+/** What a link opens for someone signed in. */
+export interface OpenedLink extends ClassPreview {
+  id: string;
+  owner_id: string;
+  joined: boolean;
+}
+
 export interface PackFile {
   id: string;
-  pack_course_id: string;
+  /** Null: a file that belongs to no course. */
+  pack_course_id: string | null;
   material_id: string;
   title: string;
   mine: boolean;
   created_at: string;
 }
-
-export type TaskKey = 'courses' | 'notes' | 'approved' | 'members';
 
 export interface PackHead {
   id: string;
@@ -49,18 +57,22 @@ export interface PackHead {
   name: string;
   school: string;
   department: string;
-  level: number;
-  status: 'pending' | 'approved' | 'declined';
+  level: number | null;
+  /** paused: reported, until Zuri decides. declined: closed by Zuri. */
+  status: 'approved' | 'paused' | 'declined';
+  link_off: boolean;
 }
 
 export interface ClassPack extends PackHead {
   role: 'student' | 'rep';
+  owner: string;
+  owner_id: string | null;
+  is_owner: boolean;
   courses: (PackCourse & { files: number; my_course_id: string | null })[];
   files: PackFile[];
   /** Course reps only. */
   members?: number;
   active?: number;
-  tasks?: { key: TaskKey; done: boolean; count: number; target: number }[];
 }
 
 export interface ReviewPack extends PackHead {
@@ -69,19 +81,33 @@ export interface ReviewPack extends PackHead {
   active: number;
   courses: number;
   files: number;
+  reports: { reason: string; file: string | null; created_at: string }[];
 }
 
 export type ClassMember = PersonCard & { role: 'student' | 'rep'; me: boolean };
 
 /** What a link opens. Works signed out. */
 export const previewClass = (code: string) => apiRequest<ClassPreview>(`${BASE}/preview/${enc(code)}`, { auth: false });
+export const openLink = (code: string) => apiRequest<OpenedLink>(`${BASE}/link/${enc(code)}`);
 export const joinClass = (code: string, skip: string[]) => apiRequest<ClassPack>(`${BASE}/join/${enc(code)}`, { method: 'POST', body: { skip } });
 export const myClasses = () => apiRequest<{ packs: ClassPack[]; can_approve: boolean }>(`${BASE}/mine`);
-export const startClass = (body: { institution_name: string; department: string; level: number }) => apiRequest<ClassPack>(BASE, { method: 'POST', body });
-/** Copy the rep's own courses and timetable to the class. */
-export const fillClass = (id: string) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/fill`, { method: 'POST', body: {} });
+export interface NewBubble {
+  name: string;
+  institution_name?: string;
+  department?: string;
+  level?: number;
+}
+/** The same name again within ten minutes gives the same bubble, so trying again is safe. */
+export const newBubble = (body: NewBubble) => apiRequest<ClassPack>(BASE, { method: 'POST', body });
+export const changeBubble = (id: string, body: { name?: string; link_off?: boolean }) => apiRequest<ClassPack>(`${BASE}/${enc(id)}`, { method: 'PUT', body });
+export const deleteBubble = (id: string) => apiRequest(`${BASE}/${enc(id)}`, { method: 'DELETE' });
+/** Copy these of the student's own courses in, with their class times. Again: their latest times. */
+export const addMyCourses = (id: string, serverIds: string[]) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/fill`, { method: 'POST', body: { course_ids: serverIds } });
+/** A course that isn't one of theirs. */
+export const addTypedCourse = (id: string, body: { code: string; title: string }) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/courses`, { method: 'POST', body });
+export const reportBubble = (code: string, reason: string) => apiRequest(`${BASE}/report/${enc(code)}`, { method: 'POST', body: { reason } });
 export const removeClassCourse = (id: string, course: string) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/courses/${enc(course)}`, { method: 'DELETE' });
-export const addClassFile = (id: string, body: { pack_course_id: string; material_id: string }) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/files`, { method: 'POST', body });
+export const addClassFile = (id: string, body: { pack_course_id?: string; material_id: string }) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/files`, { method: 'POST', body });
 export const removeClassFile = (id: string, file: string) => apiRequest<ClassPack>(`${BASE}/${enc(id)}/files/${enc(file)}`, { method: 'DELETE' });
 export const reportClassFile = (id: string, file: string, reason: string) => apiRequest(`${BASE}/${enc(id)}/files/${enc(file)}/report`, { method: 'POST', body: { reason } });
 export const classMembers = async (id: string) => (await apiRequest<{ members: ClassMember[] }>(`${BASE}/${enc(id)}/members`)).members ?? [];
@@ -92,18 +118,21 @@ export const decideClass = (id: string, approve: boolean) => apiRequest<PackHead
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** "8 courses, full timetable, 34 notes" */
-export function whatsInside(p: { courses: PackCourse[]; files: number }): string {
-  return [plural(p.courses.length, 'course'), p.courses.some((c) => c.classes) && 'timetable', p.files && plural(p.files, 'note')].filter(Boolean).join(', ');
+/** "8 courses, timetable, 34 files". Empty when there is nothing in it yet. */
+export function whatsInside(p: { courses: Pick<PackCourse, 'classes'>[]; files: number }): string {
+  return [p.courses.length && plural(p.courses.length, 'course'), p.courses.some((c) => c.classes) && 'timetable', p.files && plural(p.files, 'file')].filter(Boolean).join(', ');
 }
 
-/** The message a rep sends to the class group. */
-export function classMessage(p: ClassPack): string {
+export const EMPTY_BUBBLE = 'Nothing here yet. Add this bubble, and your phone tells you when something comes.';
+
+/** The message that goes to the class group. */
+export function bubbleMessage(p: Pick<ClassPack, 'name' | 'code' | 'courses' | 'files'>): string {
+  const inside = whatsInside({ courses: p.courses, files: p.files.length });
   return [
-    `${p.name}, our class is on Zuri: ${whatsInside({ courses: p.courses, files: p.files.length })}.`,
+    inside ? `${p.name} is on Zuri: ${inside}.` : `${p.name} is on Zuri. Add it now, and your phone tells you when notes come.`,
     '',
     '1. Tap the link and install Zuri.',
-    '2. Tap the same link again, then “Set up my class”.',
+    '2. Tap the same link again, then “Add this bubble”.',
     '',
     classLink(p.code),
   ].join('\n');

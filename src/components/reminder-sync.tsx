@@ -128,8 +128,8 @@ export function ReminderSync() {
         const date = typeof data.date === 'string' ? data.date : '';
         router.push({ pathname: '/companion/check-in', params: { serverSlotId: data.slot_id, date } } as unknown as Href);
       } else if (data.type === 'class_pack') {
-        // Server push: new notes, a changed timetable, or a rep's class was approved.
-        router.push('/class' as Href);
+        // Server push: a new file, or changed courses or class times.
+        router.push((typeof data.pack_id === 'string' ? { pathname: '/class/[id]', params: { id: data.pack_id } } : '/class') as unknown as Href);
       } else if (data.type === 'daily_recap') {
         // Server push "Your day in class" (online classes).
         const date = typeof data.date === 'string' ? data.date : '';

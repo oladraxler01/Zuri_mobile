@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Row, Rows, type IconName } from '@/components/layers';
+import type { IconName } from '@/components/layers';
 import { SHORTCUTS_SHOWN, type ShortcutId } from '@/services/home-memory';
 import { BottomSheet, haptics, makeStyles, Text, useTheme } from '@/theme';
 import { formatMinutes, type BentoWeek } from '@/utils/home-bento';
@@ -22,16 +22,13 @@ export interface HomeCardProps {
   shortcuts: Shortcut[];
   picked: ShortcutId[];
   onPick: (id: ShortcutId) => void;
-  /** What was opened last. */
-  lastOpened?: string;
   onWeek: () => void;
-  onHistory: () => void;
 }
 
 const BAR = 28;
 
-/** The week at a glance, up to seven shortcuts the student chose, and what they opened last. */
-export function HomeCard({ week, shortcuts, picked, onPick, lastOpened, onWeek, onHistory }: HomeCardProps) {
+/** The week at a glance, and up to four quick actions the student chose. */
+export function HomeCard({ week, shortcuts, picked, onPick, onWeek }: HomeCardProps) {
   const styles = useStyles();
   const { colors, size } = useTheme();
   const [choosing, setChoosing] = useState(false);
@@ -68,47 +65,28 @@ export function HomeCard({ week, shortcuts, picked, onPick, lastOpened, onWeek, 
           {shown.map((s) => (
             <Tile key={s.id} icon={s.icon} label={s.label} onPress={s.onPress} />
           ))}
-          <Tile icon="add" label="Change" accessibilityLabel="Choose your shortcuts" onPress={() => setChoosing(true)} quiet />
         </View>
 
-        <Pressable
-          onPress={onHistory}
-          accessibilityRole="button"
-          accessibilityLabel={lastOpened ? `History, last opened ${lastOpened}` : 'History'}
-          style={({ pressed }) => [styles.line, pressed && styles.pressed]}
-        >
-          <Ionicons name="time-outline" size={size['icon-md']} color={colors['text-muted']} />
-          <Text variant="subhead">History</Text>
-          <Text variant="footnote" color="text-muted" numberOfLines={1} style={styles.last}>
-            {lastOpened}
+        <Pressable onPress={() => setChoosing(true)} accessibilityRole="button" accessibilityLabel="Change your quick actions" style={({ pressed }) => [styles.change, pressed && styles.pressed]}>
+          <Text variant="footnote" color="text-muted">
+            {shown.length ? 'Change' : 'Choose your quick actions'}
           </Text>
-          <Ionicons name="chevron-forward" size={size['icon-sm']} color={colors['text-subtle']} />
         </Pressable>
       </View>
 
-      <BottomSheet visible={choosing} onDismiss={() => setChoosing(false)} title="Your shortcuts">
-        <Text color="text-muted">{`Pick up to ${SHORTCUTS_SHOWN}. A new one takes the place of the oldest.`}</Text>
-        <Rows>
-          {shortcuts.map((s) => {
-            const on = picked.includes(s.id);
-            return (
-              <Row
-                key={s.id}
-                icon={s.icon}
-                title={s.name}
-                accessibilityLabel={on ? `${s.name}, on your card` : s.name}
-                onPress={() => onPick(s.id)}
-                trailing={<Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={size['icon-md']} color={on ? colors['accent-text'] : colors['text-subtle']} />}
-              />
-            );
-          })}
-        </Rows>
+      <BottomSheet visible={choosing} onDismiss={() => setChoosing(false)} title="Your quick actions" primary={{ label: 'Done', onPress: () => setChoosing(false) }}>
+        <Text color="text-muted">{`Pick up to ${SHORTCUTS_SHOWN}. A new one replaces the oldest.`}</Text>
+        <View style={styles.choices}>
+          {shortcuts.map((s) => (
+            <Choice key={s.id} icon={s.icon} label={s.label} name={s.name} on={picked.includes(s.id)} onPress={() => onPick(s.id)} />
+          ))}
+        </View>
       </BottomSheet>
     </>
   );
 }
 
-function Tile({ icon, label, accessibilityLabel, onPress, quiet }: { icon: IconName; label: string; accessibilityLabel?: string; onPress: () => void; quiet?: boolean }) {
+function Tile({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const styles = useStyles();
   const { colors, size } = useTheme();
   return (
@@ -118,11 +96,40 @@ function Tile({ icon, label, accessibilityLabel, onPress, quiet }: { icon: IconN
         onPress();
       }}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={label}
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
-      <Ionicons name={icon} size={size['icon-lg']} color={quiet ? colors['text-subtle'] : colors.text} />
-      <Text variant="caption" color={quiet ? 'text-subtle' : 'text'} oneLine>
+      <Ionicons name={icon} size={size['icon-lg']} color={colors.text} />
+      <Text variant="caption" oneLine>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function Choice({ icon, label, name, on, onPress }: { icon: IconName; label: string; name: string; on: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const { colors, size } = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        haptics.light();
+        onPress();
+      }}
+      accessibilityRole="checkbox"
+      accessibilityLabel={name}
+      accessibilityState={{ checked: on }}
+      style={({ pressed }) => [styles.choice, pressed && styles.pressed]}
+    >
+      <View style={[styles.choiceIcon, on && styles.choiceOn]}>
+        <Ionicons name={icon} size={size['icon-lg']} color={on ? colors['on-tint'] : colors['text-muted']} />
+        {on && (
+          <View style={styles.tick}>
+            <Ionicons name="checkmark-circle" size={size['icon-md']} color={colors.text} />
+          </View>
+        )}
+      </View>
+      <Text variant="caption" oneLine>
         {label}
       </Text>
     </Pressable>
@@ -138,9 +145,13 @@ const useStyles = makeStyles((t) => ({
   day: { alignItems: 'center', gap: 2, minWidth: 12 },
   bar: { width: 6, borderRadius: t.radius.full, backgroundColor: t.colors.border },
   barOn: { backgroundColor: t.colors.accent },
-  // Four across, like the quick actions and the phone grid; a second row starts under the first.
-  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space[2], paddingVertical: t.space[2] },
-  tile: { width: '25%', minWidth: 0, minHeight: 60, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: t.space[1] },
-  last: { flex: 1, minWidth: 0, textAlign: 'right' },
+  shortcuts: { flexDirection: 'row', paddingTop: t.space[2] },
+  tile: { flex: 1, minWidth: 0, minHeight: 60, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: t.space[1] },
+  change: { minHeight: t.size['touch-target'], alignItems: 'center', justifyContent: 'center' },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space[5] },
+  choice: { width: '25%', minWidth: 0, alignItems: 'center', gap: t.space[2] },
+  choiceIcon: { width: 56, height: 56, borderRadius: t.radius.full, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center' },
+  choiceOn: { backgroundColor: t.colors.tint, borderColor: t.colors.tint },
+  tick: { position: 'absolute', top: -4, right: -4, borderRadius: t.radius.full, backgroundColor: t.colors['surface-raised'] },
   pressed: { opacity: 0.6 },
 }));
