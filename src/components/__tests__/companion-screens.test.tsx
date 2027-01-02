@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import CheckInScreen from '@/app/companion/check-in';
 import TodayScreen from '@/app/companion/index';
 import { SchoolReportPanel } from '@/components/admin/school-report-panel';
-import { loadCompanion } from '@/services/companion';
+import { getDailyQuestion, loadCompanion } from '@/services/companion';
 import { apiRequest } from '@/services/api-client';
 
 jest.setTimeout(20_000);
@@ -82,6 +82,33 @@ it('answers the question of the day once and counts it', async () => {
   expect(screen.getByText(/A tree/)).toBeTruthy();
   await fireEvent.press(screen.getByText('Next'));
   expect(screen.getByText(/Today is counted/)).toBeTruthy();
+});
+
+it('sends the answer to the server, and again later if it didn’t get there', async () => {
+  const q = { id: 'q9', course_id: 'x', course_code: 'CSC 301', topic: 'Tries', question: 'What is a trie?', options: ['A tree', 'A list'], answer_index: 0, explanation: '' };
+  api.mockImplementation(async (path: string) => {
+    if (path.endsWith('/answer')) throw new Error('offline');
+    return { question: q };
+  });
+  await render(<TodayScreen />);
+  await waitFor(() => expect(screen.getByText('What is a trie?')).toBeTruthy());
+  await fireEvent.press(screen.getByText('Answer it'));
+  await fireEvent.press(screen.getByText('A tree'));
+  const sends = () => api.mock.calls.filter(([p]) => p === '/academic/companion/question/q9/answer');
+  await waitFor(() => expect(sends()).toHaveLength(1));
+  expect(sends()[0][1]).toEqual({ method: 'POST', body: { choice: 0 } });
+  api.mockResolvedValue({ question: null });
+  await act(async () => void (await getDailyQuestion()));
+  expect(sends()).toHaveLength(2);
+  await act(async () => void (await getDailyQuestion()));
+  expect(sends()).toHaveLength(2);
+});
+
+it('a question answered on another device isn’t asked again', async () => {
+  api.mockResolvedValue({ question: { id: 'q8', course_id: 'x', course_code: 'CSC 301', topic: 'Graphs', question: 'What is a graph?', options: ['Nodes', 'A list'], answer_index: 0, explanation: '', answered_choice: 1 } });
+  await render(<TodayScreen />);
+  await waitFor(() => expect(screen.getByText(/Today is counted/)).toBeTruthy());
+  expect(screen.queryByText('Answer it')).toBeNull();
 });
 
 it('falls back to the student’s own notes without the server', async () => {
