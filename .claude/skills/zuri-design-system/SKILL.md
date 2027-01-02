@@ -64,7 +64,7 @@ const styles = useMemo(() => StyleSheet.create({
 <Text variant="eyebrow" style={{ color: colors['accent-text'] }}>BEFORE CLASS</Text>
 ```
 
-**The Bento look.** Screens are built from `@/components/bento`: `BentoScreen` (eyebrow, serif title with the gold dot, Back), `Tile`, `Pair`, `NumberTile`, `ListTile` and `TileRow`. Lists and dashboards can use `@/components/dashboard` (`ScreenShell`, `Panel`, `ListRow`…), which draws with the same tiles. At most one dark (`inverse`) tile per screen. The old palettes (`UI`, `ZuriColors`) are gone: every screen is on tokens, so dark mode only waits for a check of each screen before `DARK_MODE_ENABLED` is turned on.
+**The Bento look.** Screens are built from `@/components/bento`: `BentoScreen` (eyebrow, serif title with the gold dot, Back), `Tile`, `Pair`, `NumberTile`, `ListTile` and `TileRow`. Lists and dashboards can use `@/components/dashboard` (`ScreenShell`, `Panel`, `ListRow`…), which draws with the same tiles. At most one dark (`inverse`) tile per screen. The old palettes (`UI`, `ZuriColors`) are gone: every screen is on tokens, and dark mode is on (`DARK_MODE_ENABLED`).
 
 **Fonts:** `SourceSerif4_600SemiBold` for display and titles. `Inter_400Regular`, `Inter_500Medium` and `Inter_600SemiBold` for text (already loaded by `use-zuri-fonts`). Serif titles get −2% letter-spacing; `eyebrow` is +10%, written in capitals.
 
@@ -95,4 +95,4 @@ Build these to the specs in `reference/components.md` and reuse them; don't fork
 - [ ] Loading, empty, error and offline states exist
 - [ ] Hit areas ≥ 48px, accessibility labels set, 1.3× font scale doesn't clip
 - [ ] Copy follows the voice rules above
-- [ ] Lecturer, school admin and research screens (deferred apps, see `docs/SPEC_ALIGNMENT_REPORT.md`) still render if you changed shared components
+- [ ] Lecturer, school admin and research screens (other roles) still render if you changed shared components

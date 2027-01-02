@@ -4,7 +4,7 @@
 
 **Reads with:**
 - **Zuri Brain spec:** `docs/product/ZURI_BRAIN_SPEC.md` in `Marvellousik/Backend_zuri_ed` (PR #17)
-- **The screen audit:** `docs/SPEC_ALIGNMENT_REPORT.md` (PR #4)
+- **The screen audit:** PR #4 (the report is in git history)
 - **The Zuri Mobile design system:** https://claude.ai/artifact/ERJZEJr1gTokiPcXsB7Gfj
 
 This is a plan, not an implementation. Nothing here has been built yet.

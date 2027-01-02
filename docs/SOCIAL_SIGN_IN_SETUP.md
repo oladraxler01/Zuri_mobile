@@ -1,6 +1,6 @@
 # Setting up Continue with Google / Apple
 
-The app talks to Google and Apple directly. There's no Clerk or other auth service. The server side is in the backend repo (`docs/api/SOCIAL_SIGN_IN.md`). This page is what you click in each console. Expect about 30–45 minutes.
+**Released builds use Clerk** for these buttons (`EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in `eas.json`, code in `src/services/clerk-auth.ts`). This page is only for the fallback without Clerk, where the app talks to Google and Apple directly. The server side is in the backend repo (`docs/api/SOCIAL_SIGN_IN.md`). This page is what you click in each console. Expect about 30–45 minutes.
 
 Until these are done, the buttons simply don't show (Google), or the server answers "not available yet". Email sign-in keeps working.
 

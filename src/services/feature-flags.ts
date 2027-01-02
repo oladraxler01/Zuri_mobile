@@ -11,7 +11,7 @@ import { ApiError, apiRequest, currentUser, isRefused, onAuthChange } from '@/se
  * kept on the phone, so the app opens with it instead of flashing the "off" version.
  */
 
-export type FlagName = 'home_bento' | 'voice_chat_v1' | 'onboarding_v1' | 'proactive_worker' | 'class_session' | 'recording' | 'debrief' | 'readiness' | 'online_classes_v1' | 'companion' | 'classmates' | 'class_packs';
+export type FlagName = 'home_bento' | 'voice_chat_v1' | 'onboarding_v1' | 'proactive_worker' | 'class_session' | 'recording' | 'debrief' | 'readiness' | 'online_classes_v1' | 'companion' | 'classmates' | 'class_packs' | 'how_you_learn_v1';
 export type Flags = Partial<Record<FlagName, boolean>>;
 
 const SAVED_KEY = 'zuri.flags.v1';

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { TimetableSlot } from '@/context/academic-context';
-import { apiRequest } from '@/services/api-client';
+import { apiRequest, isRefused } from '@/services/api-client';
 import { onReset } from '@/utils/reset';
 import { loadJSON, saveJSON } from '@/utils/storage';
 import { localDateKey } from '@/utils/planner';
@@ -93,11 +93,26 @@ export interface DailyQuestion {
   options: string[];
   answer_index: number;
   explanation: string;
+  /** What they picked, on this phone or another device. */
+  answered_choice?: number | null;
+}
+
+/** Sends today's answer. Kept and sent later if there's no signal: a question on something Zuri taught is scored by it. */
+export async function sendDailyAnswer(id: string, choice: number): Promise<void> {
+  const unsent = { id, choice };
+  set({ ...state, unsent });
+  try {
+    await apiRequest(`/academic/companion/question/${encodeURIComponent(id)}/answer`, { method: 'POST', body: { choice } });
+  } catch (e) {
+    if (!isRefused(e)) return;
+  }
+  if (state.unsent?.id === id) set({ ...state, unsent: undefined });
 }
 
 export async function getDailyQuestion(): Promise<DailyQuestion | null> {
+  if (state.unsent) await sendDailyAnswer(state.unsent.id, state.unsent.choice);
   // The first student to open a topic waits while it is written.
-  const res = await apiRequest<{ question: DailyQuestion | null }>('/academic/companion/question', { timeoutMs: 45_000 });
+  const res = await apiRequest<{ question: DailyQuestion | null }>('/academic/companion/question?lessons=1', { timeoutMs: 45_000 });
   return res.question;
 }
 
