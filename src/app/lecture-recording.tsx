@@ -33,7 +33,7 @@ import { useSchoolWords } from '@/context/school-words-context';
 import { capital } from '@/utils/school-words';
 import { BottomSheet, haptics, makeStyles, Text } from '@/theme';
 
-/** Voice-optimised settings from AUDIO_PROCESSING_SPEC.md: 16 kHz mono AAC, 64 kbps. */
+/** Voice-optimised settings: 16 kHz mono AAC, 64 kbps. */
 const LECTURE_RECORDING: RecordingOptions = {
   ...RecordingPresets.HIGH_QUALITY,
   isMeteringEnabled: true,
