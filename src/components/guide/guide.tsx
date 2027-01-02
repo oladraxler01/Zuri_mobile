@@ -86,7 +86,7 @@ function Cover({ at, reveal }: { at: number; reveal: () => void }) {
           />
           <View pointerEvents="none" style={[styles.edge, { left: hole.x, top: hole.y, width: hole.width, height: hole.height }]} />
           <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={step.title} accessibilityHint={step.body} style={[styles.hole, { left: hole.x, top: hole.y, width: hole.width, height: hole.height }]} />
-          <View style={[styles.words, above ? { bottom: height - hole.y + 20 } : { top: hole.y + hole.height + 20 }]}>
+          <View style={[styles.words, above ? { bottom: height - hole.y + 28 } : { top: hole.y + hole.height + 28 }]}>
             <View ref={words} collapsable={false} accessible accessibilityLabel={`Step ${at + 1} of ${GUIDE_STEPS.length}. ${step.title}. ${step.body}`}>
               <Text variant="headline" color="accent">{`${at + 1} of ${GUIDE_STEPS.length}`}</Text>
               <Text variant="title-1" color="text-on-inverse">
@@ -113,8 +113,8 @@ function Cover({ at, reveal }: { at: number; reveal: () => void }) {
 
 const useStyles = makeStyles((t) => ({
   cover: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, overflow: 'hidden' },
-  // 90% of the brand green.
-  ring: { position: 'absolute', borderColor: `${t.colors['surface-inverse']}E6` },
+  // 95% of the brand green: any lighter and the page's own words mix with the guide's.
+  ring: { position: 'absolute', borderColor: `${t.colors['surface-inverse']}F2` },
   edge: { position: 'absolute', borderWidth: 2, borderColor: t.colors.accent, borderRadius: t.radius.md },
   hole: { position: 'absolute' },
   words: { position: 'absolute', left: t.space[6], right: t.space[6], maxWidth: 440, gap: t.space[4] },

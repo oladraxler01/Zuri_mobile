@@ -1,13 +1,15 @@
 import React from 'react';
-import { Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 import { router, type Href } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useSendFile } from '@/components/bubbles/send-file';
 import { Layer, Row, Rows, Statement, TextLink } from '@/components/layers';
 import { useClassPacks } from '@/hooks/use-class-packs';
 import { bubbleMessage, whatsInside, type ClassPack } from '@/services/class-pack-api';
-import { Button, makeStyles, Skeleton, Text } from '@/theme';
+import { Button, makeStyles, Skeleton, Text, useTheme } from '@/theme';
 
 const state = (p: ClassPack) => (p.status === 'paused' ? 'Paused' : p.status === 'declined' ? 'Closed by Zuri' : whatsInside({ courses: p.courses, files: p.files.length }) || 'Nothing in it yet');
+const whose = (p: ClassPack) => `${p.is_owner ? 'Yours' : `By ${p.owner}`} · ${state(p)}`;
 const make = () => router.push('/class/new' as Href);
 
 /** Every bubble a student made or added, and where links are made: share one, add a file, start a new one. */
@@ -15,6 +17,7 @@ export default function BubblesScreen() {
   const all = useClassPacks();
   const send = useSendFile();
   const styles = useStyles();
+  const { colors, size } = useTheme();
   const review = all.canApprove && <TextLink label="Reported bubbles" onPress={() => router.push('/class/review' as Href)} />;
 
   if (all.loading) {
@@ -77,7 +80,16 @@ export default function BubblesScreen() {
         <Text color="text-muted">Courses and files you share with one link.</Text>
         {mine.map((p) => (
           <View key={p.id} style={styles.mine}>
-            <Row icon="color-filter-outline" title={p.name} hint={`${p.is_owner ? 'Yours' : `By ${p.owner}`} · ${state(p)}`} onPress={() => see(p)} />
+            <Pressable onPress={() => see(p)} accessibilityRole="button" accessibilityLabel={`${p.name}, ${whose(p)}`} style={({ pressed }) => [styles.head, pressed && styles.pressed]}>
+              <Ionicons name="color-filter-outline" size={size['icon-lg']} color={colors.text} />
+              <View style={styles.words}>
+                <Text variant="headline">{p.name}</Text>
+                <Text variant="footnote" color="text-muted">
+                  {whose(p)}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={size['icon-sm']} color={colors['text-subtle']} />
+            </Pressable>
             {p.status === 'approved' && (
               <View style={styles.actions}>
                 {!p.link_off && <Button size="sm" variant="tonal" icon="share-outline" label="Share link" accessibilityLabel={`Share the link to ${p.name}`} onPress={() => share(p)} />}
@@ -99,6 +111,9 @@ export default function BubblesScreen() {
 }
 
 const useStyles = makeStyles((t) => ({
-  mine: { paddingBottom: t.space[3], borderBottomWidth: 1, borderBottomColor: t.colors.border },
+  mine: { backgroundColor: t.colors['surface-raised'], borderRadius: t.radius.lg, paddingHorizontal: t.space[4], paddingTop: t.space[2], paddingBottom: t.space[4], gap: t.space[2] },
+  head: { flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: t.size['touch-target'] },
+  words: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.6 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] },
 }));
