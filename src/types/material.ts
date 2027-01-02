@@ -44,6 +44,16 @@ export interface MaterialAnalysis {
   examQuestions?: { question: string; modelAnswer: string; markingGuide: string[]; marks: number; topic?: string }[];
 }
 
+/** A bubble this file is on its way into. */
+export interface BubbleSend {
+  pack: string;
+  /** The bubble's own course, if it goes under one. */
+  course?: string;
+  title?: string;
+  /** Why Zuri said no. Kept until the student takes it away. */
+  error?: string;
+}
+
 export interface Material {
   id: string;
   courseId?: string;
@@ -62,6 +72,7 @@ export interface Material {
   serverId?: string;
   /** true once the file itself is on Zuri's storage */
   uploaded?: boolean;
+  sendTo?: BubbleSend[];
   analysis?: MaterialAnalysis;
   pinned?: boolean;
 }

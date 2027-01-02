@@ -2,7 +2,7 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { StudentNav } from '@/components/student-nav';
 import { RoleGate } from '@/components/role-gate';
-import { TutorialWhenDue } from '@/components/tutorial/tutorial';
+import { Guide } from '@/components/guide/guide';
 import { useGrid } from '@/components/layers/use-grid';
 import { useTheme } from '@/theme';
 
@@ -25,7 +25,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="plan" options={{ title: 'Plan' }} />
         <Tabs.Screen name="you" options={{ title: 'You' }} />
       </Tabs>
-      <TutorialWhenDue />
+      <Guide />
     </RoleGate>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
@@ -24,6 +24,8 @@ export interface LayerAction {
   icon: IconName;
   label: string;
   onPress: () => void;
+  /** The word beside the icon. Only search, notifications, back and close are known without one. */
+  word?: string;
   /** Shows a gold dot, e.g. unread notifications. */
   dot?: boolean;
 }
@@ -53,6 +55,8 @@ export interface LayerProps {
   onRefresh?: () => Promise<unknown>;
   /** false on tabs: the tab bar covers the bottom edge. */
   bottomEdge?: boolean;
+  /** Reach the scrolling part, e.g. to bring something into view. */
+  scroller?: React.Ref<KeyboardAwareScrollViewRef>;
   children?: React.ReactNode;
 }
 
@@ -89,6 +93,7 @@ function LayerBody({
   footer,
   onRefresh,
   bottomEdge = true,
+  scroller,
   children,
 }: LayerProps) {
   const styles = useStyles();
@@ -106,6 +111,7 @@ function LayerBody({
         </View>
       )}
       <KeyboardAwareScrollView
+        ref={scroller}
         bottomOffset={24}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -154,12 +160,20 @@ export function LayerHeader({ leave, onLeave, leaveTo, label, headerActions }: P
   );
 }
 
-function IconAction({ icon, label, onPress, dot }: LayerAction) {
+/** The same few words everywhere, so an icon is learnt once. */
+const WORDS: Partial<Record<IconName, string>> = { add: 'Add', 'options-outline': 'Options', 'calendar-outline': 'Timetable', 'share-outline': 'Send', 'people-outline': 'Members', 'settings-outline': 'Settings' };
+
+function IconAction({ icon, label, word = WORDS[icon], onPress, dot }: LayerAction) {
   const styles = useStyles();
   const { colors, size } = useTheme();
   return (
-    <Pressable onPress={onPress} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={label}>
-      <Ionicons name={icon} size={size['icon-lg']} color={colors.text} />
+    <Pressable onPress={onPress} style={[styles.iconBtn, !!word && styles.wordBtn]} accessibilityRole="button" accessibilityLabel={label}>
+      <Ionicons name={icon} size={size[word ? 'icon-md' : 'icon-lg']} color={colors.text} />
+      {!!word && (
+        <Text variant="subhead" oneLine>
+          {word}
+        </Text>
+      )}
       {dot && <View style={styles.dot} />}
     </Pressable>
   );
@@ -305,6 +319,7 @@ const useStyles = makeStyles((t) => ({
   header: { flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[2], minHeight: 52 },
   grow: { flex: 1, minWidth: 0 },
   iconBtn: { width: t.size['touch-target'], height: t.size['touch-target'], alignItems: 'center', justifyContent: 'center' },
+  wordBtn: { flexDirection: 'row', width: 'auto', gap: t.space[1], paddingHorizontal: t.space[2] },
   dot: { position: 'absolute', top: 11, right: 12, width: 9, height: 9, borderRadius: t.radius.full, backgroundColor: t.colors.accent, borderWidth: 1.5, borderColor: t.colors.surface },
   steps: { flexDirection: 'row', gap: t.space[2], paddingTop: t.space[1], paddingBottom: t.space[2] },
   step: { flex: 1, height: 4, borderRadius: t.radius.full, backgroundColor: t.colors.border },

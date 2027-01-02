@@ -10,14 +10,7 @@ import { useSchoolWords } from '@/context/school-words-context';
 import { isBackendConfigured } from '@/services/lecture-api';
 import { BottomSheet, Button, Text } from '@/theme';
 import { MATERIAL_CATEGORIES, type MaterialCategory, type MaterialVisibility } from '@/types/material';
-import { chooseFile, type ChosenFile } from '@/utils/pick-material';
-
-function guessCategory(name: string): MaterialCategory {
-  const n = name.toLowerCase();
-  if (/past|pq|exam|question/.test(n)) return 'past-questions';
-  if (/slide|ppt|lecture/.test(n)) return 'slides';
-  return 'notes';
-}
+import { chooseFile, guessCategory, type ChosenFile } from '@/utils/pick-material';
 
 /** Upload: choose a file, say which course it's for, done. Type and sharing are behind "More options". */
 export default function UploadScreen() {

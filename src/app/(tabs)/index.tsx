@@ -1,9 +1,12 @@
-import React from 'react';
-import { router, type Href } from 'expo-router';
+import React, { useEffect, useRef } from 'react';
+import { router, useIsFocused, type Href } from 'expo-router';
+import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { PlanMessageCard } from '@/components/billing/plan-message-card';
+import { guideHome, readyGuide } from '@/components/guide/guide-store';
 import { StudentHome, StudentHomeSkeleton } from '@/components/home/student-home';
 import { useAcademic } from '@/context/academic-context';
 import { useFeed } from '@/context/feed-context';
+import { useSession } from '@/context/session-context';
 import { useHistory } from '@/hooks/use-history';
 import { useHomeOffer } from '@/hooks/use-offer-reminders';
 import { useHomeData } from '@/hooks/use-home-data';
@@ -24,6 +27,18 @@ export default function HomeScreen() {
   const { actions: picked } = useHomeMemory();
   const history = useHistory();
   useHomeOffer(ready, !!lectureCount || !!state.timetable.length || !!data.due.length);
+  const { user } = useSession();
+  const front = useIsFocused();
+  const scroller = useRef<KeyboardAwareScrollViewRef>(null);
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) readyGuide(userId);
+  }, [userId]);
+  useEffect(() => {
+    if (!front || !ready) return;
+    guideHome(() => scroller.current?.scrollToEnd({ animated: false }));
+    return () => guideHome(null);
+  }, [front, ready]);
   if (!ready) return <StudentHomeSkeleton />;
 
   // The course opened last; before any is opened, the one coming up, then the first.
@@ -32,6 +47,7 @@ export default function HomeScreen() {
 
   return (
     <StudentHome
+      scroller={scroller}
       data={data}
       greeting={firstName ? `${greetingFor(now)}, ${firstName}` : greetingFor(now)}
       unread={unread}

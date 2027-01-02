@@ -1,11 +1,19 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
+import type { MaterialCategory } from '@/types/material';
 
 export interface ChosenFile {
   uri: string;
   name: string;
   mimeType?: string;
   size?: number;
+}
+
+export function guessCategory(name: string): MaterialCategory {
+  const n = name.toLowerCase();
+  if (/past|pq|exam|question/.test(n)) return 'past-questions';
+  if (/slide|ppt|lecture/.test(n)) return 'slides';
+  return 'notes';
 }
 
 /** Open the system file picker. Null when the student backs out. */

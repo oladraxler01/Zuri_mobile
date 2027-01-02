@@ -43,6 +43,11 @@
               "scheme": "https",
               "host": "app.zurilearn.com",
               "pathPrefix": "/s/"
+            },
+            {
+              "scheme": "https",
+              "host": "app.zurilearn.com",
+              "pathPrefix": "/i/"
             }
           ],
           "category": [

@@ -6,7 +6,6 @@ import type { Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { askFirst } from '@/services/ask-first';
 import { useZuriFonts } from '@/hooks/use-zuri-fonts';
-import { requestTutorial } from '@/components/tutorial/tutorial-store';
 import { FEATURES } from '@/constants/features';
 import { useSession, ROLE_HOME } from '@/context/session-context';
 import { refreshAccess } from '@/services/access-api';
@@ -109,7 +108,6 @@ function RoleSelectForm() {
     if (busy) return;
     if (selectedRole === 'student') {
       completeOnboarding('student');
-      requestTutorial(user?.id);
       router.replace(ROLE_HOME.student);
       return;
     }

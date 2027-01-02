@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { ReportSheet } from '@/components/bubbles/report-sheet';
 import { Layer, leaveLayer, Mark, Row, Rows, Statement, TextLink } from '@/components/layers';
@@ -6,11 +6,13 @@ import { useAcademic } from '@/context/academic-context';
 import { useNetwork } from '@/context/network-context';
 import { useSession } from '@/context/session-context';
 import { EMPTY_BUBBLE, joinClass, openLink, previewClass, rememberClassLink, reportBubble, whatsInside, type ClassPreview, type OpenedLink } from '@/services/class-pack-api';
+import { getNotificationPermission } from '@/services/notifications';
 import { Button, Text } from '@/theme';
 
 /** A bubble's link (https://app.zurilearn.com/c/CODE): whose it is, what's inside, and one button that adds it. */
 export default function BubbleLinkScreen() {
-  const { code: raw = '' } = useLocalSearchParams<{ code: string }>();
+  // `add`: they asked for it before signing up, so it goes in by itself.
+  const { code: raw = '', add: asked } = useLocalSearchParams<{ code: string; add?: string }>();
   const code = String(raw);
   const { user } = useSession();
   const { isOnline } = useNetwork();
@@ -20,6 +22,7 @@ export default function BubbleLinkScreen() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [quiet, setQuiet] = useState(false);
   const [reporting, setReporting] = useState(false);
   const leave = () => leaveLayer('/');
   const signedIn = !!user;
@@ -44,12 +47,20 @@ export default function BubbleLinkScreen() {
       const mine = await joinClass(code, skip);
       await syncFromServer().catch(() => {}); // the phone catches up by itself later
       setDone(mine.id);
+      getNotificationPermission().then((p) => setQuiet(p === 'undetermined' || p === 'denied'));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That didn’t work. Try again.');
     } finally {
       setBusy(false);
     }
   };
+
+  const byItself = useRef(asked === '1');
+  useEffect(() => {
+    if (!byItself.current || !signedIn || !pack || !('joined' in pack)) return;
+    byItself.current = false;
+    if (!pack.joined) add();
+  });
 
   if (!pack) {
     return (
@@ -77,6 +88,7 @@ export default function BubbleLinkScreen() {
         <Mark icon="checkmark" />
         <Statement>{inside ? `Added: ${inside}` : 'Added'}</Statement>
         <Text color="text-muted">When something new comes, your phone tells you. You don’t need this link again.</Text>
+        {quiet && <Row icon="notifications-outline" title="Turn on notifications" hint="They’re off, so you wouldn’t hear about new things" onPress={() => router.push('/permissions/notifications' as Href)} />}
       </Layer>
     );
   }

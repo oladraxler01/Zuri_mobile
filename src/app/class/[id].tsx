@@ -3,9 +3,11 @@ import { Linking, Share } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { BubbleCourses } from '@/components/bubbles/bubble-courses';
 import { ReportSheet } from '@/components/bubbles/report-sheet';
+import { useSendFile } from '@/components/bubbles/send-file';
 import { Layer, leaveLayer, Row, Rows, Statement, TextLink } from '@/components/layers';
 import { useAcademic } from '@/context/academic-context';
 import { useMaterials } from '@/context/materials-context';
+import { useNetwork } from '@/context/network-context';
 import { useClassPacks } from '@/hooks/use-class-packs';
 import { askFirst } from '@/services/ask-first';
 import {
@@ -84,6 +86,7 @@ export default function BubbleScreen() {
             <Row key={c.id} icon="book-outline" title={c.code ?? c.title} hint={c.files ? `${c.files} ${c.files === 1 ? 'file' : 'files'}` : canAdd ? 'Add files' : 'No files yet'} onPress={() => setCourseId(c.id)} />
           ))}
           <FileRows all={all} pack={pack} files={loose} canRemove={looksAfter} />
+          <OnTheWay pack={pack} />
         </Rows>
         {canAdd && <AddFile all={all} pack={pack} />}
         {canAdd && <Row icon="add-circle-outline" title="Courses" hint="Add or remove" onPress={() => setChoosing(true)} />}
@@ -147,6 +150,7 @@ function Files({ all, pack, course, canAdd, onLeave }: { all: Bubbles; pack: Cla
       {!files.length && <Text color="text-muted">{canAdd ? 'Add notes or slides. Everyone in the bubble can open them.' : 'No files here yet. Your phone tells you when one comes.'}</Text>}
       <Rows>
         <FileRows all={all} pack={pack} files={files} canRemove={canAdd} />
+        <OnTheWay pack={pack} course={course} />
       </Rows>
       {canAdd && <AddFile all={all} pack={pack} course={course} />}
       {canAdd && (
@@ -189,30 +193,23 @@ function FileRows({ all, pack, files, canRemove }: { all: Bubbles; pack: ClassPa
   );
 }
 
-/** One of the student's own uploads. Past questions belong in Zuri's question bank, not here. */
+/** A new file from the phone, or one already in Zuri. Past questions belong in Zuri's question bank, not here. */
 function AddFile({ all, pack, course }: { all: Bubbles; pack: ClassPack; course?: Course }) {
   const { state } = useAcademic();
   const { materials } = useMaterials();
+  const send = useSendFile();
   const [adding, setAdding] = useState(false);
   const here = new Set(pack.files.filter((f) => f.pack_course_id === (course?.id ?? null)).map((f) => f.material_id));
   const local = course && state.courses.find((c) => c.serverId && c.serverId === course.my_course_id);
   const mine = materials
-    .filter((m) => m.serverId && m.uploaded && !here.has(m.serverId) && m.category !== 'past-questions')
+    .filter((m) => m.serverId && m.uploaded && !m.sendTo && !here.has(m.serverId) && m.category !== 'past-questions')
     .sort((a, b) => (local ? Number(b.courseId === local.id) - Number(a.courseId === local.id) : 0));
   return (
     <>
-      <Row icon="document-attach-outline" title="Add a file" hint={all.busy === 'file' ? 'Adding…' : 'Notes or slides'} onPress={() => setAdding(true)} />
-      <BottomSheet visible={adding} onDismiss={() => setAdding(false)} title="Add a file">
+      <Row icon="document-attach-outline" title="Add a file" hint="Notes or slides from your phone" onPress={() => send.pick(pack, course)} />
+      {mine.length > 0 && <Row icon="folder-open-outline" title="Add from your Zuri files" hint={all.busy === 'file' ? 'Adding…' : undefined} onPress={() => setAdding(true)} />}
+      <BottomSheet visible={adding} onDismiss={() => setAdding(false)} title="Your Zuri files">
         <Rows>
-          <Row
-            icon="cloud-upload-outline"
-            title="Upload a new file"
-            hint="Then come back and add it"
-            onPress={() => {
-              setAdding(false);
-              router.push({ pathname: '/material/new', params: local ? { courseId: local.id } : {} } as unknown as Href);
-            }}
-          />
           {mine.slice(0, 20).map((m) => (
             <Row
               key={m.id}
@@ -227,6 +224,39 @@ function AddFile({ all, pack, course }: { all: Bubbles; pack: ClassPack; course?
           ))}
         </Rows>
       </BottomSheet>
+      {send.sheet}
+    </>
+  );
+}
+
+/** Files on their way in: still uploading, waiting for a connection, or refused. */
+function OnTheWay({ pack, course }: { pack: ClassPack; course?: Course }) {
+  const { materials, retryMaterial, updateMaterial } = useMaterials();
+  const { isOnline } = useNetwork();
+  const coming = materials.flatMap((m) => (m.sendTo ?? []).filter((s) => s.pack === pack.id && s.course === course?.id).map((s) => ({ m, s })));
+  return (
+    <>
+      {coming.map(({ m, s }) => {
+        const stuck = m.status === 'failed' && !m.uploaded;
+        const title = s.title ?? m.name;
+        const drop = () => updateMaterial(m.id, { sendTo: m.sendTo?.filter((x) => x !== s) });
+        return (
+          <Row
+            key={`${m.id}${s.course ?? ''}`}
+            icon={s.error || stuck ? 'alert-circle-outline' : 'cloud-upload-outline'}
+            title={title}
+            hintTone={s.error || stuck ? 'danger' : undefined}
+            hint={s.error ?? (stuck ? 'It didn’t upload. Tap to try again.' : !isOnline || m.status === 'waiting' ? 'Goes by itself when you’re back online' : m.status === 'uploading' && m.progress ? `Uploading ${Math.round(m.progress * 100)}%` : 'Sending…')}
+            onPress={
+              s.error
+                ? () => askFirst(title, s.error!, [{ text: 'Keep', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: drop }])
+                : stuck
+                  ? () => retryMaterial(m.id)
+                  : undefined
+            }
+          />
+        );
+      })}
     </>
   );
 }

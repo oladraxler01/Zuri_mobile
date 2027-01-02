@@ -7,6 +7,7 @@ import { useNetwork } from '@/context/network-context';
 import { useLectures } from '@/context/lectures-context';
 import { useMaterials } from '@/context/materials-context';
 import { listGroups } from '@/services/groups-api';
+import { addClassFile, isPastPaper, myClasses } from '@/services/class-pack-api';
 import { listContacts, personLabel } from '@/services/people-api';
 import type { IoniconName, Lecture } from '@/types/lecture';
 import type { Material } from '@/types/material';
@@ -18,7 +19,7 @@ import { useSchoolWords } from '@/context/school-words-context';
 import { capital, reword, type SchoolWords } from '@/utils/school-words';
 
 type Source = { type: 'lecture'; lecture: Lecture } | { type: 'material'; material: Material };
-type Target = { kind: 'course' | 'contact'; id: string; label: string };
+type Target = { kind: 'bubble' | 'course' | 'contact'; id: string; label: string };
 type Option = {
   kind: ShareKind;
   build: () => Omit<ShareBody, 'title' | 'note' | 'course_id' | 'contact_id'>;
@@ -99,8 +100,9 @@ function sourceTitle(src: Source, words: SchoolWords): string {
 const TARGETS_KEY = 'zuri.people.share-targets.v1';
 
 async function loadTargets(): Promise<Target[]> {
-  const [groups, contacts] = await Promise.all([listGroups(), listContacts()]);
+  const [groups, contacts, bubbles] = await Promise.all([listGroups(), listContacts(), myClasses().then((r) => r.packs ?? [], () => [])]);
   return [
+    ...bubbles.filter((b) => b.role === 'rep' && b.status === 'approved').map((b) => ({ kind: 'bubble' as const, id: b.id, label: b.name })),
     ...groups.filter((g) => g.my_status === 'active').map((g) => ({ kind: 'course' as const, id: g.id, label: g.code })),
     ...contacts.filter((c) => c.status === 'accepted').map((c) => ({ kind: 'contact' as const, id: c.user_id, label: personLabel(c) })),
   ];
@@ -135,7 +137,7 @@ export function ShareSheet({
   const { isOnline } = useNetwork();
   const { lectures } = useLectures();
   const words = useSchoolWords();
-  const { materials } = useMaterials();
+  const { materials, updateMaterial } = useMaterials();
   const [picked, setPicked] = useState<Source | undefined>(source);
   const [kind, setKind] = useState<ShareKind | null>(null);
   const [targets, setTargets] = useState<Target[] | null>(null);
@@ -222,6 +224,16 @@ export function ShareSheet({
     let queued = false;
     for (const to of chosen) {
       try {
+        if (to.kind === 'bubble') {
+          const m = (picked as Extract<Source, { type: 'material' }>).material;
+          const title = sourceTitle(picked, words).slice(0, 300);
+          // Offline it waits with the file, like one sent from the bubble itself.
+          if (isOnline) await addClassFile(to.id, { material_id: m.serverId!, title });
+          else updateMaterial(m.id, { sendTo: [...(m.sendTo ?? []).filter((s) => s.pack !== to.id), ...chosen.filter((c) => c.kind === 'bubble' && (c === to || sent.includes(c))).map((c) => ({ pack: c.id, title }))] });
+          queued ||= !isOnline;
+          sent.push(to);
+          continue;
+        }
         const item = await share(
           {
             ...built,
@@ -264,7 +276,10 @@ export function ShareSheet({
 
   const allowed = !!kind && (kind !== 'recording' || consent);
   const search = find.trim().toLowerCase();
-  const shown = (targets ?? []).filter((t) => !search || t.label.toLowerCase().includes(search));
+  // Bubbles hold files, and never past questions.
+  const bubbleable = picked?.type === 'material' && picked.material.category !== 'past-questions' && !isPastPaper(sourceTitle(picked, words));
+  const open = (targets ?? []).filter((t) => t.kind !== 'bubble' || bubbleable);
+  const shown = open.filter((t) => !search || t.label.toLowerCase().includes(search));
   const tick = (on: boolean, round: boolean) => (
     <Ionicons name={on ? (round ? 'checkmark-circle' : 'checkbox') : round ? 'ellipse-outline' : 'square-outline'} size={size['icon-lg']} color={on ? colors.primary : colors['text-subtle']} />
   );
@@ -364,7 +379,7 @@ export function ShareSheet({
                       ) : (
                         <Text color="text-muted">{isOnline ? 'Loading…' : `Your ${words.courses} and contacts show here once you’ve been online.`}</Text>
                       )
-                    ) : targets.length === 0 ? (
+                    ) : open.length === 0 ? (
                       <Text color="text-muted">{`Nobody on Zuri yet. Join a ${words.course} or add a contact, or use another app.`}</Text>
                     ) : shown.length === 0 ? (
                       <Text color="text-muted">No match.</Text>
@@ -380,7 +395,7 @@ export function ShareSheet({
                             accessibilityState={{ checked: on }}
                             accessibilityLabel={t.label}
                           >
-                            <Ionicons name={t.kind === 'course' ? 'school-outline' : 'person-outline'} size={size['icon-lg']} color={colors.text} />
+                            <Ionicons name={t.kind === 'bubble' ? 'color-filter-outline' : t.kind === 'course' ? 'school-outline' : 'person-outline'} size={size['icon-lg']} color={colors.text} />
                             <Text style={styles.grow}>{t.label}</Text>
                             {tick(on, true)}
                           </Pressable>

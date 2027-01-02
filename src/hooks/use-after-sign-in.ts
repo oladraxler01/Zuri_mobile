@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import type { AuthUser } from '@/services/api-client';
 import { FEATURES } from '@/constants/features';
-import { requestTutorial } from '@/components/tutorial/tutorial-store';
 import { destinationAfterSignIn } from '@/services/account-role';
 import { takeClassLink } from '@/services/class-pack-api';
+import { takeInviteLink } from '@/services/people-api';
 import { takeCopyLink } from '@/services/copy-link-api';
 import { flushOnboarding, healOnboarding } from '@/services/onboarding-sync';
 import { useSession } from '@/context/session-context';
@@ -13,9 +13,11 @@ import { useLecturer } from '@/context/lecturer-context';
 /** They opened a class link, or something a classmate sent, before signing in: carry on with it, over Home. */
 async function openKeptLink() {
   const code = await takeClassLink();
-  if (code) router.push({ pathname: '/c/[code]', params: { code } } as unknown as Href);
+  if (code) router.push({ pathname: '/c/[code]', params: { code, add: '1' } } as unknown as Href);
   const copy = await takeCopyLink();
   if (copy) router.push({ pathname: '/s/[code]', params: { code: copy } } as unknown as Href);
+  const invite = await takeInviteLink();
+  if (invite) router.push({ pathname: '/i/[code]', params: { code: invite } } as unknown as Href);
 }
 
 /**
@@ -40,7 +42,6 @@ export function useAfterSignIn() {
     });
     if (dest.isNew) {
       completeOnboarding('student');
-      requestTutorial(user.id);
       router.replace(dest.href);
       await openKeptLink();
       return true;

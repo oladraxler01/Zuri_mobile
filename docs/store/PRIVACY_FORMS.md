@@ -20,7 +20,7 @@ Checked against the app, the server code and the live pages on 16 Dec 2026; upda
 | Financial info → Purchase history | Optional | App functionality, Account management | Declare it once Zuri Plus is on sale. The server keeps Google Play purchase records. Card details never reach Zuri. |
 | Audio → Voice or sound recordings | Optional | App functionality | Only when the user taps record. With the `recording` flag on, each recording is uploaded to Zuri by itself and kept for 10 days on the free plan, 150 days for a paying student, and until deleted for a paying lecturer; the user can share it with a course or a contact. |
 | Photos and videos → Photos | Optional | App functionality | Timetable photos. Do **not** mark "processed ephemerally": they go to an AI company and how long it keeps them is UNKNOWN. |
-| Files and docs → Files and docs | Optional | App functionality | Uploaded PDF and text files, and the ones they share. |
+| Files and docs → Files and docs | Optional | App functionality | Uploaded PDF and text files, and the ones they share or put in a bubble. |
 | Contacts → Contacts | Optional | App functionality | The people they add **inside Zuri** (requests, contacts, who they blocked) and the course groups they join. Google counts this "social graph" as Contacts. The app never reads the phone's address book. |
 | Messages → Other in-app messages | Optional | App functionality | The note they can write when they send something to one contact. |
 | App activity → App interactions | Required | App functionality, Personalisation | Quiz results, progress and streaks for the study plan. |
@@ -42,7 +42,7 @@ Not collected: location, the phone's address book, calendar, SMS, call logs, car
 - **Privacy policy:** https://zurilearn.com/app-privacy (not `/privacy`, which covers only the waitlist). The app links to it from the welcome, create-account and sign-in screens, Settings → Privacy & data, and Zuri Plus.
 - **Ads:** No, the app does not contain ads.
 - **App access:** All or some functionality is restricted. Add the reviewer email and password from `infra/scripts/create_review_account.sh` (backend repo), and paste the instructions from `REVIEWER_NOTES.md`. Whether the account exists on production yet is **UNKNOWN**.
-- **Content rating (IARC questionnaire):** Category: Education / Reference. Violence, sexual content, language, drugs, gambling: all **No**. User interaction: **Yes**: students and lecturers share notes, recordings and files, with a short note, in course groups and with contacts. If asked: people can be reported and blocked, and content can be reported, all in the app. Shares users' personal information with other users: **Yes** (members see each other's name and username). Shares location: **No**. Digital purchases: **Yes** if Zuri Plus will be on sale. AI-generated content, if asked: **Yes**.
+- **Content rating (IARC questionnaire):** Category: Education / Reference. Violence, sexual content, language, drugs, gambling: all **No**. User interaction: **Yes**: students and lecturers share notes, recordings and files, with a short note, in course groups, with contacts, and in bubbles (courses and files anyone with the bubble’s link can add). If asked: people can be reported and blocked, and content can be reported, all in the app. Shares users' personal information with other users: **Yes** (members see each other's name and username; anyone with a bubble’s link sees the name of whoever made it). Shares location: **No**. Digital purchases: **Yes** if Zuri Plus will be on sale. AI-generated content, if asked: **Yes**.
 - **Target audience:** **18 and over only** (owner's decision, Dec 2026; 13+ may come later). Don't tick any younger group. Sign-up asks people to confirm they're 18 or over. The live terms and policy say 18+ too (checked 19 Dec 2026).
 - **News app:** No.
 - **Government app:** No (the code shows no link; the owner should confirm).
@@ -54,6 +54,8 @@ Not collected: location, the phone's address book, calendar, SMS, call logs, car
 - **User-generated content:** Yes: course groups and contacts. What Google's policy asks for, and where it is:
   - *Accept terms before posting:* the welcome and create-account screens. *Terms that define and ban objectionable content:* **only once the `zuri-web` change above is live.**
   - *Report content:* open anything shared → **Report this post**.
+  - *Report a bubble or a file in it:* the bubble → **More** → **Report this bubble**, or tap the file → **Report this file**. A link can be reported before adding it. Three different people pause a bubble until Zuri has looked. Abusive names are refused.
+  - *Leave a bubble or block its owner:* the bubble → **More**.
   - *Report or block a person:* the same screen, a course's Members list, or People → tap the person. Blocking hides what they shared and stops them sending you things. A lecturer's official posts stay visible to the class.
   - *Acting on reports:* every report is emailed to support@zurilearn.com. In a course, the lecturer can also remove the post. How to review: `docs/api/GROUP_SAFETY.md` in the backend repo. **The owner must name someone to read that inbox daily.**
   - This needs the backend's `claude/group-safety` change (migration 060) on production first. Without it, reporting a person fails and blocking doesn't hide course posts.
@@ -93,7 +95,7 @@ For every type below: **Used to track you: No.** (Zuri doesn't track people acro
 | User Content → Emails or Text Messages | App Functionality | Yes (the note sent with something shared with one contact) |
 | User Content → Audio Data | App Functionality | Yes (lecture recordings, uploaded and shared) |
 | User Content → Photos or Videos | App Functionality | Yes |
-| User Content → Other User Content | App Functionality | Yes (chats, notes, uploads, what they share with a course, reports) |
+| User Content → Other User Content | App Functionality | Yes (chats, notes, uploads, what they share with a course, the name and contents of their bubbles, reports) |
 | Identifiers → User ID | App Functionality | Yes |
 | Identifiers → Device ID | App Functionality | Yes (an ID the app makes for itself, and the push token) |
 | Usage Data → Product Interaction | App Functionality | Yes (progress, quiz results) |

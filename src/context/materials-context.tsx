@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
-import type { Material, MaterialCategory, MaterialVisibility } from '@/types/material';
+import type { BubbleSend, Material, MaterialCategory, MaterialVisibility } from '@/types/material';
 import { processMaterial } from '@/services/material-api';
 import { ApiError } from '@/services/lecture-api';
 import { currentUser, onAuthChange, sameStudent } from '@/services/api-client';
@@ -31,6 +31,8 @@ export interface NewMaterial {
   courseTitle?: string;
   category: MaterialCategory;
   visibility: MaterialVisibility;
+  /** Bubbles it goes into once it has uploaded. */
+  sendTo?: BubbleSend[];
 }
 
 interface MaterialsContextType {
@@ -254,6 +256,7 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
         addedAt: new Date().toISOString(),
         category: input.category,
         visibility: input.visibility,
+        sendTo: input.sendTo,
         status: 'uploading',
         progress: 0,
       };

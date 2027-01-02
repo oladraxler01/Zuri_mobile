@@ -4,11 +4,11 @@ import { Layer, leaveLayer, Mark, Statement, TextLink } from '@/components/layer
 import { useNetwork } from '@/context/network-context';
 import { useSchoolWords } from '@/context/school-words-context';
 import { useSession } from '@/context/session-context';
-import { acceptInvite, personLabel, previewInvite, type InvitePreviewDTO } from '@/services/people-api';
+import { acceptInvite, personLabel, previewInvite, rememberInviteLink, type InvitePreviewDTO } from '@/services/people-api';
 import { Button, Text } from '@/theme';
 import { reword } from '@/utils/school-words';
 
-/** An invite code or link (leximobile://i/CODE): who it's from, and yes or no. */
+/** An invite code or link (https://app.zurilearn.com/i/CODE or leximobile://i/CODE): who it's from, and yes or no. */
 export default function InviteScreen() {
   const words = useSchoolWords();
   const { code = '' } = useLocalSearchParams<{ code: string }>();
@@ -44,6 +44,11 @@ export default function InviteScreen() {
     }
   };
 
+  const start = async () => {
+    await rememberInviteLink(String(code));
+    router.push('/onboarding/welcome' as Href);
+  };
+
   if (done) {
     return (
       <Layer focus leave="close" onLeave={leave} footer={<Button label="Continue" onPress={() => router.replace(done.href as Href)} block />}>
@@ -53,10 +58,10 @@ export default function InviteScreen() {
     );
   }
   if (!user || !isOnline || error || !invite) {
-    const title = !user ? 'Sign in first' : !isOnline ? 'You’re offline' : error ? 'That code didn’t work' : 'Opening your invite…';
-    const body = !user ? 'Then open the invite again.' : !isOnline ? 'Invites need a connection.' : reword(error, words);
+    const title = !user ? 'You’re invited to Zuri' : !isOnline ? 'You’re offline' : error ? 'That code didn’t work' : 'Opening your invite…';
+    const body = !user ? 'Sign up or sign in, and it opens by itself.' : !isOnline ? 'Invites need a connection.' : reword(error, words);
     return (
-      <Layer focus leave="close" onLeave={leave} footer={error ? <Button label="OK" onPress={leave} block /> : undefined}>
+      <Layer focus leave="close" onLeave={leave} footer={!user ? <Button label="Continue" onPress={start} block /> : error ? <Button label="OK" onPress={leave} block /> : undefined}>
         <Statement>{title}</Statement>
         {!!body && <Text color="text-muted">{body}</Text>}
       </Layer>
