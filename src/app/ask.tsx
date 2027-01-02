@@ -26,6 +26,7 @@ import { answerLocally, buildAssistantContext, type AssistantData } from '@/util
 import { framedQuestion, freshIfRepeated, isAboutSchedule, looksLikeRefusal, researchSources, type ChatMode } from '@/utils/unified-chat';
 import { queryTerms, searchSources, type SourceHit } from '@/utils/source-search';
 import { askZuriStream, searchMaterial, type ConversationSave } from '@/services/ai-api';
+import { answerLessonCheck, asksToBeTaught, noteTaught, startLesson, type LessonCheck } from '@/services/teaching';
 import { chatWithCoursePartner } from '@/services/academic-api';
 import { MarkdownText } from '@/components/markdown-text';
 import { AIQuotaNote } from '@/components/ai-quota-note';
@@ -33,6 +34,7 @@ import { FileChips } from '@/components/chat/file-chips';
 import { ChatFileProblem, isPhoto, MAX_CHAT_FILES, pickFile, pickPhotos, readChatFiles, type ChatFile } from '@/services/chat-files';
 import { getDraft, loadDrafts, setDraft } from '@/services/chat-drafts';
 import { AnswerBlock, QuestionBubble } from '@/components/chat/answer';
+import { QuickCheck } from '@/components/chat/quick-check';
 import { TypingDots } from '@/components/chat/typing-dots';
 import { ChatPanel } from '@/components/chat/chat-panel';
 import { leaveLayer, Row, Rows, Statement, TextLink } from '@/components/layers';
@@ -102,6 +104,7 @@ export default function AskScreen() {
   const convs = useConversations();
   const { isOnline } = useNetwork();
   const voiceOn = useFlag('voice_chat_v1') && voiceAvailable();
+  const lessonsOn = useFlag('how_you_learn_v1');
   const existing = params.conversationId ? convs.get(params.conversationId) : undefined;
   const { state } = useAcademic();
   const { lectures } = useLectures();
@@ -175,6 +178,9 @@ export default function AskScreen() {
   /** Bumped by every new question and new chat: a finished answer only lands in the chat it belongs to. */
   const runRef = useRef(0);
   const mounted = useRef(true);
+  /** The quick question Zuri is waiting on before it explains. */
+  const [check, setCheck] = useState<LessonCheck | null>(null);
+  const checked = useRef<((choice: number | null | undefined) => void) | null>(null);
   /** Follow new text only while the student is at the bottom. */
   const pinned = useRef(true);
   const [atBottom, setAtBottom] = useState(true);
@@ -183,12 +189,27 @@ export default function AskScreen() {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      checked.current?.(undefined);
     };
   }, []);
+
+  /** The option picked, null for "Just explain it", undefined when they stopped or left: the answer goes on without it. */
+  const askCheck = (next: LessonCheck, signal: AbortSignal) =>
+    new Promise<number | null | undefined>((resolve) => {
+      checked.current = (choice) => {
+        checked.current = null;
+        if (mounted.current) setCheck(null);
+        resolve(choice);
+      };
+      signal.addEventListener('abort', () => checked.current?.(undefined));
+      setCheck(next);
+      if (pinned.current) scrollToEnd();
+    });
 
   /** Shows a saved chat here, with what it was about. An answer still being written lands in its own chat. */
   const openChat = (c: Conversation) => {
     dictation.stop();
+    checked.current?.(undefined);
     runRef.current++;
     sending.current = false;
     setFileProblem('');
@@ -350,7 +371,20 @@ export default function AskScreen() {
     } catch {
       // No passages: the AI still answers from general knowledge below.
     }
+    // Being taught something from their notes: note the topic, and ask one quick question if Zuri can't tell what they know.
+    let lessonId: string | undefined;
+    const fromNotes = hits.filter((h) => h.kind !== 'paper');
+    const taughtIn = state.courses.find((c) => (courseId ? c.id === courseId : c.code === fromNotes[0]?.courseCode))?.serverId;
+    if (lessonsOn && isOnline && taughtIn && fromNotes.length && !attached.length && !project && asksToBeTaught(q)) {
+      const lesson = await startLesson(taughtIn, q, fromNotes.map((h) => h.text));
+      lessonId = lesson?.id;
+      if (lesson?.check && live() && !controller.signal.aborted) {
+        const choice = await askCheck(lesson.check, controller.signal);
+        if (choice !== undefined) answerLessonCheck(lesson.id, choice);
+      }
+    }
     let reply: Msg | null = null;
+    let general = false;
     let followUps: string[] | undefined;
     let serverSaved = false;
     let retried = false;
@@ -411,7 +445,7 @@ export default function AskScreen() {
         const read = attached.length ? await readChatFiles(attached) : await readChatFiles(carried).catch(() => []);
         const extras = { files: read, onFollowUps: (next: string[]) => (followUps = next) };
         let answer = await askZuriStream(question, chunks, history, onText, convId, save, controller.signal, extras);
-        let general = !project && !read.length && mode === 'notes' && !chunks.length;
+        general = !project && !read.length && mode === 'notes' && !chunks.length;
         // The server refused because the passages don't cover it: ask again without them.
         if (!controller.signal.aborted && !project && chunks.length && looksLikeRefusal(answer)) {
           if (live()) setLiveText('');
@@ -439,6 +473,7 @@ export default function AskScreen() {
     }
 
     const final: Msg = reply ?? { role: 'zuri', text: 'Zuri’s AI isn’t available right now. Try again in a moment.', failed: true };
+    if (lessonId && !general && !final.failed && !final.stopped) noteTaught(lessonId);
     // Messages the AI chat already saved on the server aren't sent again; the rest are (answers made on the
     // phone, the course partner's, errors, and the answer after a refusal).
     const asked: Msg = serverSaved ? { ...userMsg, synced: true } : final.failed ? { ...userMsg, failed: true } : userMsg;
@@ -483,6 +518,7 @@ export default function AskScreen() {
 
   /** An answer still being written is finished in the chat it belongs to. */
   const newChat = (keepWords = false) => {
+    checked.current?.(undefined);
     runRef.current++;
     sending.current = false;
     setFileProblem('');
@@ -642,7 +678,7 @@ export default function AskScreen() {
                   <AnswerBlock msg={{ text: liveText }} streaming />
                 </View>
               ) : (
-                <TypingDots label={phase === 'searching' && !project ? 'Looking through your notes' : 'Writing an answer'} />
+                check ? <QuickCheck check={check} onPick={(choice) => checked.current?.(choice)} /> : <TypingDots label={phase === 'searching' && !project ? 'Looking through your notes' : 'Writing an answer'} />
               ))}
           </ScrollView>
 

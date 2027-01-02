@@ -29,6 +29,8 @@ export interface CompanionState {
   askedSchoolOn?: string;
   /** Today's question, once answered: opening it again never counts twice. */
   answered?: { day: string; question: string; choice: number };
+  /** An answer the server hasn't got yet (no signal): sent the next time a question is fetched. */
+  unsent?: { id: string; choice: number };
 }
 
 export interface PlannedNote {

@@ -7,7 +7,7 @@ import { useAcademic } from '@/context/academic-context';
 import { useLectures } from '@/context/lectures-context';
 import { useProgress } from '@/context/progress-context';
 import { useSession } from '@/context/session-context';
-import { getDailyQuestion, markAnswered, useCompanion } from '@/services/companion';
+import { getDailyQuestion, markAnswered, sendDailyAnswer, useCompanion } from '@/services/companion';
 import { useFlag } from '@/services/feature-flags';
 import { BottomSheet, Button, Text } from '@/theme';
 import type { Lecture, LectureQuestion } from '@/types/lecture';
@@ -24,6 +24,10 @@ interface Ask {
   courseId?: string;
   concept?: string;
   sourceId?: string;
+  /** Zuri's id for it, when it came from the server. */
+  serverId?: string;
+  /** Already answered on another device. */
+  answered?: number | null;
 }
 
 /** A question from the student's own lectures, a different one each day. */
@@ -62,7 +66,7 @@ export default function TodayWithZuriScreen() {
       .then(
         (q) =>
           live &&
-          setFromServer(q && { q: { id: 'daily', question: q.question, options: q.options, correctIndex: q.answer_index, explanation: q.explanation }, courseCode: q.course_code, concept: q.topic }),
+          setFromServer(q && { q: { id: 'daily', question: q.question, options: q.options, correctIndex: q.answer_index, explanation: q.explanation }, courseCode: q.course_code, concept: q.topic, serverId: q.id, answered: q.answered_choice }),
       )
       .catch(() => live && setFromServer(null));
     return () => {
@@ -75,12 +79,13 @@ export default function TodayWithZuriScreen() {
   // From the student's own notes, when the server has nothing or can't be reached.
   const ask = (online ? fromServer : null) ?? questionFromNotes(lectures, today);
   const saved = companion?.answered;
-  const choice = saved && ask && saved.day === today && saved.question === ask.q.question ? saved.choice : null;
+  const choice = saved && ask && saved.day === today && saved.question === ask.q.question ? saved.choice : ask?.answered ?? null;
   const leave = () => leaveLayer('/(tabs)');
 
   const pick = (i: number) => {
     if (!ask || choice !== null || !companion) return;
     markAnswered(ask.q.question, i);
+    if (ask.serverId) void sendDailyAnswer(ask.serverId, i);
     log({
       type: 'quiz-answer',
       correct: i === ask.q.correctIndex,
